@@ -75,6 +75,20 @@ browser.close().await?;
 </td></tr>
 </table>
 
+## Connect to an existing Chromium browser
+
+`BrowserType::connect_over_cdp()` accepts either an HTTP DevTools endpoint or
+the complete browser-level WebSocket URL supplied by a hosted browser. Read a
+credentialed URL from the environment instead of committing it:
+
+```bash
+CDP_ENDPOINT='wss://example.invalid/devtools/browser/...' \
+  cargo run --package playwright-rs --example connect_over_cdp
+```
+
+The example shows the required options and cleanup. For one verified hosted
+provider flow, see the [Cloudbrowser CDP connection guide](https://cloudbrowser.tv/docs/connections).
+
 ## Coverage
 
 **Full Python API parity + agent integration.** All Playwright Python classes
