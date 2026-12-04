@@ -3,7 +3,7 @@ name: playwright-rs-usage
 description: Procedural reference for using playwright-rs in Rust browser-automation code — object model (Browser/Context/Page/Locator), the `locator!()` macro, builder pattern for options, auto-wait semantics, adding the crate and installing its browsers, and how to capture / inspect traces for failure diagnosis. Use when writing tests or scripts with playwright-rs as a dependency. Loaded automatically when the current repo has playwright-rs in its Cargo.toml.
 license: Apache-2.0
 metadata:
-  version: "0.15.5"
+  version: "0.15.6"
 ---
 
 # Using playwright-rs
@@ -188,21 +188,31 @@ use playwright_rs::{Playwright, locator, expect};
 #[tokio::test]
 async fn login_flow() -> Result<()> {
     let pw = Playwright::launch().await?;
-    let browser = pw.chromium().launch().await?;
-    let context = browser.new_context().await?;
-    let page = context.new_page().await?;
 
-    page.goto("https://example.com/login", None).await?;
-    page.locator(locator!("input[name='user']")).fill("alice", None).await?;
-    page.locator(locator!("input[name='pass']")).fill("hunter2", None).await?;
-    page.locator(locator!("text=Sign in")).click(None).await?;
+    let result = async {
+        let browser = pw.chromium().launch().await?;
+        let context = browser.new_context().await?;
+        let page = context.new_page().await?;
 
-    expect(page.locator(locator!(".welcome"))).to_be_visible().await?;
+        page.goto("https://example.com/login", None).await?;
+        page.locator(locator!("input[name='user']")).fill("alice", None).await?;
+        page.locator(locator!("input[name='pass']")).fill("hunter2", None).await?;
+        page.locator(locator!("text=Sign in")).click(None).await?;
 
-    browser.close().await?;
-    Ok(())
+        expect(page.locator(locator!(".welcome"))).to_be_visible().await?;
+        Ok::<_, anyhow::Error>(())
+    }
+    .await;
+
+    pw.shutdown().await?;
+    result
 }
 ```
+
+The body runs in an `async` block so that `shutdown` runs whether it
+passed or not. A `?` that returned from the test itself would skip it,
+and the browser would then close only when `Playwright` drops, which
+blocks a runtime thread while it waits (see below).
 
 ## Configuring the test runner
 
@@ -221,7 +231,7 @@ leak-timeout = "1s"
 slow-timeout = { period = "30s", terminate-after = 2 }
 
 [profile.ci]
-leak-timeout = "1s"
+# Inherits leak-timeout from the default profile.
 slow-timeout = { period = "60s", terminate-after = 2 }
 retries = 1
 ```
