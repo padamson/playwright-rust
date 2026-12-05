@@ -72,18 +72,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // --- Element evaluation ---
 
     // evaluate() - run JS with the element as first argument
-    let tag_name: String = heading.evaluate("el => el.tagName", None::<()>).await?;
+    let tag_name: String = heading.evaluate("el => el.tagName", ()).await?;
     println!("Heading tag name: {}", tag_name);
 
     // evaluate() with typed return
-    let char_count: f64 = heading
-        .evaluate("el => el.textContent.length", None::<()>)
-        .await?;
+    let char_count: f64 = heading.evaluate("el => el.textContent.length", ()).await?;
     println!("Heading character count: {}", char_count);
 
     // evaluate_all() - run JS over all matching elements
     let lengths: Vec<f64> = paragraphs
-        .evaluate_all("els => els.map(e => e.textContent.length)", None::<()>)
+        .evaluate_all("els => els.map(e => e.textContent.length)", ())
         .await?;
     println!("Paragraph lengths: {:?}", lengths);
 

@@ -1291,7 +1291,7 @@ async fn a_device_screen_is_what_the_page_reports_apart_from_the_viewport() {
     let reported: Vec<u32> = page
         .evaluate(
             "() => [screen.width, screen.height, innerWidth, innerHeight]",
-            None::<&()>,
+            (),
         )
         .await
         .expect("evaluate");

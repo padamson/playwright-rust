@@ -867,11 +867,7 @@ impl Locator {
     ///
     /// Used internally for injecting CSS (e.g., disabling animations) before screenshot assertions.
     #[cfg(feature = "screenshot-diff")]
-    pub(crate) async fn evaluate_js<T: serde::Serialize>(
-        &self,
-        expression: &str,
-        _arg: Option<T>,
-    ) -> Result<()> {
+    pub(crate) async fn evaluate_js(&self, expression: &str) -> Result<()> {
         self.frame
             .frame_evaluate_expression(expression)
             .await
@@ -1931,14 +1927,17 @@ impl Locator {
     /// # Arguments
     ///
     /// * `expression` - JavaScript expression or function, e.g. `"(el) => el.textContent"`
-    /// * `arg` - Optional argument passed as the second argument to the function
+    /// * `arg` - Any `Serialize` value, passed as the function's second
+    ///   argument: `()` for none, a tuple for several (it arrives as an array).
     ///
     /// # Errors
     ///
     /// Returns an error if:
+    /// - `arg` does not serialize
     /// - The element is not found within the timeout
     /// - The JavaScript expression throws an error
     /// - The return value is not JSON-serializable
+    /// - The result does not deserialize into `R` (`Error::Json`)
     ///
     /// # Example
     ///
@@ -1953,12 +1952,12 @@ impl Locator {
     /// let _ = page.goto("data:text/html,<h1>Hello</h1>", None).await;
     ///
     /// let heading = page.locator("h1");
-    /// let text: String = heading.evaluate("(el) => el.textContent", None::<()>).await?;
+    /// let text: String = heading.evaluate("(el) => el.textContent", ()).await?;
     /// assert_eq!(text, "Hello");
     ///
     /// // With an argument
     /// let result: String = heading
-    ///     .evaluate("(el, suffix) => el.textContent + suffix", Some("!"))
+    ///     .evaluate("(el, suffix) => el.textContent + suffix", "!")
     ///     .await?;
     /// assert_eq!(result, "Hello!");
     /// # browser.close().await?;
@@ -1968,22 +1967,14 @@ impl Locator {
     ///
     /// See: <https://playwright.dev/docs/api/class-locator#locator-evaluate>
     #[tracing::instrument(level = "info", skip_all, fields(selector = %self.selector))]
-    pub async fn evaluate<R, T>(&self, expression: &str, arg: Option<T>) -> Result<R>
+    pub async fn evaluate<R>(&self, expression: &str, arg: impl serde::Serialize) -> Result<R>
     where
         R: serde::de::DeserializeOwned,
-        T: serde::Serialize,
     {
-        let raw = self
-            .frame
+        self.frame
             .locator_evaluate(&self.selector, expression, arg)
             .await
-            .map_err(|e| self.wrap_error_with_selector(e))?;
-        serde_json::from_value(raw).map_err(|e| {
-            crate::error::Error::ProtocolError(format!(
-                "evaluate result deserialization failed: {}",
-                e
-            ))
-        })
+            .map_err(|e| self.wrap_error_with_selector(e))
     }
 
     /// Evaluates a JavaScript expression in the scope of all elements matching this locator.
@@ -1995,13 +1986,16 @@ impl Locator {
     /// # Arguments
     ///
     /// * `expression` - JavaScript function that receives an array of elements
-    /// * `arg` - Optional argument passed as the second argument to the function
+    /// * `arg` - Any `Serialize` value, passed as the function's second
+    ///   argument: `()` for none, a tuple for several (it arrives as an array).
     ///
     /// # Errors
     ///
     /// Returns an error if:
+    /// - `arg` does not serialize
     /// - The JavaScript expression throws an error
     /// - The return value is not JSON-serializable
+    /// - The result does not deserialize into `R` (`Error::Json`)
     ///
     /// # Example
     ///
@@ -2020,7 +2014,7 @@ impl Locator {
     ///
     /// let items = page.locator(".item");
     /// let texts: Vec<String> = items
-    ///     .evaluate_all("(elements) => elements.map(e => e.textContent)", None::<()>)
+    ///     .evaluate_all("(elements) => elements.map(e => e.textContent)", ())
     ///     .await?;
     /// assert_eq!(texts, vec!["A", "B"]);
     /// # browser.close().await?;
@@ -2030,22 +2024,14 @@ impl Locator {
     ///
     /// See: <https://playwright.dev/docs/api/class-locator#locator-evaluate-all>
     #[tracing::instrument(level = "debug", skip_all, fields(selector = %self.selector))]
-    pub async fn evaluate_all<R, T>(&self, expression: &str, arg: Option<T>) -> Result<R>
+    pub async fn evaluate_all<R>(&self, expression: &str, arg: impl serde::Serialize) -> Result<R>
     where
         R: serde::de::DeserializeOwned,
-        T: serde::Serialize,
     {
-        let raw = self
-            .frame
+        self.frame
             .locator_evaluate_all(&self.selector, expression, arg)
             .await
-            .map_err(|e| self.wrap_error_with_selector(e))?;
-        serde_json::from_value(raw).map_err(|e| {
-            crate::error::Error::ProtocolError(format!(
-                "evaluate_all result deserialization failed: {}",
-                e
-            ))
-        })
+            .map_err(|e| self.wrap_error_with_selector(e))
     }
 
     /// Returns the ARIA accessibility tree snapshot as a YAML string.

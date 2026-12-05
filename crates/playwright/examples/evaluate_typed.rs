@@ -75,7 +75,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             average: numbers.reduce((a, b) => a + b, 0) / numbers.length
         })
         "#,
-            Some(&numbers),
+            &numbers,
         )
         .await?;
 
@@ -103,7 +103,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             is_admin: user.age >= 30
         })
         "#,
-            Some(&user),
+            &user,
         )
         .await?;
 
@@ -132,7 +132,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             document.body.appendChild(div);
         }
         "#,
-            None::<&()>,
+            (),
         )
         .await?;
 
@@ -151,7 +151,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
         }
         "#,
-            None::<&()>,
+            (),
         )
         .await?;
 
@@ -167,17 +167,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("\n=== Example 4: Basic Types ===");
 
     // Return a number
-    let num: i32 = page.evaluate("() => 42", None::<&()>).await?;
+    let num: i32 = page.evaluate("() => 42", ()).await?;
     println!("Number result: {}", num);
 
     // Return a string
-    let text: String = page
-        .evaluate("() => 'Hello from JavaScript'", None::<&()>)
-        .await?;
+    let text: String = page.evaluate("() => 'Hello from JavaScript'", ()).await?;
     println!("String result: {}", text);
 
     // Return a boolean
-    let flag: bool = page.evaluate("() => true", None::<&()>).await?;
+    let flag: bool = page.evaluate("() => true", ()).await?;
     println!("Boolean result: {}", flag);
 
     // ========================================================================

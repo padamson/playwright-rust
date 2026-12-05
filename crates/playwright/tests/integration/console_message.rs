@@ -297,9 +297,9 @@ async fn test_page_page_errors() -> Result<(), Box<dyn std::error::Error>> {
     let _ = page.goto("about:blank", None).await;
     let waiter = page.expect_event("pageerror", Some(5000.0)).await?;
     // Trigger an uncaught error via setTimeout (async, escapes evaluate's try-catch)
-    page.evaluate::<(), ()>(
+    page.evaluate::<()>(
         "() => { setTimeout(() => { throw new Error('test-uncaught'); }, 0); }",
-        None,
+        (),
     )
     .await?;
     waiter.wait().await.expect("pageerror event did not fire");
@@ -371,9 +371,9 @@ async fn test_page_clear_page_errors() -> Result<(), Box<dyn std::error::Error>>
 
     let _ = page.goto("about:blank", None).await;
     let waiter = page.expect_event("pageerror", Some(5000.0)).await?;
-    page.evaluate::<(), ()>(
+    page.evaluate::<()>(
         "() => { setTimeout(() => { throw new Error('to-be-cleared'); }, 0); }",
-        None,
+        (),
     )
     .await?;
     waiter.wait().await.expect("pageerror event did not fire");

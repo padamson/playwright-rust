@@ -46,7 +46,7 @@ async fn test_evaluate_with_callback_is_not_installed_on_window() {
     let named_globals: i64 = page
         .evaluate(
             "() => Object.getOwnPropertyNames(window).filter(k => k.startsWith('__pw_fn_rs_')).length",
-            None::<&()>,
+            (),
         )
         .await
         .expect("probe window for the callback name");
@@ -81,7 +81,7 @@ async fn test_evaluate_with_callback_survives_for_later_calls() {
         .expect("stash the callback");
 
     let _: serde_json::Value = page
-        .evaluate("() => window.__stash(7)", None::<&()>)
+        .evaluate("() => window.__stash(7)", ())
         .await
         .expect("invoke the stashed callback");
 

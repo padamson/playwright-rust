@@ -19,14 +19,14 @@ async fn test_save_flow_captures_bytes_and_name() {
         .await
         .expect("set_content");
 
-    page.evaluate::<(), serde_json::Value>(
+    page.evaluate::<serde_json::Value>(
         r#"async () => {
             const handle = await window.showSaveFilePicker({ suggestedName: "plan.json" });
             const writable = await handle.createWritable();
             await writable.write("hello fake fs");
             await writable.close();
         }"#,
-        None,
+        (),
     )
     .await
     .expect("save flow should run");
@@ -64,7 +64,7 @@ async fn test_open_flow_reads_seeded_file() {
                 const file = await handle.getFile();
                 return handle.name + ":" + (await file.text());
             }"#,
-            None::<&()>,
+            (),
         )
         .await
         .expect("open flow should run");
@@ -96,7 +96,7 @@ async fn test_permission_state_is_controllable() {
                 const after = await handle.queryPermission({ mode: "readwrite" });
                 return [before, requested, after].join(",");
             }"#,
-            None::<&()>,
+            (),
         )
         .await
         .expect("permission flow");
@@ -127,7 +127,7 @@ async fn test_save_then_reopen_round_trip() {
                 const [reopened] = await window.showOpenFilePicker();
                 return await (await reopened.getFile()).text();
             }"#,
-            None::<&()>,
+            (),
         )
         .await
         .expect("round trip");
@@ -183,7 +183,7 @@ async fn test_handle_persists_to_indexeddb() {
                 const text = await (await restored.getFile()).text();
                 return restored.name + "|" + perm + "|" + text;
             }"#,
-            None::<&()>,
+            (),
         )
         .await
         .expect("persist round-trip should not DataCloneError");
@@ -229,7 +229,7 @@ async fn test_seed_on_navigation_survives_reload() {
                 const text = await (await handle.getFile()).text();
                 return handle.name + "|" + perm + "|" + text;
             }"#,
-            None::<&()>,
+            (),
         )
         .await
         .expect("post-reload read");
@@ -249,7 +249,7 @@ async fn test_fake_is_opt_in() {
         .expect("set_content");
 
     let untouched: bool = page
-        .evaluate("() => window.__pwRsFakeFs === undefined", None::<&()>)
+        .evaluate("() => window.__pwRsFakeFs === undefined", ())
         .await
         .expect("probe");
 

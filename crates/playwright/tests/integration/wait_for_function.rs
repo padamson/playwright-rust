@@ -106,7 +106,7 @@ async fn test_locator_wait_for_function_receives_the_matched_element() {
         .expect("should resolve once the bound element reaches the state");
 
     let flipped: bool = page
-        .evaluate("() => window.__flipped", None::<&()>)
+        .evaluate("() => window.__flipped", ())
         .await
         .expect("probe the flip flag");
     assert!(

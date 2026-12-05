@@ -83,7 +83,7 @@ async fn test_evaluate_with_arguments() {
     // evaluate() with numeric argument — returns i64
     let arg = 5;
     let result: i64 = page
-        .evaluate("(x) => x * 2", Some(&arg))
+        .evaluate("(x) => x * 2", &arg)
         .await
         .expect("Failed to evaluate");
     assert_eq!(result, 10, "Expected numeric result 10");
@@ -91,7 +91,7 @@ async fn test_evaluate_with_arguments() {
     // evaluate() with string argument — returns String
     let arg = "hello";
     let result: String = page
-        .evaluate("(s) => s.toUpperCase()", Some(&arg))
+        .evaluate("(s) => s.toUpperCase()", &arg)
         .await
         .expect("Failed to evaluate");
     assert_eq!(result, "HELLO", "Expected uppercase string result");
@@ -99,14 +99,14 @@ async fn test_evaluate_with_arguments() {
     // evaluate() with object argument — using a struct
     let arg = ObjectResult { x: 10, y: 5 };
     let result: i32 = page
-        .evaluate("(obj) => obj.x + obj.y", Some(&arg))
+        .evaluate("(obj) => obj.x + obj.y", &arg)
         .await
         .expect("Failed to evaluate");
     assert_eq!(result, 15, "Expected sum of object properties");
 
-    // evaluate() without argument (passing None) — returns i64
+    // evaluate() without argument (passing ()) — returns i64
     let result: i64 = page
-        .evaluate("() => 42", None::<&()>)
+        .evaluate("() => 42", ())
         .await
         .expect("Failed to evaluate");
     assert_eq!(result, 42, "Expected numeric result 42");
@@ -118,7 +118,7 @@ async fn test_evaluate_with_arguments() {
     // evaluate() with array argument — returns i64
     let arg = vec![1, 2, 3, 4];
     let result: i64 = page
-        .evaluate("(arr) => arr.reduce((a, b) => a + b, 0)", Some(&arg))
+        .evaluate("(arr) => arr.reduce((a, b) => a + b, 0)", &arg)
         .await
         .expect("Failed to evaluate");
     assert_eq!(result, 10, "Expected sum of array elements");
@@ -126,7 +126,7 @@ async fn test_evaluate_with_arguments() {
     // evaluate() with boolean argument — returns bool
     let arg = true;
     let result: bool = page
-        .evaluate("(b) => !b", Some(&arg))
+        .evaluate("(b) => !b", &arg)
         .await
         .expect("Failed to evaluate");
     assert_eq!(result, !arg, "Expected inverted boolean result");
@@ -139,7 +139,7 @@ async fn test_evaluate_with_arguments() {
 async fn a_regex_comes_back_as_its_literal() {
     let (_pw, browser, page) = crate::common::setup().await;
     let regex: String = page
-        .evaluate("() => /ab+c/gi", None::<&()>)
+        .evaluate("() => /ab+c/gi", ())
         .await
         .expect("evaluate a regex");
     assert_eq!(regex, "/ab+c/gi");
@@ -150,12 +150,12 @@ async fn a_regex_comes_back_as_its_literal() {
 async fn a_lone_surrogate_arrives_as_a_replacement_character() {
     let (_pw, browser, page) = crate::common::setup().await;
     let text: String = page
-        .evaluate("() => 'a\\uD800b'", None::<&()>)
+        .evaluate("() => 'a\\uD800b'", ())
         .await
         .expect("evaluate a string with a lone surrogate");
     assert_eq!(text, "a\u{FFFD}b");
     let after: i32 = page
-        .evaluate("() => 1 + 1", None::<&()>)
+        .evaluate("() => 1 + 1", ())
         .await
         .expect("the connection survives");
     assert_eq!(after, 2);

@@ -1,7 +1,7 @@
 // Worker — Web Worker and Service Worker
 
 use crate::error::Result;
-use crate::protocol::evaluate_conversion::{parse_result, serialize_argument, serialize_null};
+use crate::protocol::evaluate_conversion::{parse_evaluate_result, serialize_evaluate_argument};
 use crate::server::channel::Channel;
 use crate::server::channel_owner::{ChannelOwner, ChannelOwnerImpl, ParentOrConnection};
 use serde::de::DeserializeOwned;
@@ -91,27 +91,26 @@ impl Worker {
     /// # Arguments
     ///
     /// * `expression` - JavaScript expression or function body
-    /// * `arg` - Optional argument to pass to the expression
+    /// * `arg` - Any `Serialize` value, passed to the function as its
+    ///   argument: `()` for none, a tuple for several (it arrives as an
+    ///   array).
     ///
     /// # Errors
     ///
-    /// Returns an error if the JavaScript expression throws.
+    /// Returns an error if the JavaScript expression throws,
+    /// [`Error::InvalidArgument`](crate::error::Error::InvalidArgument) if
+    /// `arg` does not serialize, and [`Error::Json`](crate::error::Error::Json)
+    /// if the result does not deserialize into `R`.
     ///
     /// See: <https://playwright.dev/docs/api/class-worker#worker-evaluate>
     #[tracing::instrument(level = "debug", skip_all, fields(guid = %self.guid()))]
-    pub async fn evaluate<R, T>(&self, expression: &str, arg: Option<T>) -> Result<R>
+    pub async fn evaluate<R>(&self, expression: &str, arg: impl Serialize) -> Result<R>
     where
         R: DeserializeOwned,
-        T: Serialize,
     {
-        let serialized_arg = match arg {
-            Some(a) => serialize_argument(&a),
-            None => serialize_null(),
-        };
-
         let params = serde_json::json!({
             "expression": expression,
-            "arg": serialized_arg
+            "arg": serialize_evaluate_argument(&arg)?
         });
 
         #[derive(Deserialize)]
@@ -120,11 +119,7 @@ impl Worker {
         }
 
         let result: EvaluateResult = self.channel().send("evaluateExpression", params).await?;
-        let parsed = parse_result(&result.value);
-
-        serde_json::from_value(parsed).map_err(|e| {
-            crate::error::Error::ProtocolError(format!("Failed to deserialize result: {}", e))
-        })
+        parse_evaluate_result(&result.value)
     }
 
     /// Evaluates a JavaScript expression in the worker context, returning a JSHandle.

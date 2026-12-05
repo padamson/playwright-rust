@@ -300,7 +300,7 @@ async fn show_actions_with_a_style_still_lets_actions_run() {
 
     page.locator("button").click(None).await.expect("click");
     let result: String = page
-        .evaluate("() => window.result", None::<&()>)
+        .evaluate("() => window.result", ())
         .await
         .expect("result");
     assert_eq!(result, "Clicked");

@@ -1,5 +1,5 @@
 use super::Page;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::server::channel_owner::ChannelOwner;
 use std::future::Future;
 use std::sync::Arc;
@@ -77,7 +77,7 @@ impl Page {
         frame.frame_evaluate_expression(expression).await
     }
 
-    /// Evaluates JavaScript in the page context with optional arguments,
+    /// Evaluates JavaScript in the page context with an argument,
     /// deserializing the result into any `DeserializeOwned` type.
     ///
     /// This is the right method whenever a test needs structured data out of
@@ -88,8 +88,15 @@ impl Page {
     /// # Arguments
     ///
     /// * `expression` - JavaScript code to evaluate
-    /// * `arg` - Optional argument to pass to the expression (must implement
-    ///   Serialize). With no argument, name the type: `None::<&()>`.
+    /// * `arg` - Any `Serialize` value, passed to the function as its
+    ///   argument: `()` for none, a tuple for several (it arrives as an
+    ///   array).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidArgument`](crate::error::Error::InvalidArgument) if
+    /// `arg` does not serialize, and [`Error::Json`](crate::error::Error::Json)
+    /// if the result does not deserialize into `R`.
     ///
     /// # Example
     ///
@@ -103,7 +110,7 @@ impl Page {
     /// let metrics: Metrics = page
     ///     .evaluate(
     ///         "() => ({ width: innerWidth, height: innerHeight, title: document.title })",
-    ///         None::<&()>,
+    ///         (),
     ///     )
     ///     .await?;
     /// assert!(!metrics.title.is_empty());
@@ -116,15 +123,12 @@ impl Page {
     ///
     /// See: <https://playwright.dev/docs/api/class-page#page-evaluate>
     #[tracing::instrument(level = "info", skip_all, fields(guid = %self.guid()))]
-    pub async fn evaluate<T: serde::Serialize, U: serde::de::DeserializeOwned>(
+    pub async fn evaluate<R: serde::de::DeserializeOwned>(
         &self,
         expression: &str,
-        arg: Option<&T>,
-    ) -> Result<U> {
-        // Delegate to the main frame
-        let frame = self.main_frame().await?;
-        let result = frame.evaluate(expression, arg).await?;
-        serde_json::from_value(result).map_err(Error::from)
+        arg: impl serde::Serialize,
+    ) -> Result<R> {
+        self.main_frame().await?.evaluate(expression, arg).await
     }
 
     /// Evaluates a JavaScript expression and returns the result coerced to a
@@ -222,7 +226,6 @@ impl Page {
         self.expose_binding_internal(&name, true, callback).await?;
 
         let frame = self.main_frame().await?;
-        let result = frame.evaluate_with_fn_arg(expression, &name).await?;
-        serde_json::from_value(result).map_err(Error::from)
+        frame.evaluate_with_fn_arg(expression, &name).await
     }
 }

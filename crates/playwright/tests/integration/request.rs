@@ -179,7 +179,7 @@ async fn test_request_post_data_methods() {
     .expect("Failed to set request handler");
 
     let _: serde_json::Value = page
-        .evaluate::<(), serde_json::Value>(
+        .evaluate::<serde_json::Value>(
             &format!(
                 r#"fetch('{}', {{
                     method: 'POST',
@@ -188,7 +188,7 @@ async fn test_request_post_data_methods() {
                 }}).then(r => r.text())"#,
                 post_url
             ),
-            None,
+            (),
         )
         .await
         .expect("fetch should succeed");
@@ -240,7 +240,7 @@ async fn test_request_post_data_methods() {
     .expect("Failed to set second request handler");
 
     let _: serde_json::Value = page
-        .evaluate::<(), serde_json::Value>(
+        .evaluate::<serde_json::Value>(
             &format!(
                 r#"fetch('{}', {{
                     method: 'POST',
@@ -249,7 +249,7 @@ async fn test_request_post_data_methods() {
                 }}).then(r => r.text())"#,
                 post_url
             ),
-            None,
+            (),
         )
         .await
         .expect("fetch should succeed");
@@ -306,7 +306,7 @@ async fn test_post_data_json_parses_a_form_body() {
     .expect("Failed to set request handler");
 
     let _: serde_json::Value = page
-        .evaluate::<(), serde_json::Value>(
+        .evaluate::<serde_json::Value>(
             &format!(
                 r#"fetch('{}/echo-headers', {{
                     method: 'POST',
@@ -315,7 +315,7 @@ async fn test_post_data_json_parses_a_form_body() {
                 }}).then(r => r.text())"#,
                 server.url()
             ),
-            None,
+            (),
         )
         .await
         .expect("fetch should succeed");

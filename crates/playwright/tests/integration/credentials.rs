@@ -77,7 +77,7 @@ async fn sign_counts_are_seeded_reported_and_survive_storage_state() {
         .expect("goto");
     for expected in [42, 43] {
         let reported: u32 = page
-            .evaluate(ASSERT_AND_READ_SIGN_COUNT, None::<&()>)
+            .evaluate(ASSERT_AND_READ_SIGN_COUNT, ())
             .await
             .expect("assertion ceremony");
         assert_eq!(reported, expected, "each assertion increments the counter");

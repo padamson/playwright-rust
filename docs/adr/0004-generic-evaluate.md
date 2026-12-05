@@ -1,6 +1,6 @@
 # ADR 0004: Argument Serialization and Typed Results for evaluate()
 
-**Status:** Accepted | **Date:** 2025-12-24
+**Status:** Superseded by [ADR 0008](0008-one-evaluate-signature.md) for the method signatures; the serialization module is unchanged | **Date:** 2025-12-24
 
 **Related Documents:**
 - Implementation: Phase 5, Slice 4c - Evaluate with Arguments

@@ -64,7 +64,7 @@ const DEFAULT_POLL_INTERVAL: Duration = Duration::from_millis(100);
 ///
 ///     // Test to_be_focused
 ///     page.goto("data:text/html,<input type='text' id='input'>", None).await?;
-///     page.evaluate::<(), ()>("document.getElementById('input').focus()", None).await?;
+///     page.evaluate::<()>("document.getElementById('input').focus()", ()).await?;
 ///     expect(page.locator("#input")).to_be_focused().await?;
 ///
 ///     // Test to_contain_text
@@ -882,7 +882,7 @@ impl Expectation {
         );
 
         loop {
-            let actual: String = self.locator.evaluate(&expr, None::<()>).await?;
+            let actual: String = self.locator.evaluate(&expr, ()).await?;
 
             let matched = actual == value;
             let matches = if self.negate { !matched } else { matched };
@@ -922,7 +922,7 @@ impl Expectation {
         );
 
         loop {
-            let actual: String = self.locator.evaluate(&expr, None::<()>).await?;
+            let actual: String = self.locator.evaluate(&expr, ()).await?;
 
             let matched = re.is_match(&actual);
             let matches = if self.negate { !matched } else { matched };
@@ -1047,17 +1047,14 @@ impl Expectation {
 
         // Disable animations if requested
         if opts.animations == Some(Animations::Disabled) {
-            let _ = self
-                .locator
-                .evaluate_js(DISABLE_ANIMATIONS_JS, None::<&()>)
-                .await;
+            let _ = self.locator.evaluate_js(DISABLE_ANIMATIONS_JS).await;
         }
 
         // Build screenshot options with mask support
         let screenshot_opts = if let Some(ref mask_locators) = opts.mask {
             // Inject mask overlays before capturing
             let mask_js = build_mask_js(mask_locators);
-            let _ = self.locator.evaluate_js(&mask_js, None::<&()>).await;
+            let _ = self.locator.evaluate_js(&mask_js).await;
             None
         } else {
             None

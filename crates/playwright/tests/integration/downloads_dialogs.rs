@@ -629,7 +629,7 @@ async fn an_unhandled_confirm_is_dismissed() -> Result<(), Box<dyn std::error::E
 
     let answer = tokio::time::timeout(
         Duration::from_secs(10),
-        page.evaluate::<(), bool>("confirm('proceed?')", None),
+        page.evaluate::<bool>("confirm('proceed?')", ()),
     )
     .await;
     crate::common::poll_until(Duration::from_secs(5), || {

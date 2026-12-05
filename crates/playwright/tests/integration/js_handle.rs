@@ -42,7 +42,7 @@ async fn test_jshandle_methods() {
         .await
         .expect("Failed to get math JSHandle");
     let result: i64 = math_handle
-        .evaluate("(obj) => obj.x + obj.y", None::<&()>)
+        .evaluate("(obj) => obj.x + obj.y", ())
         .await
         .expect("Failed to evaluate with handle");
     assert_eq!(result, 15);
@@ -106,7 +106,7 @@ async fn jshandle_evaluate_passes_its_argument_after_the_handle() {
     let (_pw, browser, handle) = name_handle().await;
 
     let result = handle
-        .evaluate::<String, _>("(h, x) => h.name + x", Some(&"!"))
+        .evaluate::<String>("(h, x) => h.name + x", &"!")
         .await;
 
     browser.close().await.ok();
@@ -118,7 +118,7 @@ async fn jshandle_evaluate_without_an_argument_passes_null_after_the_handle() {
     let (_pw, browser, handle) = name_handle().await;
 
     let result = handle
-        .evaluate::<serde_json::Value, _>("(h, x) => [h.name, x]", None::<&()>)
+        .evaluate::<serde_json::Value>("(h, x) => [h.name, x]", ())
         .await;
 
     browser.close().await.ok();
@@ -165,5 +165,35 @@ async fn jshandle_evaluate_handle_without_an_argument_passes_null_after_the_hand
     assert_eq!(
         value.expect("evaluate_handle without an argument"),
         serde_json::json!({ "name": "test", "extra": null })
+    );
+}
+
+#[tokio::test]
+async fn jshandle_evaluate_takes_a_plain_expression() {
+    let (_pw, browser, handle) = name_handle().await;
+
+    let result = handle.evaluate::<i32>("1 + 2", ()).await;
+
+    browser.close().await.ok();
+    assert_eq!(result.expect("evaluate of an expression"), 3);
+}
+
+#[tokio::test]
+async fn jshandle_evaluate_handle_takes_a_plain_expression() {
+    let (_pw, browser, handle) = name_handle().await;
+
+    let value = async {
+        handle
+            .evaluate_handle("1 + 2", None::<&()>)
+            .await?
+            .json_value()
+            .await
+    }
+    .await;
+
+    browser.close().await.ok();
+    assert_eq!(
+        value.expect("evaluate_handle of an expression"),
+        serde_json::json!(3)
     );
 }

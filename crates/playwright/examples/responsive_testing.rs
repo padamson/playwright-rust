@@ -23,8 +23,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     page.set_viewport_size(mobile).await?;
 
-    let mobile_width: u32 = page.evaluate("window.innerWidth", None::<&()>).await?;
-    let mobile_height: u32 = page.evaluate("window.innerHeight", None::<&()>).await?;
+    let mobile_width: u32 = page.evaluate("window.innerWidth", ()).await?;
+    let mobile_height: u32 = page.evaluate("window.innerHeight", ()).await?;
     println!("📱 Mobile (iPhone SE): {}x{}", mobile_width, mobile_height);
 
     // Test tablet viewport (iPad portrait)
@@ -34,8 +34,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     page.set_viewport_size(tablet).await?;
 
-    let tablet_width: u32 = page.evaluate("window.innerWidth", None::<&()>).await?;
-    let tablet_height: u32 = page.evaluate("window.innerHeight", None::<&()>).await?;
+    let tablet_width: u32 = page.evaluate("window.innerWidth", ()).await?;
+    let tablet_height: u32 = page.evaluate("window.innerHeight", ()).await?;
     println!("📱 Tablet (iPad): {}x{}", tablet_width, tablet_height);
 
     // Test desktop viewport (Full HD)
@@ -45,8 +45,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     page.set_viewport_size(desktop).await?;
 
-    let desktop_width: u32 = page.evaluate("window.innerWidth", None::<&()>).await?;
-    let desktop_height: u32 = page.evaluate("window.innerHeight", None::<&()>).await?;
+    let desktop_width: u32 = page.evaluate("window.innerWidth", ()).await?;
+    let desktop_height: u32 = page.evaluate("window.innerHeight", ()).await?;
     println!(
         "🖥️  Desktop (Full HD): {}x{}",
         desktop_width, desktop_height
@@ -59,8 +59,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     page.set_viewport_size(ultrawide).await?;
 
-    let ultrawide_width: u32 = page.evaluate("window.innerWidth", None::<&()>).await?;
-    let ultrawide_height: u32 = page.evaluate("window.innerHeight", None::<&()>).await?;
+    let ultrawide_width: u32 = page.evaluate("window.innerWidth", ()).await?;
+    let ultrawide_height: u32 = page.evaluate("window.innerHeight", ()).await?;
     println!(
         "🖥️  Ultrawide (2K): {}x{}",
         ultrawide_width, ultrawide_height

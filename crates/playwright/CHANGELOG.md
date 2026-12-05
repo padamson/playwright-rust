@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING: one signature for `evaluate` and `evaluate_all`.** `evaluate` on `Page`, `Frame`, `Worker`, `JSHandle` and `Locator`, and `Locator::evaluate_all`, now take `arg: impl Serialize` and name only the return type: `evaluate<R: DeserializeOwned>(&self, expression: &str, arg: impl Serialize) -> Result<R>`. Pass `()` for no argument, `&x` for one, and a tuple for several, which the function receives as an array. Before, the no-argument call needed `None::<&()>` or `None::<()>` depending on the receiver, and `Page` put its two generics in the opposite order from the others. To migrate:
+  - `None::<&()>`, `None::<()>` and `None` become `()`.
+  - `Some(&x)` becomes `&x`, and `Some(x)` becomes `x`.
+  - A turbofish names only the return type: `evaluate::<(), R>` on `Page` and `evaluate::<R, T>` elsewhere both become `evaluate::<R>`.
+  - `Frame::evaluate` is typed like the others; `evaluate::<serde_json::Value>` keeps its old result. Its old turbofish named the argument type, so a call such as `frame.evaluate::<String>(expr, Some(&msg))` still compiles but now asks for a `String` result, and fails at runtime if the function returns something else. Remove the turbofish or change it to the result type.
+
+  `Option<T>` is itself `Serialize`, so an old `None::<&()>` still compiles and still sends `null`; the compiler will not point at those call sites. [ADR 0008](https://github.com/padamson/playwright-rust/blob/main/docs/adr/0008-one-evaluate-signature.md) records the decision.
+- **BREAKING: `evaluate` reports argument and result errors the same way on every receiver.** An argument that does not serialize returns `Error::InvalidArgument`. Before, a value serde refuses (a map with non-string keys, say) went to the function as `null`, with no error. For the same reason `protocol::serialize_argument` now takes a `&serde_json::Value`, which always serializes, instead of any `Serialize` type. And a result that does not deserialize into `R` is `Error::Json` on every receiver; `Worker`, `JSHandle` and `Locator` returned `Error::ProtocolError` for it.
+- **`JSHandle::evaluate` and `JSHandle::evaluate_handle` take a plain expression.** They no longer tell the driver the expression is a function, so `handle.evaluate::<i32>("1 + 2", ())` returns 3 instead of failing, as `Frame::evaluate` and `Worker::evaluate` already did.
 - **Bundled Playwright driver is now 1.65.2** (was 1.65.1). Upstream's only change is a security bump of `cross-spawn`, a development dependency of the Playwright repository that the published `playwright-core` package does not include, so nothing changes for a Rust caller. Browser builds are unchanged, and the protocol spec is identical across both tags.
 
 ### Fixed

@@ -3,7 +3,7 @@ name: playwright-rs-usage
 description: Procedural reference for using playwright-rs in Rust browser-automation code — object model (Browser/Context/Page/Locator), the `locator!()` macro, builder pattern for options, auto-wait semantics, adding the crate and installing its browsers, and how to capture / inspect traces for failure diagnosis. Use when writing tests or scripts with playwright-rs as a dependency. Loaded automatically when the current repo has playwright-rs in its Cargo.toml.
 license: Apache-2.0
 metadata:
-  version: "0.15.6"
+  version: "0.15.7"
 ---
 
 # Using playwright-rs
@@ -270,10 +270,12 @@ Concept-level pointers; the exact options live on docs.rs.
   `stop_har()` records all network traffic to a HAR — inspect it in
   browser devtools or replay it deterministically with
   `route_from_har`. A sibling to trace capture.
-- **Typed page probes.** `page.evaluate::<R, T>(expr, arg)`
+- **Typed page probes.** `page.evaluate::<R>(expr, arg)`
   deserializes the JS return value straight into any serde
   `Deserialize` type — define a struct for the shape and skip manual
-  parsing (`None::<&()>` for the no-argument case). `evaluate_value`
+  parsing. `arg` is any `Serialize` value: `()` for none, `&x` for one,
+  a tuple for several (the function receives it as an array). The same
+  shape holds on `Frame`, `Worker`, `JSHandle` and `Locator`. `evaluate_value`
   (returns `String`) is only for one-off scalar probes; if you catch
   yourself returning delimited strings from JS and splitting them in
   Rust, switch to `evaluate`. Runnable walkthroughs:

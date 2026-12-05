@@ -48,7 +48,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     })";
 
-    let painted: Pixel = page.evaluate(probe, Some(&[30, 30])).await?;
+    let painted: Pixel = page.evaluate(probe, &[30, 30]).await?;
     assert_eq!(
         painted,
         Pixel {
@@ -60,7 +60,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     println!("Painted pixel at (30, 30): {painted:?}");
 
-    let blank: Pixel = page.evaluate(probe, Some(&[150, 80])).await?;
+    let blank: Pixel = page.evaluate(probe, &[150, 80]).await?;
     assert_eq!(blank.a, 0, "untouched canvas should be transparent");
     println!("Untouched pixel at (150, 80): {blank:?}");
 

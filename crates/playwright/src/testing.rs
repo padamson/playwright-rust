@@ -201,7 +201,7 @@ impl FakeFileSystem {
         self.page
             .evaluate(
                 "() => { const s = window.__pwRsFakeFs.lastSaved(); return s ? s.name : null; }",
-                None::<&()>,
+                (),
             )
             .await
     }
@@ -220,7 +220,7 @@ impl FakeFileSystem {
             .page
             .evaluate(
                 "() => { const s = window.__pwRsFakeFs.lastSaved(); return s ? s.b64 : null; }",
-                None::<&()>,
+                (),
             )
             .await?;
         b64.map(|s| {
@@ -243,7 +243,7 @@ impl FakeFileSystem {
             .page
             .evaluate(
                 "([name, b64]) => { window.__pwRsFakeFs.setOpenFile(name, b64); }",
-                Some(&arg),
+                &arg,
             )
             .await?;
         Ok(())
@@ -264,7 +264,7 @@ impl FakeFileSystem {
             .page
             .evaluate(
                 "(state) => { window.__pwRsFakeFs.setPermission(state); }",
-                Some(&state),
+                &state,
             )
             .await?;
         Ok(())

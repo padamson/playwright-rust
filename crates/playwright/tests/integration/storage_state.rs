@@ -12,7 +12,7 @@ async fn test_storage_state_retrieve() {
 
     // Set LocalStorage
     // We expect no return value, so use Unit `()` for deserialization
-    page.evaluate::<_, ()>("localStorage.setItem('my_key', 'my_value')", None::<&()>)
+    page.evaluate::<()>("localStorage.setItem('my_key', 'my_value')", ())
         .await
         .expect("Failed to set localStorage");
 
@@ -263,7 +263,7 @@ async fn test_storage_state_round_trips_indexed_db() {
                  tx.oncomplete = () => resolve(true); \
                }; \
              })",
-            None::<&()>,
+            (),
         )
         .await
         .expect("seed IndexedDB");
@@ -306,7 +306,7 @@ async fn test_storage_state_round_trips_indexed_db() {
                  get.onsuccess = () => resolve(get.result ?? ''); \
                }; \
              })",
-            None::<&()>,
+            (),
         )
         .await
         .expect("read IndexedDB in fresh context");

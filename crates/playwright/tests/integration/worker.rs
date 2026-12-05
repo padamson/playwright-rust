@@ -20,13 +20,13 @@ async fn test_page_on_worker_fires() {
     .expect("on_worker registration should succeed");
 
     // Inline blob worker — minimal valid JS Worker
-    page.evaluate::<(), serde_json::Value>(
+    page.evaluate::<serde_json::Value>(
         r#"() => {
             const blob = new Blob(['self.onmessage = () => {};'], {type: 'application/javascript'});
             const url = URL.createObjectURL(blob);
             new Worker(url);
         }"#,
-        None,
+        (),
     )
     .await
     .expect("evaluate should create a worker");
@@ -67,13 +67,13 @@ async fn test_worker_url() {
     .await
     .expect("on_worker registration should succeed");
 
-    page.evaluate::<(), serde_json::Value>(
+    page.evaluate::<serde_json::Value>(
         r#"() => {
             const blob = new Blob(['self.onmessage = () => {};'], {type: 'application/javascript'});
             const url = URL.createObjectURL(blob);
             new Worker(url);
         }"#,
-        None,
+        (),
     )
     .await
     .expect("evaluate should create a worker");
@@ -111,9 +111,7 @@ async fn test_worker_evaluate() {
     page.on_worker(move |worker| {
         let r = result_clone.clone();
         Box::pin(async move {
-            let val = worker
-                .evaluate::<serde_json::Value, serde_json::Value>("1 + 2", None)
-                .await?;
+            let val = worker.evaluate::<serde_json::Value>("1 + 2", ()).await?;
             *r.lock().unwrap() = Some(val);
             Ok(())
         })
@@ -121,13 +119,13 @@ async fn test_worker_evaluate() {
     .await
     .expect("on_worker registration should succeed");
 
-    page.evaluate::<(), serde_json::Value>(
+    page.evaluate::<serde_json::Value>(
         r#"() => {
             const blob = new Blob(['self.onmessage = () => {};'], {type: 'application/javascript'});
             const url = URL.createObjectURL(blob);
             new Worker(url);
         }"#,
-        None,
+        (),
     )
     .await
     .expect("evaluate should create a worker");
@@ -191,13 +189,13 @@ async fn test_page_workers() {
     );
 
     // Create a blob worker
-    page.evaluate::<(), serde_json::Value>(
+    page.evaluate::<serde_json::Value>(
         r#"() => {
             const blob = new Blob(['self.onmessage = () => {};'], {type: 'application/javascript'});
             const url = URL.createObjectURL(blob);
             new Worker(url);
         }"#,
-        None,
+        (),
     )
     .await
     .expect("evaluate should create a worker");
@@ -259,12 +257,12 @@ async fn expect_event_worker_is_not_lost_to_a_waiter_that_timed_out() {
         "no worker yet, so it times out"
     );
 
-    page.evaluate::<(), serde_json::Value>(
+    page.evaluate::<serde_json::Value>(
         r#"() => {
             const blob = new Blob(['self.onmessage = () => {};'], {type: 'application/javascript'});
             new Worker(URL.createObjectURL(blob));
         }"#,
-        None,
+        (),
     )
     .await
     .expect("evaluate should create a worker");

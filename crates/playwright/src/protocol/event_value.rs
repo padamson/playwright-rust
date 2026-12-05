@@ -29,7 +29,7 @@
 ///     let waiter = page.expect_event("console", None).await?;
 ///
 ///     // Trigger the event
-///     page.evaluate::<(), ()>("() => { console.log('hello'); }", None).await?;
+///     page.evaluate::<()>("() => { console.log('hello'); }", ()).await?;
 ///
 ///     // Resolve and match the result
 ///     match waiter.wait().await? {

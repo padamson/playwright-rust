@@ -4,8 +4,9 @@
 // Navigation and DOM operations happen on frames, not directly on pages.
 
 use crate::error::{Error, Result};
+use crate::protocol::evaluate_conversion::{parse_evaluate_result, serialize_evaluate_argument};
 use crate::protocol::page::{GotoOptions, Response, WaitUntil};
-use crate::protocol::{parse_result, serialize_argument, serialize_null};
+use crate::protocol::serialize_argument;
 use crate::server::channel::Channel;
 use crate::server::channel_owner::{ChannelOwner, ChannelOwnerImpl, ParentOrConnection};
 use crate::server::connection::ConnectionExt;
@@ -491,11 +492,11 @@ impl Frame {
     /// through the bindings controller back to the client. Owned by Frame so
     /// the send/parse pipeline stays in one place with the other evaluate
     /// variants.
-    pub(crate) async fn evaluate_with_fn_arg(
+    pub(crate) async fn evaluate_with_fn_arg<R: serde::de::DeserializeOwned>(
         &self,
         expression: &str,
         binding_name: &str,
-    ) -> Result<Value> {
+    ) -> Result<R> {
         let params = serde_json::json!({
             "expression": expression,
             "arg": { "value": { "fn": binding_name }, "handles": [] },
@@ -507,7 +508,7 @@ impl Frame {
         }
 
         let result: EvaluateResult = self.channel().send("evaluateExpression", params).await?;
-        Ok(parse_result(&result.value))
+        parse_evaluate_result(&result.value)
     }
 
     /// Creates a [`Locator`](crate::protocol::Locator) scoped to this frame.
@@ -1749,22 +1750,17 @@ impl Frame {
     /// to Playwright's `evalOnSelector` protocol call with `strict: true`.
     ///
     /// See: <https://playwright.dev/docs/api/class-locator#locator-evaluate>
-    pub(crate) async fn locator_evaluate<T: serde::Serialize>(
+    pub(crate) async fn locator_evaluate<R: serde::de::DeserializeOwned>(
         &self,
         selector: &str,
         expression: &str,
-        arg: Option<T>,
-    ) -> Result<serde_json::Value> {
-        let serialized_arg = match arg {
-            Some(a) => serialize_argument(&a),
-            None => serialize_null(),
-        };
-
+        arg: impl serde::Serialize,
+    ) -> Result<R> {
         let params = serde_json::json!({
             "selector": selector,
             "expression": expression,
             "isFunction": true,
-            "arg": serialized_arg,
+            "arg": serialize_evaluate_argument(&arg)?,
             "strict": true
         });
 
@@ -1774,7 +1770,7 @@ impl Frame {
         }
 
         let result: EvaluateResult = self.channel().send("evalOnSelector", params).await?;
-        Ok(parse_result(&result.value))
+        parse_evaluate_result(&result.value)
     }
 
     /// Evaluates a JavaScript expression in the scope of all elements matching the selector.
@@ -1783,22 +1779,17 @@ impl Frame {
     /// This is equivalent to Playwright's `evalOnSelectorAll` protocol call.
     ///
     /// See: <https://playwright.dev/docs/api/class-locator#locator-evaluate-all>
-    pub(crate) async fn locator_evaluate_all<T: serde::Serialize>(
+    pub(crate) async fn locator_evaluate_all<R: serde::de::DeserializeOwned>(
         &self,
         selector: &str,
         expression: &str,
-        arg: Option<T>,
-    ) -> Result<serde_json::Value> {
-        let serialized_arg = match arg {
-            Some(a) => serialize_argument(&a),
-            None => serialize_null(),
-        };
-
+        arg: impl serde::Serialize,
+    ) -> Result<R> {
         let params = serde_json::json!({
             "selector": selector,
             "expression": expression,
             "isFunction": true,
-            "arg": serialized_arg
+            "arg": serialize_evaluate_argument(&arg)?
         });
 
         #[derive(Deserialize)]
@@ -1807,7 +1798,7 @@ impl Frame {
         }
 
         let result: EvaluateResult = self.channel().send("evalOnSelectorAll", params).await?;
-        Ok(parse_result(&result.value))
+        parse_evaluate_result(&result.value)
     }
 
     /// Parses a Playwright protocol array value into a Vec<String>.
@@ -2386,19 +2377,21 @@ impl Frame {
         }
     }
 
-    /// Evaluates a JavaScript expression in the frame context with optional arguments.
-    ///
-    /// Executes the provided JavaScript expression within the frame's context and returns
-    /// the result. The return value must be JSON-serializable.
+    /// Evaluates a JavaScript expression in the frame context with an
+    /// argument, deserializing the result into `R`.
     ///
     /// # Arguments
     ///
     /// * `expression` - JavaScript code to evaluate
-    /// * `arg` - Optional argument to pass to the expression (must implement Serialize)
+    /// * `arg` - Any `Serialize` value, passed to the function as its
+    ///   argument: `()` for none, a tuple for several (it arrives as an
+    ///   array).
     ///
-    /// # Returns
+    /// # Errors
     ///
-    /// The result as a `serde_json::Value`
+    /// [`Error::InvalidArgument`](crate::error::Error::InvalidArgument) if
+    /// `arg` does not serialize, and [`Error::Json`](crate::error::Error::Json)
+    /// if the result does not deserialize into `R`.
     ///
     /// # Example
     ///
@@ -2413,46 +2406,35 @@ impl Frame {
     ///     let page = browser.new_page().await?;
     ///     let frame = page.main_frame().await?;
     ///
-    ///     // Evaluate without arguments
-    ///     let result = frame.evaluate::<()>("1 + 1", None).await?;
+    ///     let two: i32 = frame.evaluate("1 + 1", ()).await?;
+    ///     assert_eq!(two, 2);
     ///
-    ///     // Evaluate with argument
     ///     let arg = json!({"x": 5, "y": 3});
-    ///     let result = frame.evaluate::<serde_json::Value>("(arg) => arg.x + arg.y", Some(&arg)).await?;
-    ///     assert_eq!(result, json!(8));
+    ///     let sum = frame.evaluate::<i32>("(arg) => arg.x + arg.y", &arg).await?;
+    ///     assert_eq!(sum, 8);
     ///     Ok(())
     /// }
     /// ```
     ///
     /// See: <https://playwright.dev/docs/api/class-frame#frame-evaluate>
     #[tracing::instrument(level = "info", skip_all, fields(guid = %self.guid()))]
-    pub async fn evaluate<T: serde::Serialize>(
+    pub async fn evaluate<R: serde::de::DeserializeOwned>(
         &self,
         expression: &str,
-        arg: Option<&T>,
-    ) -> Result<Value> {
-        // Serialize the argument
-        let serialized_arg = match arg {
-            Some(a) => serialize_argument(a),
-            None => serialize_null(),
-        };
-
-        // Build the parameters
+        arg: impl serde::Serialize,
+    ) -> Result<R> {
         let params = serde_json::json!({
             "expression": expression,
-            "arg": serialized_arg
+            "arg": serialize_evaluate_argument(&arg)?
         });
 
-        // Send the evaluateExpression command
         #[derive(Deserialize)]
         struct EvaluateResult {
             value: serde_json::Value,
         }
 
         let result: EvaluateResult = self.channel().send("evaluateExpression", params).await?;
-
-        // Deserialize the result using parse_result
-        Ok(parse_result(&result.value))
+        parse_evaluate_result(&result.value)
     }
 
     /// Adds a `<style>` tag into the page with the desired content.

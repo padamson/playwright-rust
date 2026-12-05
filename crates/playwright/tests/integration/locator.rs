@@ -1424,7 +1424,7 @@ async fn test_locator_evaluate() {
     // evaluate a JS function that receives the element and returns its textContent
     let heading = page.locator("h1");
     let text: String = heading
-        .evaluate("(el) => el.textContent", None::<()>)
+        .evaluate("(el) => el.textContent", ())
         .await
         .expect("evaluate should succeed");
     assert_eq!(text, "Test Page");
@@ -1445,7 +1445,7 @@ async fn test_locator_evaluate_with_arg() {
     // evaluate with an argument
     let heading = page.locator("h1");
     let result: String = heading
-        .evaluate("(el, suffix) => el.textContent + suffix", Some("!"))
+        .evaluate("(el, suffix) => el.textContent + suffix", "!")
         .await
         .expect("evaluate with arg should succeed");
     assert_eq!(result, "Test Page!");
@@ -1469,7 +1469,7 @@ async fn test_locator_evaluate_returns_number() {
 
     // evaluate a JS function that returns a number
     let width: f64 = div
-        .evaluate("(el) => el.offsetWidth", None::<()>)
+        .evaluate("(el) => el.offsetWidth", ())
         .await
         .expect("evaluate should succeed");
     assert_eq!(width, 200.0);
@@ -1493,7 +1493,7 @@ async fn test_locator_evaluate_all() {
     // evaluate_all: collect textContent of all matching elements
     let items = page.locator(".item");
     let texts: Vec<String> = items
-        .evaluate_all("(elements) => elements.map(e => e.textContent)", None::<()>)
+        .evaluate_all("(elements) => elements.map(e => e.textContent)", ())
         .await
         .expect("evaluate_all should succeed");
 
@@ -1519,7 +1519,7 @@ async fn test_locator_evaluate_all_with_arg() {
     let texts: Vec<String> = items
         .evaluate_all(
             "(elements, prefix) => elements.map(e => prefix + e.textContent)",
-            Some("item: "),
+            "item: ",
         )
         .await
         .expect("evaluate_all with arg should succeed");
@@ -1542,7 +1542,7 @@ async fn test_locator_evaluate_all_returns_count() {
 
     let spans = page.locator(".x");
     let count: f64 = spans
-        .evaluate_all("(elements) => elements.length", None::<()>)
+        .evaluate_all("(elements) => elements.length", ())
         .await
         .expect("evaluate_all should succeed");
 
@@ -1721,7 +1721,7 @@ async fn test_locator_wait_for_visible() {
     use playwright_rs::{WaitForOptions, WaitForState};
 
     // Schedule showing hidden element after 200ms
-    page.evaluate::<serde_json::Value, ()>("() => window.showElement(200)", None)
+    page.evaluate::<serde_json::Value>("() => window.showElement(200)", ())
         .await
         .expect("Failed to schedule element show");
 
@@ -1761,7 +1761,7 @@ async fn test_locator_wait_for_hidden() {
     use playwright_rs::{WaitForOptions, WaitForState};
 
     // Schedule hiding visible element after 200ms
-    page.evaluate::<serde_json::Value, ()>("() => window.hideElement(200)", None)
+    page.evaluate::<serde_json::Value>("() => window.hideElement(200)", ())
         .await
         .expect("Failed to schedule element hide");
 
@@ -1801,7 +1801,7 @@ async fn test_locator_wait_for_attached() {
     use playwright_rs::{WaitForOptions, WaitForState};
 
     // Schedule appending element after 200ms
-    page.evaluate::<serde_json::Value, ()>("() => window.appendElement(200)", None)
+    page.evaluate::<serde_json::Value>("() => window.appendElement(200)", ())
         .await
         .expect("Failed to schedule element append");
 
@@ -1839,7 +1839,7 @@ async fn test_locator_wait_for_detached() {
     use playwright_rs::{WaitForOptions, WaitForState};
 
     // Schedule removing element after 200ms
-    page.evaluate::<serde_json::Value, ()>("() => window.removeElement(200)", None)
+    page.evaluate::<serde_json::Value>("() => window.removeElement(200)", ())
         .await
         .expect("Failed to schedule element remove");
 

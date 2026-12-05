@@ -340,11 +340,11 @@ async fn test_set_viewport_size_basic() {
 
     // Verify viewport changed using JavaScript
     let width: u32 = page
-        .evaluate("window.innerWidth", None::<&()>)
+        .evaluate("window.innerWidth", ())
         .await
         .expect("Failed to evaluate width");
     let height: u32 = page
-        .evaluate("window.innerHeight", None::<&()>)
+        .evaluate("window.innerHeight", ())
         .await
         .expect("Failed to evaluate height");
 
@@ -365,11 +365,11 @@ async fn test_set_viewport_size_basic() {
 
     // Verify viewport changed again
     let width: u32 = page
-        .evaluate("window.innerWidth", None::<&()>)
+        .evaluate("window.innerWidth", ())
         .await
         .expect("Failed to evaluate width");
     let height: u32 = page
-        .evaluate("window.innerHeight", None::<&()>)
+        .evaluate("window.innerHeight", ())
         .await
         .expect("Failed to evaluate height");
 
@@ -411,11 +411,11 @@ async fn test_set_viewport_size_different_dimensions() {
             .expect("Failed to set viewport size");
 
         let actual_width: u32 = page
-            .evaluate("window.innerWidth", None::<&()>)
+            .evaluate("window.innerWidth", ())
             .await
             .expect("Failed to evaluate width");
         let actual_height: u32 = page
-            .evaluate("window.innerHeight", None::<&()>)
+            .evaluate("window.innerHeight", ())
             .await
             .expect("Failed to evaluate height");
 
@@ -480,11 +480,11 @@ async fn test_set_viewport_size_cross_browser() {
 
         // Verify viewport changed
         let width: u32 = page
-            .evaluate("window.innerWidth", None::<&()>)
+            .evaluate("window.innerWidth", ())
             .await
             .expect("Failed to evaluate width");
         let height: u32 = page
-            .evaluate("window.innerHeight", None::<&()>)
+            .evaluate("window.innerHeight", ())
             .await
             .expect("Failed to evaluate height");
 
@@ -522,7 +522,7 @@ async fn test_set_viewport_size_with_responsive_content() {
 
     // Check viewport category using JavaScript
     let category: String = page
-        .evaluate("window.getViewportCategory()", None::<&()>)
+        .evaluate("window.getViewportCategory()", ())
         .await
         .expect("Failed to evaluate viewport category");
 
@@ -545,7 +545,7 @@ async fn test_set_viewport_size_with_responsive_content() {
 
     // Check viewport category again
     let category: String = page
-        .evaluate("window.getViewportCategory()", None::<&()>)
+        .evaluate("window.getViewportCategory()", ())
         .await
         .expect("Failed to evaluate viewport category");
 

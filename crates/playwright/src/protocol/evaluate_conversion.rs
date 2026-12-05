@@ -40,7 +40,7 @@
 //! }
 //!
 //! // Serialize argument for evaluate
-//! let arg = 5;
+//! let arg = serde_json::json!(5);
 //! let serialized = serialize_argument(&arg);
 //!
 //! // After sending to Playwright and getting response back...
@@ -55,6 +55,7 @@
 //! Based on playwright-python's serialize_value and parse_value implementations:
 //! <https://github.com/microsoft/playwright-python/blob/main/playwright/_impl/_js_handle.py>
 
+use crate::error::{Error, Result};
 use base64::{Engine as _, engine::general_purpose};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -192,7 +193,7 @@ impl Visitor {
 ///
 /// # Arguments
 ///
-/// * `arg` - A value that implements `serde::Serialize` or a `serde_json::Value`
+/// * `arg` - The value to send, already a `serde_json::Value`
 ///
 /// # Returns
 ///
@@ -222,15 +223,27 @@ impl Visitor {
 /// let arg = serialize_argument(&json!({"name": "test"}));
 /// // Returns: {"value": {"o": [{"k": "name", "v": {"s": "test"}}], "id": 0}, "handles": []}
 /// ```
-pub fn serialize_argument<T: serde::Serialize>(arg: &T) -> Value {
-    let json_value = serde_json::to_value(arg).unwrap_or(Value::Null);
+pub fn serialize_argument(arg: &Value) -> Value {
     let mut visitor = Visitor::new();
-    let value = serialize_value(&json_value, &mut visitor);
+    let value = serialize_value(arg, &mut visitor);
 
     json!({
         "value": value,
         "handles": []
     })
+}
+
+/// Serializes an `evaluate` argument of any `Serialize` type.
+pub(crate) fn serialize_evaluate_argument<T: serde::Serialize>(arg: &T) -> Result<Value> {
+    let value = serde_json::to_value(arg).map_err(|e| {
+        Error::InvalidArgument(format!("evaluate argument does not serialize: {e}"))
+    })?;
+    Ok(serialize_argument(&value))
+}
+
+/// Deserializes an `evaluate` result from its wire form into `R`.
+pub(crate) fn parse_evaluate_result<R: serde::de::DeserializeOwned>(wire: &Value) -> Result<R> {
+    Ok(serde_json::from_value(parse_result(wire))?)
 }
 
 /// Convenience function to serialize None/null as an argument.
@@ -765,6 +778,47 @@ mod tests {
                 "handles": []
             })
         );
+    }
+
+    #[test]
+    fn unit_goes_out_as_null() {
+        assert_eq!(
+            serialize_evaluate_argument(&()).expect("() serializes"),
+            serialize_null()
+        );
+    }
+
+    #[test]
+    fn a_tuple_goes_out_as_an_array() {
+        assert_eq!(
+            serialize_evaluate_argument(&(4, "x")).expect("a tuple serializes"),
+            serialize_argument(&json!([4, "x"]))
+        );
+    }
+
+    #[test]
+    fn an_evaluate_result_deserializes_into_the_type_asked_for() {
+        let n: i32 = parse_evaluate_result(&json!({"n": 42})).expect("a number");
+
+        assert_eq!(n, 42);
+    }
+
+    #[test]
+    fn an_evaluate_result_of_the_wrong_shape_is_a_json_error() {
+        match parse_evaluate_result::<i32>(&json!({"s": "x"})) {
+            Err(Error::Json(_)) => {}
+            other => panic!("expected Error::Json, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn an_argument_that_does_not_serialize_is_an_invalid_argument() {
+        let tuple_keys = std::collections::BTreeMap::from([((1, 2), 3)]);
+
+        match serialize_evaluate_argument(&tuple_keys) {
+            Err(Error::InvalidArgument(_)) => {}
+            other => panic!("expected InvalidArgument, got {other:?}"),
+        }
     }
 
     // ===== Deserialization Tests =====

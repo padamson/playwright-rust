@@ -190,8 +190,8 @@ impl WebMCP {
         I: serde::Serialize + ?Sized,
         R: DeserializeOwned,
     {
-        // Serialize up front: the shared argument encoder turns a value
-        // serde rejects into null, which would call the tool with no input.
+        // Serialize up front, so a value serde rejects is an error naming the
+        // tool input rather than an evaluate argument.
         let input = serde_json::to_value(input).map_err(|e| {
             Error::InvalidArgument(format!("WebMCP tool input does not serialize: {e}"))
         })?;

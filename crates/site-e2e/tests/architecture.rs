@@ -162,7 +162,7 @@ async fn snapshot_architecture_lists_every_crate_and_draws_its_views() {
     // (`[docs] home_url`), which only holds if it is relative.
     let home: String = page
         .locator("nav[aria-label='Breadcrumb'] a.home")
-        .evaluate::<String, ()>("a => a.href", None)
+        .evaluate::<String>("a => a.href", ())
         .await
         .expect("read the link home");
     assert_eq!(

@@ -186,9 +186,9 @@ async fn test_page_on_pageerror() -> Result<(), Box<dyn std::error::Error>> {
     // Throw an uncaught error from a script that runs outside evaluate's promise chain
     let waiter = page.expect_event("pageerror", Some(5000.0)).await?;
 
-    page.evaluate::<(), ()>(
+    page.evaluate::<()>(
         "() => { setTimeout(() => { throw new Error('test-pageerror'); }, 0); }",
-        None,
+        (),
     )
     .await?;
 
@@ -230,9 +230,9 @@ async fn test_page_on_pageerror_message_is_string() -> Result<(), Box<dyn std::e
 
     let waiter = page.expect_event("pageerror", Some(5000.0)).await?;
 
-    page.evaluate::<(), ()>(
+    page.evaluate::<()>(
         "() => { setTimeout(() => { throw new TypeError('type-error-test'); }, 0); }",
-        None,
+        (),
     )
     .await?;
 
@@ -282,7 +282,7 @@ async fn test_page_on_popup() -> Result<(), Box<dyn std::error::Error>> {
     let waiter = page.expect_event("popup", Some(5000.0)).await?;
 
     // Open a popup
-    page.evaluate::<(), ()>("() => { window.open('about:blank'); }", None)
+    page.evaluate::<()>("() => { window.open('about:blank'); }", ())
         .await?;
 
     waiter.wait().await.expect("popup event did not fire");
@@ -319,7 +319,7 @@ async fn test_page_on_popup_receives_page() -> Result<(), Box<dyn std::error::Er
 
     let waiter = page.expect_event("popup", Some(5000.0)).await?;
 
-    page.evaluate::<(), ()>("() => { window.open('about:blank'); }", None)
+    page.evaluate::<()>("() => { window.open('about:blank'); }", ())
         .await?;
 
     waiter.wait().await.expect("popup event did not fire");
@@ -493,7 +493,7 @@ async fn test_page_expect_popup() -> Result<(), Box<dyn std::error::Error>> {
     let waiter = page.expect_popup(Some(5000.0)).await?;
 
     // Trigger popup via window.open
-    page.evaluate::<(), ()>("() => { window.open('about:blank'); }", None)
+    page.evaluate::<()>("() => { window.open('about:blank'); }", ())
         .await?;
 
     // Resolve the waiter
@@ -711,11 +711,8 @@ async fn test_page_expect_console_message() -> Result<(), Box<dyn std::error::Er
     let waiter = page.expect_console_message(Some(5000.0)).await?;
 
     // Trigger a console.log
-    page.evaluate::<(), ()>(
-        "() => { console.log('expect_console_message test'); }",
-        None,
-    )
-    .await?;
+    page.evaluate::<()>("() => { console.log('expect_console_message test'); }", ())
+        .await?;
 
     // Resolve the waiter
     let msg = waiter.wait().await?;
@@ -741,7 +738,7 @@ async fn test_page_expect_console_message_error_type() -> Result<(), Box<dyn std
 
     let waiter = page.expect_console_message(Some(5000.0)).await?;
 
-    page.evaluate::<(), ()>("() => { console.error('error-message-test'); }", None)
+    page.evaluate::<()>("() => { console.error('error-message-test'); }", ())
         .await?;
 
     let msg = waiter.wait().await?;
@@ -790,7 +787,7 @@ async fn test_page_opener() -> Result<(), Box<dyn std::error::Error>> {
     let popup_waiter = page.expect_popup(None).await?;
 
     // Open a popup via window.open
-    page.evaluate::<(), ()>("() => { window.open('about:blank'); }", None)
+    page.evaluate::<()>("() => { window.open('about:blank'); }", ())
         .await?;
 
     let popup = popup_waiter.wait().await?;

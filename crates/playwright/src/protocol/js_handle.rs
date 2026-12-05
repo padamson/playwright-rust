@@ -11,7 +11,9 @@
 // See: <https://playwright.dev/docs/api/class-jshandle>
 
 use crate::error::Result;
-use crate::protocol::evaluate_conversion::{parse_result, serialize_argument, serialize_null};
+use crate::protocol::evaluate_conversion::{
+    parse_evaluate_result, parse_result, serialize_evaluate_argument,
+};
 use crate::server::channel_owner::{ChannelOwner, ChannelOwnerImpl, ParentOrConnection};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -216,22 +218,24 @@ impl JSHandle {
     /// # Arguments
     ///
     /// * `expression` - JavaScript expression (function or expression string)
-    /// * `arg` - Optional additional argument to pass after the handle
+    /// * `arg` - Any `Serialize` value, passed after the handle: `()` for
+    ///   none, a tuple for several (it arrives as an array).
     ///
     /// # Errors
     ///
-    /// Returns an error if the JavaScript expression throws.
+    /// Returns an error if the JavaScript expression throws,
+    /// [`Error::InvalidArgument`](crate::error::Error::InvalidArgument) if
+    /// `arg` does not serialize, and [`Error::Json`](crate::error::Error::Json)
+    /// if the result does not deserialize into `R`.
     ///
     /// See: <https://playwright.dev/docs/api/class-jshandle#js-handle-evaluate>
-    pub async fn evaluate<R, T>(&self, expression: &str, arg: Option<&T>) -> Result<R>
+    pub async fn evaluate<R>(&self, expression: &str, arg: impl Serialize) -> Result<R>
     where
         R: DeserializeOwned,
-        T: Serialize,
     {
         let params = serde_json::json!({
             "expression": expression,
-            "isFunction": true,
-            "arg": arg.map_or_else(serialize_null, serialize_argument),
+            "arg": serialize_evaluate_argument(&arg)?,
         });
 
         #[derive(Deserialize)]
@@ -245,10 +249,7 @@ impl JSHandle {
             .send("evaluateExpression", params)
             .await?;
 
-        let parsed = parse_result(&result.value);
-        serde_json::from_value(parsed).map_err(|e| {
-            crate::error::Error::ProtocolError(format!("Failed to deserialize result: {}", e))
-        })
+        parse_evaluate_result(&result.value)
     }
 
     /// Evaluates a JavaScript expression returning a new JSHandle.
@@ -261,6 +262,12 @@ impl JSHandle {
     /// * `expression` - JavaScript expression (function or expression string)
     /// * `arg` - Optional additional argument to pass after the handle
     ///
+    /// # Errors
+    ///
+    /// Returns an error if the JavaScript expression throws, and
+    /// [`Error::InvalidArgument`](crate::error::Error::InvalidArgument) if
+    /// `arg` does not serialize.
+    ///
     /// See: <https://playwright.dev/docs/api/class-jshandle#js-handle-evaluate-handle>
     pub async fn evaluate_handle<T>(&self, expression: &str, arg: Option<&T>) -> Result<JSHandle>
     where
@@ -268,8 +275,7 @@ impl JSHandle {
     {
         let params = serde_json::json!({
             "expression": expression,
-            "isFunction": true,
-            "arg": arg.map_or_else(serialize_null, serialize_argument),
+            "arg": serialize_evaluate_argument(&arg)?,
         });
 
         #[derive(Deserialize)]
