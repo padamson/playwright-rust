@@ -8,8 +8,8 @@ updates:
   # root-only entry never opens: a manifest range moves, the root lock
   # follows, and the excluded locks sit where they were until a local build
   # silently re-resolves them. One entry with several directories keeps the
-  # cooldown, the serde workaround and the groups below applying to all of
-  # them, and a group still yields one PR across every directory.
+  # cooldown and the groups below applying to all of them, and a group still
+  # yields one PR across every directory.
   - package-ecosystem: "cargo"
     directories:
       - "/"
@@ -35,19 +35,6 @@ updates:
       semver-major-days: 14
       semver-minor-days: 7
       semver-patch-days: 3
-    # Workaround, not policy — remove once the updater handles this. Every
-    # scheduled cargo run has aborted since 2026-07-18 with
-    # `Failed to update serde!` from the lockfile updater's
-    # validate_dependency_update, which takes down the whole run: no cargo
-    # dependency updates at all, security ones included. serde pins
-    # `serde_core =<same version>` exactly, so it cannot move on its own, which
-    # a single-dependency update appears unable to satisfy. Scoped to the one
-    # version that trips it, so later serde releases stay eligible. Tracked in
-    # issue #131; the deny gate's advisory check still covers serde
-    # meanwhile.
-    ignore:
-      - dependency-name: "serde"
-        versions: ["1.0.229"]
     # Grouping keeps the weekly run to as few PRs as possible. Every cargo PR
     # edits Cargo.lock, so two open cargo PRs conflict the moment one merges
     # and the second must rebase and re-run CI; with N PRs the auto-merge
