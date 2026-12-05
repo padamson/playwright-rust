@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Bundled Playwright driver is now 1.65.2** (was 1.65.1). Upstream's only change is a security bump of `cross-spawn`, a development dependency of the Playwright repository that the published `playwright-core` package does not include, so nothing changes for a Rust caller. Browser builds are unchanged, and the protocol spec is identical across both tags.
+
 ### Fixed
 
 - **`JSHandle::evaluate` and `JSHandle::evaluate_handle` pass their argument.** Both dropped it and passed the handle a second time in its place, so `handle.evaluate("(h, x) => h.name + x", Some(&"!"))` saw the handle as `x`. The function now gets the handle first and the argument second, as in Playwright's other clients. A call with `None` is unchanged except that its second parameter is `null` rather than the handle.

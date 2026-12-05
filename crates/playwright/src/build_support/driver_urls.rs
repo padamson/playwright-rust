@@ -15,8 +15,8 @@ const NODE_VERSION: &str = "26.13.1";
 /// npm's `dist.integrity` for the pinned `playwright-core` tarball, with the
 /// version it belongs to: `npm view playwright-core@<version> dist.integrity`.
 const NPM_CORE_INTEGRITY: (&str, &str) = (
-    "1.65.1",
-    "sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==",
+    "1.65.2",
+    "sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==",
 );
 
 /// SHA-256 of each Node dist archive, per Node triple, with the Node version
