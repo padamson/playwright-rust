@@ -181,6 +181,12 @@ user-id = 6741 # Alice Ryhl (Darksonn)
 start = "2026-04-14"
 end = "2027-11-13"
 
+[[trusted.bitflags]]
+criteria = "safe-to-deploy"
+user-id = 3204 # Ashley Mannix (KodrAus)
+start = "2019-05-02"
+end = "2027-12-05"
+
 [[trusted.block-buffer]]
 criteria = "safe-to-deploy"
 trusted-publisher = "github:RustCrypto/utils"
@@ -523,6 +529,12 @@ criteria = "safe-to-deploy"
 user-id = 2915 # Amanieu d'Antras (Amanieu)
 start = "2019-05-04"
 end = "2027-11-07"
+
+[[trusted.pin-project-lite]]
+criteria = "safe-to-deploy"
+trusted-publisher = "github:taiki-e/pin-project-lite"
+start = "2026-02-27"
+end = "2027-12-05"
 
 [[trusted.potential_utf]]
 criteria = "safe-to-deploy"
