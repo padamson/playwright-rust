@@ -1,5 +1,6 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::JSHandle;
+use playwright_rs::protocol::{Browser, JSHandle, Playwright};
+use std::sync::Arc;
 
 /// Exercises JSHandle methods in a single browser session:
 /// json_value, get_property, evaluate, dispose, primitive value, get_properties.
@@ -88,4 +89,81 @@ async fn test_jshandle_methods() {
 
     browser.close().await.expect("Failed to close browser");
     server.shutdown();
+}
+
+async fn name_handle() -> (Playwright, Browser, Arc<JSHandle>) {
+    let (pw, browser, page) = crate::common::setup().await;
+    let frame = page.main_frame().await.expect("main frame");
+    let handle = frame
+        .evaluate_handle_js("() => ({ name: 'test' })")
+        .await
+        .expect("handle");
+    (pw, browser, handle)
+}
+
+#[tokio::test]
+async fn jshandle_evaluate_passes_its_argument_after_the_handle() {
+    let (_pw, browser, handle) = name_handle().await;
+
+    let result = handle
+        .evaluate::<String, _>("(h, x) => h.name + x", Some(&"!"))
+        .await;
+
+    browser.close().await.ok();
+    assert_eq!(result.expect("evaluate with an argument"), "test!");
+}
+
+#[tokio::test]
+async fn jshandle_evaluate_without_an_argument_passes_null_after_the_handle() {
+    let (_pw, browser, handle) = name_handle().await;
+
+    let result = handle
+        .evaluate::<serde_json::Value, _>("(h, x) => [h.name, x]", None::<&()>)
+        .await;
+
+    browser.close().await.ok();
+    assert_eq!(
+        result.expect("evaluate without an argument"),
+        serde_json::json!(["test", null])
+    );
+}
+
+#[tokio::test]
+async fn jshandle_evaluate_handle_passes_its_argument_after_the_handle() {
+    let (_pw, browser, handle) = name_handle().await;
+
+    let value = async {
+        handle
+            .evaluate_handle("(h, x) => ({ name: h.name, extra: x })", Some(&"!"))
+            .await?
+            .json_value()
+            .await
+    }
+    .await;
+
+    browser.close().await.ok();
+    assert_eq!(
+        value.expect("evaluate_handle with an argument"),
+        serde_json::json!({ "name": "test", "extra": "!" })
+    );
+}
+
+#[tokio::test]
+async fn jshandle_evaluate_handle_without_an_argument_passes_null_after_the_handle() {
+    let (_pw, browser, handle) = name_handle().await;
+
+    let value = async {
+        handle
+            .evaluate_handle("(h, x) => ({ name: h.name, extra: x })", None::<&()>)
+            .await?
+            .json_value()
+            .await
+    }
+    .await;
+
+    browser.close().await.ok();
+    assert_eq!(
+        value.expect("evaluate_handle without an argument"),
+        serde_json::json!({ "name": "test", "extra": null })
+    );
 }

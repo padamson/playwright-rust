@@ -11,7 +11,7 @@
 // See: <https://playwright.dev/docs/api/class-jshandle>
 
 use crate::error::Result;
-use crate::protocol::evaluate_conversion::parse_result;
+use crate::protocol::evaluate_conversion::{parse_result, serialize_argument, serialize_null};
 use crate::server::channel_owner::{ChannelOwner, ChannelOwnerImpl, ParentOrConnection};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -228,18 +228,10 @@ impl JSHandle {
         R: DeserializeOwned,
         T: Serialize,
     {
-        // The handle is passed as the first argument using the handles array protocol.
-        // The argument value uses {"h": 0} to reference the first handle.
-        // Any additional arg is not supported in this signature (matches playwright-python).
-        let _ = arg; // arg parameter reserved for future use / compatibility
-
         let params = serde_json::json!({
             "expression": expression,
             "isFunction": true,
-            "arg": {
-                "value": {"h": 0},
-                "handles": [{"guid": self.base.guid()}]
-            }
+            "arg": arg.map_or_else(serialize_null, serialize_argument),
         });
 
         #[derive(Deserialize)]
@@ -274,15 +266,10 @@ impl JSHandle {
     where
         T: Serialize,
     {
-        let _ = arg; // arg parameter reserved for future use / compatibility
-
         let params = serde_json::json!({
             "expression": expression,
             "isFunction": true,
-            "arg": {
-                "value": {"h": 0},
-                "handles": [{"guid": self.base.guid()}]
-            }
+            "arg": arg.map_or_else(serialize_null, serialize_argument),
         });
 
         #[derive(Deserialize)]

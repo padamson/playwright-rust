@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`JSHandle::evaluate` and `JSHandle::evaluate_handle` pass their argument.** Both dropped it and passed the handle a second time in its place, so `handle.evaluate("(h, x) => h.name + x", Some(&"!"))` saw the handle as `x`. The function now gets the handle first and the argument second, as in Playwright's other clients. A call with `None` is unchanged except that its second parameter is `null` rather than the handle.
+
 ### Security
 
 - **`url` 2.5.9 in the lockfile** (was 2.5.8), for [RUSTSEC-2026-0592](https://rustsec.org/advisories/RUSTSEC-2026-0592): `Url::origin()` overflows the stack on nested `blob:` URLs. playwright-rs calls it only on URLs the caller writes (route and `wait_for_url` patterns, and `to_have_url`'s expected URL, resolved against `base_url`), never on a URL a page supplies. The crate's requirement already admits 2.5.9, so a downstream project takes the fix with `cargo update -p url`.
