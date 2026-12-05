@@ -55,6 +55,9 @@
 //    ```bash
 //    CDP_ENDPOINT=http://192.168.1.100:9222 cargo run --package playwright-rs --example connect_over_cdp
 //    ```
+//
+// A hosted browser usually hands out a browser-level WebSocket URL
+// (`wss://.../devtools/browser/...`) instead; pass the whole URL the same way.
 
 use playwright_rs::{ConnectOverCdpOptions, Playwright, expect};
 
