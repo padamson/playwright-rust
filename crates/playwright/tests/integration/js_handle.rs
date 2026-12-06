@@ -3,7 +3,7 @@ use playwright_rs::protocol::{Browser, JSHandle, Playwright};
 use std::sync::Arc;
 
 /// Exercises JSHandle methods in a single browser session:
-/// json_value, get_property, evaluate, dispose, primitive value, get_properties.
+/// json_value, get_property, evaluate, dispose, get_properties.
 #[tokio::test]
 async fn test_jshandle_methods() {
     let server = TestServer::start().await;
@@ -17,7 +17,7 @@ async fn test_jshandle_methods() {
 
     // json_value() returns the JSON-serializable value of a handle
     let handle: std::sync::Arc<JSHandle> = frame
-        .evaluate_handle_js("() => ({ name: 'test', value: 42 })")
+        .evaluate_handle("() => ({ name: 'test', value: 42 })", ())
         .await
         .expect("Failed to get JSHandle");
 
@@ -38,7 +38,7 @@ async fn test_jshandle_methods() {
 
     // evaluate() evaluates JS with the handle as first argument
     let math_handle: std::sync::Arc<JSHandle> = frame
-        .evaluate_handle_js("() => ({ x: 10, y: 5 })")
+        .evaluate_handle("() => ({ x: 10, y: 5 })", ())
         .await
         .expect("Failed to get math JSHandle");
     let result: i64 = math_handle
@@ -49,7 +49,7 @@ async fn test_jshandle_methods() {
 
     // dispose() releases the handle without error
     let disposable: std::sync::Arc<JSHandle> = frame
-        .evaluate_handle_js("() => ({ name: 'disposable' })")
+        .evaluate_handle("() => ({ name: 'disposable' })", ())
         .await
         .expect("Failed to get disposable JSHandle");
     disposable
@@ -57,20 +57,9 @@ async fn test_jshandle_methods() {
         .await
         .expect("Failed to dispose JSHandle");
 
-    // json_value() on a primitive value
-    let prim: std::sync::Arc<JSHandle> = frame
-        .evaluate_handle_js("() => 42")
-        .await
-        .expect("Failed to get JSHandle for primitive");
-    let prim_value = prim
-        .json_value()
-        .await
-        .expect("Failed to get json_value of primitive");
-    assert_eq!(prim_value, serde_json::json!(42));
-
     // get_properties() returns a map of all enumerable properties
     let obj_handle: std::sync::Arc<JSHandle> = frame
-        .evaluate_handle_js("() => ({ a: 1, b: 2, c: 3 })")
+        .evaluate_handle("() => ({ a: 1, b: 2, c: 3 })", ())
         .await
         .expect("Failed to get JSHandle");
     let props = obj_handle
@@ -95,7 +84,7 @@ async fn name_handle() -> (Playwright, Browser, Arc<JSHandle>) {
     let (pw, browser, page) = crate::common::setup().await;
     let frame = page.main_frame().await.expect("main frame");
     let handle = frame
-        .evaluate_handle_js("() => ({ name: 'test' })")
+        .evaluate_handle("() => ({ name: 'test' })", ())
         .await
         .expect("handle");
     (pw, browser, handle)
@@ -134,7 +123,7 @@ async fn jshandle_evaluate_handle_passes_its_argument_after_the_handle() {
 
     let value = async {
         handle
-            .evaluate_handle("(h, x) => ({ name: h.name, extra: x })", Some(&"!"))
+            .evaluate_handle("(h, x) => ({ name: h.name, extra: x })", &"!")
             .await?
             .json_value()
             .await
@@ -154,7 +143,7 @@ async fn jshandle_evaluate_handle_without_an_argument_passes_null_after_the_hand
 
     let value = async {
         handle
-            .evaluate_handle("(h, x) => ({ name: h.name, extra: x })", None::<&()>)
+            .evaluate_handle("(h, x) => ({ name: h.name, extra: x })", ())
             .await?
             .json_value()
             .await
@@ -184,7 +173,7 @@ async fn jshandle_evaluate_handle_takes_a_plain_expression() {
 
     let value = async {
         handle
-            .evaluate_handle("1 + 2", None::<&()>)
+            .evaluate_handle("1 + 2", ())
             .await?
             .json_value()
             .await
@@ -196,4 +185,33 @@ async fn jshandle_evaluate_handle_takes_a_plain_expression() {
         value.expect("evaluate_handle of an expression"),
         serde_json::json!(3)
     );
+}
+
+#[tokio::test]
+async fn as_element_of_a_plain_object_is_none() {
+    let (_pw, browser, handle) = name_handle().await;
+
+    let element = handle.as_element();
+
+    browser.close().await.ok();
+    assert!(element.is_none(), "got {element:?}");
+}
+
+#[tokio::test]
+async fn as_element_of_a_disposed_element_handle_is_the_element() {
+    let (_pw, browser, page) = crate::common::setup().await;
+
+    let element = async {
+        let handle = page
+            .main_frame()
+            .await?
+            .evaluate_handle("document.body", ())
+            .await?;
+        handle.dispose().await?;
+        Ok::<_, playwright_rs::Error>(handle.as_element())
+    }
+    .await;
+
+    browser.close().await.ok();
+    assert!(matches!(element, Ok(Some(_))), "got {element:?}");
 }

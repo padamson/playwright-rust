@@ -113,8 +113,15 @@ does not deserialize into `R` is `Error::Json` on every receiver, through
 one `parse_evaluate_result`; before, `Worker`, `JSHandle` and `Locator`
 each wrapped it in `Error::ProtocolError`.
 
-`evaluate_handle` and `JSHandle::as_element` follow in the next slice of the
-same plan, with handles returned as `Arc<JSHandle>`.
+`evaluate_handle` on `Frame`, `Worker` and `JSHandle` takes the same `arg`
+and returns `Arc<JSHandle>`, as `wait_for_function` already did. Python has
+one `evaluate_handle` that returns a `JSHandle` and `JSHandle.as_element()`
+to reach the element, and the crate now matches it: `Frame::evaluate_handle`
+used to return `Arc<ElementHandle>`, with a second `evaluate_handle_js` for
+other values. `as_element` is synchronous and cannot fail, as Python's is:
+it views the handle's own channel-owner state as an `ElementHandle` rather
+than looking the guid up in the connection's registry, which the handle's
+disposal empties.
 
 The serialization module ADR 0004 describes is otherwise unchanged.
 

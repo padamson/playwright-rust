@@ -44,6 +44,11 @@ impl ElementHandle {
         Ok(Self { base })
     }
 
+    /// Views a handle whose wire type is `ElementHandle` as one.
+    pub(crate) fn from_base(base: ChannelOwnerImpl) -> Self {
+        Self { base }
+    }
+
     /// Takes a screenshot of the element and returns the image bytes.
     ///
     /// The screenshot is captured as PNG by default.

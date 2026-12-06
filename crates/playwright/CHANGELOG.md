@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`JSHandle::as_element`.** Returns the handle as an `ElementHandle` when it points to a DOM element, and `None` otherwise, as in Playwright's other clients.
+
 ### Changed
 
 - **BREAKING: one signature for `evaluate` and `evaluate_all`.** `evaluate` on `Page`, `Frame`, `Worker`, `JSHandle` and `Locator`, and `Locator::evaluate_all`, now take `arg: impl Serialize` and name only the return type: `evaluate<R: DeserializeOwned>(&self, expression: &str, arg: impl Serialize) -> Result<R>`. Pass `()` for no argument, `&x` for one, and a tuple for several, which the function receives as an array. Before, the no-argument call needed `None::<&()>` or `None::<()>` depending on the receiver, and `Page` put its two generics in the opposite order from the others. To migrate:
@@ -17,12 +21,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   `Option<T>` is itself `Serialize`, so an old `None::<&()>` still compiles and still sends `null`; the compiler will not point at those call sites. [ADR 0008](https://github.com/padamson/playwright-rust/blob/main/docs/adr/0008-one-evaluate-signature.md) records the decision.
 - **BREAKING: `evaluate` reports argument and result errors the same way on every receiver.** An argument that does not serialize returns `Error::InvalidArgument`. Before, a value serde refuses (a map with non-string keys, say) went to the function as `null`, with no error. For the same reason `protocol::serialize_argument` now takes a `&serde_json::Value`, which always serializes, instead of any `Serialize` type. And a result that does not deserialize into `R` is `Error::Json` on every receiver; `Worker`, `JSHandle` and `Locator` returned `Error::ProtocolError` for it.
+- **BREAKING: one shape for `evaluate_handle`.** `Frame::evaluate_handle`, `Worker::evaluate_handle` and `JSHandle::evaluate_handle` take the same `arg: impl Serialize` as `evaluate` and return `Arc<JSHandle>`. `Frame::evaluate_handle` took no argument and returned `Arc<ElementHandle>`, so a plain value failed with `Error::TypeMismatch`; `Worker::evaluate_handle` took no argument; and `JSHandle::evaluate_handle` returned a bare `JSHandle`. To migrate, add `, ()` to a call with no argument, and reach an element through `as_element`: `frame.evaluate_handle("document.body", ()).await?.as_element()`. With no argument, `Frame::evaluate_handle` and `Worker::evaluate_handle` now pass the function `null` where they passed `undefined`, so a default parameter such as `(x = 5) => x` no longer applies.
 - **`JSHandle::evaluate` and `JSHandle::evaluate_handle` take a plain expression.** They no longer tell the driver the expression is a function, so `handle.evaluate::<i32>("1 + 2", ())` returns 3 instead of failing, as `Frame::evaluate` and `Worker::evaluate` already did.
 - **Bundled Playwright driver is now 1.65.2** (was 1.65.1). Upstream's only change is a security bump of `cross-spawn`, a development dependency of the Playwright repository that the published `playwright-core` package does not include, so nothing changes for a Rust caller. Browser builds are unchanged, and the protocol spec is identical across both tags.
 
+### Deprecated
+
+- **`Frame::evaluate_handle_js`.** `evaluate_handle(expression, ())` returns the same `Arc<JSHandle>`. It will be removed before 1.0.
+- **`JSHandle::as_element_type_name`.** It returned the element's guid, not the element; `as_element` returns the `ElementHandle`. It will be removed before 1.0.
+
 ### Fixed
 
-- **`JSHandle::evaluate` and `JSHandle::evaluate_handle` pass their argument.** Both dropped it and passed the handle a second time in its place, so `handle.evaluate("(h, x) => h.name + x", Some(&"!"))` saw the handle as `x`. The function now gets the handle first and the argument second, as in Playwright's other clients. A call with `None` is unchanged except that its second parameter is `null` rather than the handle.
+- **`JSHandle::evaluate` and `JSHandle::evaluate_handle` pass their argument.** Both dropped it and passed the handle a second time in its place, so `handle.evaluate("(h, x) => h.name + x", &"!")` saw the handle as `x`. The function now gets the handle first and the argument second, as in Playwright's other clients. A call with `()` is unchanged except that its second parameter is `null` rather than the handle.
 
 ### Security
 

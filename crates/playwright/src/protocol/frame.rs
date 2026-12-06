@@ -269,10 +269,12 @@ impl Frame {
     /// # Arguments
     ///
     /// * `expression` - JavaScript expression to evaluate in the frame context
+    /// * `arg` - Any `Serialize` value, passed to the function as its
+    ///   argument: `()` for none, a tuple for several (it arrives as an
+    ///   array).
     ///
-    /// # Returns
-    ///
-    /// An `Arc<ElementHandle>` pointing to the in-browser object.
+    /// A handle to a DOM element converts with
+    /// [`JSHandle::as_element`](crate::protocol::JSHandle::as_element).
     ///
     /// # Example
     ///
@@ -286,8 +288,12 @@ impl Frame {
     /// page.goto("https://example.com", None).await?;
     /// let frame = page.main_frame().await?;
     ///
-    /// let handle = frame.evaluate_handle("document.body").await?;
-    /// let screenshot = handle.screenshot(None).await?;
+    /// let body = frame
+    ///     .evaluate_handle("document.body", ())
+    ///     .await?
+    ///     .as_element()
+    ///     .expect("document.body is an element");
+    /// let screenshot = body.screenshot(None).await?;
     /// # Ok(())
     /// # }
     /// ```
@@ -296,6 +302,7 @@ impl Frame {
     ///
     /// Returns error if:
     /// - The JavaScript expression throws an error
+    /// - `arg` does not serialize (`Error::InvalidArgument`)
     /// - The result handle GUID cannot be found in the registry
     /// - Communication with the browser fails
     ///
@@ -304,98 +311,27 @@ impl Frame {
     pub async fn evaluate_handle(
         &self,
         expression: &str,
-    ) -> Result<Arc<crate::protocol::ElementHandle>> {
-        // No isFunction: the driver auto-detects when the flag is absent, so
-        // `evaluate_handle("() => document.body")` resolves to the body
-        // element rather than to a handle on the un-invoked closure.
-        let params = serde_json::json!({
-            "expression": expression,
-            "arg": {"value": {"v": "undefined"}, "handles": []}
-        });
-
-        // The server returns {"handle": {"guid": "JSHandle@..."}}
-        #[derive(Deserialize)]
-        struct HandleRef {
-            guid: String,
-        }
-        #[derive(Deserialize)]
-        struct EvaluateHandleResponse {
-            handle: HandleRef,
-        }
-
-        let response: EvaluateHandleResponse = self
-            .channel()
-            .send("evaluateExpressionHandle", params)
-            .await?;
-
-        let guid = &response.handle.guid;
-
-        // The handle's __create__ may arrive just after the response.
-        let handle = self
-            .base
-            .connection()
-            .wait_for_typed::<crate::protocol::ElementHandle>(guid)
-            .await?;
-
-        Ok(Arc::new(handle))
+        arg: impl Serialize,
+    ) -> Result<Arc<crate::protocol::JSHandle>> {
+        crate::protocol::JSHandle::evaluate_expression_handle(&self.base, expression, arg).await
     }
 
     /// Evaluates a JavaScript expression and returns a [`JSHandle`](crate::protocol::JSHandle) to the result.
     ///
-    /// Unlike [`evaluate_handle`](Frame::evaluate_handle) which returns an `Arc<ElementHandle>`,
-    /// this method returns an `Arc<JSHandle>` and is suitable for non-DOM values such as
-    /// plain objects, numbers, and strings.
-    ///
-    /// # Arguments
-    ///
-    /// * `expression` - JavaScript expression to evaluate in the frame context
-    ///
-    /// # Returns
-    ///
-    /// An `Arc<JSHandle>` pointing to the in-browser value.
-    ///
     /// # Errors
     ///
-    /// Returns error if:
-    /// - The JavaScript expression throws an error
-    /// - The result handle GUID cannot be found in the registry
-    /// - Communication with the browser fails
+    /// The same as [`evaluate_handle`](Self::evaluate_handle).
     ///
     /// See: <https://playwright.dev/docs/api/class-frame#frame-evaluate-handle>
-    #[tracing::instrument(level = "debug", skip_all, fields(guid = %self.guid()))]
+    #[deprecated(
+        since = "0.22.0",
+        note = "use `evaluate_handle(expression, ())`, which returns the same `Arc<JSHandle>`"
+    )]
     pub async fn evaluate_handle_js(
         &self,
         expression: &str,
     ) -> Result<std::sync::Arc<crate::protocol::JSHandle>> {
-        // No isFunction: absent, the driver's utility script auto-detects a
-        // function expression and invokes it. Any client-side guess misreads
-        // bare arrows like `x => ...`, which then come back as a handle to
-        // the un-invoked function instead of its result.
-        let params = serde_json::json!({
-            "expression": expression,
-            "arg": {"value": {"v": "undefined"}, "handles": []}
-        });
-
-        // The server returns {"handle": {"guid": "JSHandle@..."}}
-        #[derive(Deserialize)]
-        struct HandleRef {
-            guid: String,
-        }
-        #[derive(Deserialize)]
-        struct EvaluateHandleResponse {
-            handle: HandleRef,
-        }
-
-        let response: EvaluateHandleResponse = self
-            .channel()
-            .send("evaluateExpressionHandle", params)
-            .await?;
-
-        let guid = &response.handle.guid;
-
-        let handle = crate::protocol::JSHandle::wait_for(&self.base.connection(), guid).await?;
-
-        Ok(std::sync::Arc::new(handle))
+        self.evaluate_handle(expression, ()).await
     }
 
     /// Shared engine for the `wait_for_function` family.

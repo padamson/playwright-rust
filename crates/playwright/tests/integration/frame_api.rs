@@ -136,32 +136,28 @@ async fn test_frame_parent_frame() -> Result<(), Box<dyn std::error::Error>> {
 // frame.evaluate_handle()
 // ============================================================================
 
-/// frame.evaluate_handle() evaluates a JS expression and returns a JSHandle/ElementHandle
 #[tokio::test]
-async fn test_frame_evaluate_handle() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_evaluate_handle_to_an_element_converts_with_as_element() {
     let (_pw, browser, page) = crate::common::setup().await;
 
-    page.goto(
-        "data:text/html,<html><body><h1>Hello</h1></body></html>",
-        None,
-    )
-    .await?;
+    let has_a_box = async {
+        page.goto("data:text/html,<body><h1>Hello</h1></body>", None)
+            .await?;
+        let element = page
+            .main_frame()
+            .await?
+            .evaluate_handle("document.body", ())
+            .await?
+            .as_element();
+        match element {
+            Some(element) => Ok(element.bounding_box().await?.is_some()),
+            None => Ok::<_, playwright_rs::Error>(false),
+        }
+    }
+    .await;
 
-    let frame = page.main_frame().await?;
-
-    // evaluate_handle returns an Arc<ElementHandle> — the handle to document.body
-    let handle = frame.evaluate_handle("document.body").await?;
-
-    // The handle should be non-null (we just verify we get back a valid ElementHandle)
-    // We can verify by taking a screenshot of the element (proves the handle is usable)
-    let _screenshot = handle.screenshot(None).await?;
-    assert!(
-        !_screenshot.is_empty(),
-        "ElementHandle screenshot should return bytes"
-    );
-
-    browser.close().await?;
-    Ok(())
+    browser.close().await.ok();
+    assert!(matches!(has_a_box, Ok(true)), "got {has_a_box:?}");
 }
 
 // ============================================================================

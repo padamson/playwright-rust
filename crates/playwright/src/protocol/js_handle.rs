@@ -1,7 +1,7 @@
 // JSHandle protocol object
 //
 // Represents a handle to an in-browser JavaScript value.
-// JSHandles are created via frame.evaluate_handle_js() and jshandle.get_property().
+// JSHandles are created via frame.evaluate_handle() and jshandle.get_property().
 //
 // Architecture:
 // - ChannelOwner with GUID like "JSHandle@abc123"
@@ -24,9 +24,9 @@ use std::sync::Arc;
 
 /// JSHandle represents an in-browser JavaScript object.
 ///
-/// JSHandles are created via [`Frame::evaluate_handle_js`](crate::protocol::Frame::evaluate_handle_js)
+/// JSHandles are created via [`Frame::evaluate_handle`](crate::protocol::Frame::evaluate_handle)
 /// and [`JSHandle::get_property`]. Unlike `evaluate`, which serializes the return value,
-/// `evaluate_handle_js` returns a live handle to the in-browser object.
+/// `evaluate_handle` returns a live handle to the in-browser object.
 ///
 /// # Example
 ///
@@ -40,7 +40,7 @@ use std::sync::Arc;
 /// page.goto("https://example.com", None).await?;
 ///
 /// let frame = page.main_frame().await?;
-/// let handle = frame.evaluate_handle_js("() => ({ name: 'test' })").await?;
+/// let handle = frame.evaluate_handle("() => ({ name: 'test' })", ()).await?;
 ///
 /// // Get the JSON-serializable value
 /// let value = handle.json_value().await?;
@@ -95,6 +95,36 @@ impl JSHandle {
             Arc::from(obj.guid()),
             obj.initializer().clone(),
         )
+    }
+
+    /// Sends `evaluateExpressionHandle` to `receiver` and resolves the handle
+    /// it returns. The shared body of every `evaluate_handle`.
+    pub(crate) async fn evaluate_expression_handle(
+        receiver: &ChannelOwnerImpl,
+        expression: &str,
+        arg: impl Serialize,
+    ) -> Result<Arc<JSHandle>> {
+        let params = serde_json::json!({
+            "expression": expression,
+            "arg": serialize_evaluate_argument(&arg)?,
+        });
+
+        #[derive(Deserialize)]
+        struct HandleRef {
+            guid: String,
+        }
+        #[derive(Deserialize)]
+        struct EvaluateHandleResponse {
+            handle: HandleRef,
+        }
+
+        let response: EvaluateHandleResponse = receiver
+            .channel()
+            .send("evaluateExpressionHandle", params)
+            .await?;
+        Ok(Arc::new(
+            JSHandle::wait_for(&receiver.connection(), &response.handle.guid).await?,
+        ))
     }
 
     /// Creates a new JSHandle from protocol initialization.
@@ -260,7 +290,8 @@ impl JSHandle {
     /// # Arguments
     ///
     /// * `expression` - JavaScript expression (function or expression string)
-    /// * `arg` - Optional additional argument to pass after the handle
+    /// * `arg` - Any `Serialize` value, passed after the handle: `()` for
+    ///   none, a tuple for several (it arrives as an array).
     ///
     /// # Errors
     ///
@@ -269,32 +300,12 @@ impl JSHandle {
     /// `arg` does not serialize.
     ///
     /// See: <https://playwright.dev/docs/api/class-jshandle#js-handle-evaluate-handle>
-    pub async fn evaluate_handle<T>(&self, expression: &str, arg: Option<&T>) -> Result<JSHandle>
-    where
-        T: Serialize,
-    {
-        let params = serde_json::json!({
-            "expression": expression,
-            "arg": serialize_evaluate_argument(&arg)?,
-        });
-
-        #[derive(Deserialize)]
-        struct HandleRef {
-            guid: String,
-        }
-        #[derive(Deserialize)]
-        struct EvaluateHandleResponse {
-            handle: HandleRef,
-        }
-
-        let response: EvaluateHandleResponse = self
-            .base
-            .channel()
-            .send("evaluateExpressionHandle", params)
-            .await?;
-
-        let guid = &response.handle.guid;
-        JSHandle::wait_for(&self.base.connection(), guid).await
+    pub async fn evaluate_handle(
+        &self,
+        expression: &str,
+        arg: impl Serialize,
+    ) -> Result<Arc<JSHandle>> {
+        JSHandle::evaluate_expression_handle(&self.base, expression, arg).await
     }
 
     /// Releases this handle and frees the associated browser resources.
@@ -309,18 +320,22 @@ impl JSHandle {
             .await
     }
 
-    /// Returns this handle as an [`ElementHandle`](crate::protocol::ElementHandle) if it
-    /// represents a DOM element, or `None` if it is a non-element JS value.
-    ///
-    /// This method checks whether the protocol type of this handle is `"ElementHandle"`.
-    /// In Playwright's protocol, DOM element handles are typed as `ElementHandle` while
-    /// plain JavaScript values are typed as `JSHandle`.
+    /// Returns this handle as an [`ElementHandle`](crate::protocol::ElementHandle)
+    /// when it points to a DOM element, and `None` otherwise.
     ///
     /// See: <https://playwright.dev/docs/api/class-jshandle#js-handle-as-element>
+    pub fn as_element(&self) -> Option<Arc<crate::protocol::ElementHandle>> {
+        (self.base.type_name() == "ElementHandle")
+            .then(|| Arc::new(crate::protocol::ElementHandle::from_base(self.base.clone())))
+    }
+
+    /// Returns this handle's guid when it points to a DOM element, and `None`
+    /// otherwise.
+    #[deprecated(
+        since = "0.22.0",
+        note = "use `as_element`, which returns the `ElementHandle` rather than its guid"
+    )]
     pub fn as_element_type_name(&self) -> Option<&str> {
-        // In practice, the server will have created an ElementHandle object
-        // (not a JSHandle) for DOM elements. JSHandle.as_element() returns None
-        // for non-DOM values. We check the stored type_name for forward compatibility.
         if self.base.type_name() == "ElementHandle" {
             Some(self.base.guid())
         } else {

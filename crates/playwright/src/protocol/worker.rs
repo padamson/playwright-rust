@@ -130,38 +130,24 @@ impl Worker {
     /// # Arguments
     ///
     /// * `expression` - JavaScript expression or function body
+    /// * `arg` - Any `Serialize` value, passed to the function as its
+    ///   argument: `()` for none, a tuple for several (it arrives as an
+    ///   array).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the JavaScript expression throws, and
+    /// [`Error::InvalidArgument`](crate::error::Error::InvalidArgument) if
+    /// `arg` does not serialize.
     ///
     /// See: <https://playwright.dev/docs/api/class-worker#worker-evaluate-handle>
     #[tracing::instrument(level = "debug", skip_all, fields(guid = %self.guid()))]
     pub async fn evaluate_handle(
         &self,
         expression: &str,
+        arg: impl Serialize,
     ) -> Result<Arc<crate::protocol::JSHandle>> {
-        // No isFunction: absent, the driver auto-detects a function
-        // expression; a client-side guess misreads bare arrows.
-        let params = serde_json::json!({
-            "expression": expression,
-            "arg": {"value": {"v": "undefined"}, "handles": []}
-        });
-
-        #[derive(Deserialize)]
-        struct HandleRef {
-            guid: String,
-        }
-        #[derive(Deserialize)]
-        struct EvaluateHandleResponse {
-            handle: HandleRef,
-        }
-
-        let response: EvaluateHandleResponse = self
-            .channel()
-            .send("evaluateExpressionHandle", params)
-            .await?;
-
-        let guid = &response.handle.guid;
-        let handle = crate::protocol::JSHandle::wait_for(&self.base.connection(), guid).await?;
-
-        Ok(Arc::new(handle))
+        crate::protocol::JSHandle::evaluate_expression_handle(&self.base, expression, arg).await
     }
 }
 

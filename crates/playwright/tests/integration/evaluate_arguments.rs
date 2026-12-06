@@ -54,6 +54,26 @@ async fn page_evaluate_rejects_an_argument_that_does_not_serialize() {
 }
 
 #[tokio::test]
+async fn evaluate_handle_rejects_an_argument_that_does_not_serialize() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    let tuple_keys = BTreeMap::from([((1, 2), 3)]);
+
+    let result = async {
+        page.main_frame()
+            .await?
+            .evaluate_handle("m => 1", &tuple_keys)
+            .await
+    }
+    .await;
+
+    browser.close().await.ok();
+    match result {
+        Err(Error::InvalidArgument(_)) => {}
+        other => panic!("expected InvalidArgument, got {other:?}"),
+    }
+}
+
+#[tokio::test]
 async fn frame_evaluate_passes_a_struct_and_returns_the_type_asked_for() {
     let (_pw, browser, page) = crate::common::setup().await;
     let frame = page.main_frame().await.expect("main frame");
@@ -76,6 +96,48 @@ async fn worker_evaluate_passes_a_struct_argument() {
 }
 
 #[tokio::test]
+async fn frame_evaluate_handle_passes_its_argument() {
+    let (_pw, browser, page) = crate::common::setup().await;
+
+    let value = async {
+        page.main_frame()
+            .await?
+            .evaluate_handle("x => ({ doubled: x * 2 })", 21)
+            .await?
+            .json_value()
+            .await
+    }
+    .await;
+
+    browser.close().await.ok();
+    assert_eq!(
+        value.expect("evaluate_handle with an argument"),
+        serde_json::json!({ "doubled": 42 })
+    );
+}
+
+#[tokio::test]
+async fn worker_evaluate_handle_passes_its_argument() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    let worker = blob_worker(&page).await;
+
+    let value = async {
+        worker
+            .evaluate_handle("x => ({ doubled: x * 2 })", 21)
+            .await?
+            .json_value()
+            .await
+    }
+    .await;
+
+    browser.close().await.ok();
+    assert_eq!(
+        value.expect("worker evaluate_handle with an argument"),
+        serde_json::json!({ "doubled": 42 })
+    );
+}
+
+#[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
 async fn evaluate_arguments_reach_firefox_and_webkit() {
     crate::common::init_tracing();
@@ -93,7 +155,7 @@ async fn evaluate_arguments_reach_firefox_and_webkit() {
             let handle = page
                 .main_frame()
                 .await?
-                .evaluate_handle_js("() => ({ name: 'test' })")
+                .evaluate_handle("() => ({ name: 'test' })", ())
                 .await?;
             let expression = handle.evaluate::<i32>("1 + 2", ()).await?;
             Ok::<_, Error>((unit, point, tuple, expression))
