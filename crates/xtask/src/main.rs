@@ -444,6 +444,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+serde = {{ version = "1", features = ["derive"] }}
 serde_json = "1"
 tokio = {{ version = "1", features = ["macros", "rt-multi-thread"] }}
 tracing-subscriber = "0.3"

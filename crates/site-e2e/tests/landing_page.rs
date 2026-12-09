@@ -334,6 +334,7 @@ async fn landing_page_works_as_advertised() {
         ("#feature-webstorage", "local_storage", false),
         ("#feature-webauthn", "credentials", false),
         ("#feature-wait-for-function", "wait_for_function", false),
+        ("#feature-typed-evaluate", "getBoundingClientRect", false),
         (
             "#feature-evaluate-callback",
             "evaluate_with_callback",

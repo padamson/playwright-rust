@@ -113,6 +113,13 @@ pub fn Features() -> impl IntoView {
                     <CodeBlock html=snippets::CARD_WAIT_FOR_FUNCTION_RS/>
                 </FeatureCard>
                 <FeatureCard
+                    id="feature-typed-evaluate"
+                    title="Typed evaluate"
+                    blurb="Pass any Serialize value in and get your own type back, the same on pages, frames, workers, handles and locators."
+                >
+                    <CodeBlock html=snippets::CARD_TYPED_EVALUATE_RS/>
+                </FeatureCard>
+                <FeatureCard
                     id="feature-evaluate-callback"
                     title="Rust closures in the page"
                     blurb="Pass a Rust closure into evaluate; the page calls back into your test and awaits the result."
