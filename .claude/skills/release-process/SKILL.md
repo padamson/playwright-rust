@@ -132,8 +132,17 @@ table above; the workflow is otherwise identical.
    Also drop `unreleased=true` from any `FeatureCard` in
    `crates/site/src/components/features.rs` whose feature ships in this
    release (unreleased cards render **only** on the dev build, so they
-   would be missing from the release snapshot), and prune the matching
-   assertions in `crates/site-e2e/tests/landing_page.rs`.
+   would be missing from the release snapshot), and set the matching
+   row's flag to `false` in the `cards` table of
+   `crates/site-e2e/tests/landing_page.rs`.
+
+   Then read the release's CHANGELOG `Added` and `Changed` headlines
+   against the feature cards. This is the last check before the
+   `/vX.Y.Z` snapshot publishes, and a backstop for the slice-time rule
+   in CLAUDE.md ("Working on Features"), not a replacement for it. A
+   headline with no card, or a card whose snippet or blurb the release
+   made untrue, is fixed in its own commit before the bump. 0.22.0's
+   typed evaluate was caught here, after its slices had missed it.
 9. **Verify locally**:
    - `cargo nextest run --workspace`
    - `cargo clippy --workspace --all-targets --all-features -- -D warnings`

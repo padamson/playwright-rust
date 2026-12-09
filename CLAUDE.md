@@ -200,6 +200,18 @@ Just-in-time philosophy — write the right thing in the right file:
    names, same semantics. Diverge only for idiomatic Rust where
    compatibility allows (`Result<T>`, builders for option-heavy
    methods, async/await).
+4. Check the landing site in the slice that adds or changes public API,
+   and name the answer in the hand-off. A net-new capability, or a
+   change that will be its release's headline, gets a card in
+   `crates/site/src/components/features.rs` (with `unreleased=true`
+   until it ships), a compile-checked snippet in
+   `crates/site/snippets/card_*.rs`, and a row in the `cards` table of
+   `crates/site-e2e/tests/landing_page.rs`, whose token appears only in
+   the snippet. A change to an API a card or walkthrough step already
+   shows means that snippet moves with it; `cargo xtask
+   verify-site-snippets` catches code that no longer compiles, not prose
+   that no longer fits. Both 0.15's fake file system and 0.22's typed
+   evaluate reached their releases with no card.
 
 ## API Conventions
 
