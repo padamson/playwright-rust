@@ -1,6 +1,7 @@
 use crate::test_server::TestServer;
 use playwright_rs::protocol::{Browser, ElementHandle, JSHandle, Playwright};
 use playwright_rs::server::channel_owner::ChannelOwner;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Exercises JSHandle methods in a single browser session:
@@ -27,7 +28,7 @@ async fn test_jshandle_methods() {
     assert_eq!(value["value"], 42);
 
     // get_property() returns a JSHandle for the named property
-    let name_handle = handle
+    let name_handle: Arc<JSHandle> = handle
         .get_property("name")
         .await
         .expect("Failed to get property");
@@ -63,7 +64,7 @@ async fn test_jshandle_methods() {
         .evaluate_handle("() => ({ a: 1, b: 2, c: 3 })", ())
         .await
         .expect("Failed to get JSHandle");
-    let props = obj_handle
+    let props: HashMap<String, Arc<JSHandle>> = obj_handle
         .get_properties()
         .await
         .expect("Failed to get properties");

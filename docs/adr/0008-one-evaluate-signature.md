@@ -114,7 +114,9 @@ one `parse_evaluate_result`; before, `Worker`, `JSHandle` and `Locator`
 each wrapped it in `Error::ProtocolError`.
 
 `evaluate_handle` on `Frame`, `Worker` and `JSHandle` takes the same `arg`
-and returns `Arc<JSHandle>`, as `wait_for_function` already did. Python has
+and returns `Arc<JSHandle>`, as `wait_for_function` already did;
+`JSHandle::get_property` and `get_properties` follow, so every public method
+that returns a handle returns `Arc<JSHandle>`. Python has
 one `evaluate_handle` that returns a `JSHandle` and `JSHandle.as_element()`
 to reach the element, and the crate now matches it: `Frame::evaluate_handle`
 used to return `Arc<ElementHandle>`, with a second `evaluate_handle_js` for

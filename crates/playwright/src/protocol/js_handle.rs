@@ -65,6 +65,12 @@ pub struct JSHandle {
     base: ChannelOwnerImpl,
 }
 
+/// A handle as a response names it.
+#[derive(Deserialize)]
+struct HandleRef {
+    guid: String,
+}
+
 impl JSHandle {
     /// Resolves a response-referenced guid to a `JSHandle`, accepting any
     /// wire subtype.
@@ -113,10 +119,6 @@ impl JSHandle {
             "arg": serialize_evaluate_argument(&arg)?,
         });
 
-        #[derive(Deserialize)]
-        struct HandleRef {
-            guid: String,
-        }
         #[derive(Deserialize)]
         struct EvaluateHandleResponse {
             handle: HandleRef,
@@ -178,12 +180,13 @@ impl JSHandle {
     ///
     /// * `name` - The property name to retrieve
     ///
+    /// # Errors
+    ///
+    /// Returns an error if the handle has been disposed or communication
+    /// with the browser fails.
+    ///
     /// See: <https://playwright.dev/docs/api/class-jshandle#js-handle-get-property>
-    pub async fn get_property(&self, name: &str) -> Result<JSHandle> {
-        #[derive(Deserialize)]
-        struct HandleRef {
-            guid: String,
-        }
+    pub async fn get_property(&self, name: &str) -> Result<Arc<JSHandle>> {
         #[derive(Deserialize)]
         struct GetPropertyResponse {
             handle: HandleRef,
@@ -200,24 +203,26 @@ impl JSHandle {
             )
             .await?;
 
-        let guid = &response.handle.guid;
-        JSHandle::wait_for(&self.base.connection(), guid).await
+        Ok(Arc::new(
+            JSHandle::wait_for(&self.base.connection(), &response.handle.guid).await?,
+        ))
     }
 
     /// Returns a map of all enumerable own properties of this object.
     ///
     /// Each value in the map is a [`JSHandle`] for the property value.
     ///
+    /// # Errors
+    ///
+    /// Returns an error if the handle has been disposed or communication
+    /// with the browser fails.
+    ///
     /// See: <https://playwright.dev/docs/api/class-jshandle#js-handle-get-properties>
-    pub async fn get_properties(&self) -> Result<HashMap<String, JSHandle>> {
+    pub async fn get_properties(&self) -> Result<HashMap<String, Arc<JSHandle>>> {
         #[derive(Deserialize)]
         struct PropertyEntry {
             name: String,
             value: HandleRef,
-        }
-        #[derive(Deserialize)]
-        struct HandleRef {
-            guid: String,
         }
         #[derive(Deserialize)]
         struct GetPropertiesResponse {
@@ -234,12 +239,8 @@ impl JSHandle {
         let mut map = HashMap::new();
 
         for entry in response.properties {
-            let guid = &entry.name.clone();
-            let handle_guid = &entry.value.guid;
-
-            let handle = JSHandle::wait_for(&connection, handle_guid).await?;
-
-            map.insert(guid.clone(), handle);
+            let handle = JSHandle::wait_for(&connection, &entry.value.guid).await?;
+            map.insert(entry.name, Arc::new(handle));
         }
 
         Ok(map)
