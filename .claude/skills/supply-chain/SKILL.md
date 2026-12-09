@@ -165,10 +165,33 @@ and paste, item by item:
 ## Security advisories (advisory failures in the deny job)
 
 A new `RUSTSEC-YYYY-NNNN` advisory against a transitive dependency
-warrants a patch release even if functional behavior is unchanged. The
-typical fix is `cargo update -p <vulnerable-crate>` to a patched
-version, plus a CHANGELOG `### Security` entry referencing the
-advisory.
+warrants a patch release even if functional behavior is unchanged. Start
+with `cargo update -p <vulnerable-crate>` to a patched version, in the
+root lockfile and in each excluded tree the report names
+(`--manifest-path`).
+
+Then decide whether the advisory reaches the crate: read the advisory's
+trigger and find whether any input a page, a server, or a trace file
+supplies gets there through the public API (`Response::json` parsing a
+server's body reached `serde_json`'s RUSTSEC-2026-0650). The lockfile is
+not published, so a lockfile bump protects only this repo's CI and tests.
+
+- **It reaches the crate**: raise the minimum requirement to the patched
+  version (in the root `[workspace.dependencies]` when the crate takes it
+  with `workspace = true`), so that upgrading playwright-rs is the fix.
+  The CHANGELOG entry says the crate now requires that version.
+- **It does not**: the lockfile bump is enough. The entry says what the
+  crate does and does not pass to the affected code, and that a
+  downstream project takes the fix with `cargo update -p <crate>`.
+
+Either way, the `### Security` entry links each advisory id and states
+its impact on a caller (an abort, undefined behavior), not only its
+trigger.
+
+The commit names the monitor's issue with `Refs #N`, never `Closes #N`.
+The monitor closes the issue itself once every lockfile checks clean on
+`main`, and that close is the evidence the fix worked; the rule and its
+reasons are in the `dogfooding` skill's advisory section.
 
 Advisories usually arrive as a `security-advisory` issue before they turn
 a gate red. `advisory-monitor.yml` runs the cargo-lockpatrol action daily,
