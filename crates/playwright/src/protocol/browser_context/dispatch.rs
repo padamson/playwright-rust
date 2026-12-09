@@ -552,11 +552,14 @@ impl ChannelOwner for BrowserContext {
                         None
                     };
 
-                    // Resolve JSHandle args from the connection registry.
+                    // An argument that is already gone is skipped, not
+                    // waited for: its `__create__` precedes this event.
                     let args: Vec<std::sync::Arc<JSHandle>> = {
                         let mut resolved = Vec::with_capacity(arg_guids.len());
                         for guid in &arg_guids {
-                            if let Ok(handle) = connection.get_typed::<JSHandle>(guid).await {
+                            if let Ok(object) = connection.get_object(guid).await
+                                && let Ok(handle) = JSHandle::view_of(&object)
+                            {
                                 resolved.push(std::sync::Arc::new(handle));
                             }
                         }

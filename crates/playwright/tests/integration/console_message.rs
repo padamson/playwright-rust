@@ -248,6 +248,29 @@ async fn test_console_message_args() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+#[tokio::test]
+async fn a_console_argument_that_is_an_element_keeps_its_place() {
+    let (_pw, browser, page) = crate::common::setup().await;
+
+    let kinds = async {
+        let waiter = page.expect_console_message(Some(5000.0)).await?;
+        page.evaluate_expression("console.log('el', document.body, 42)")
+            .await?;
+        let message = waiter.wait().await?;
+        Ok::<_, playwright_rs::Error>(
+            message
+                .args()
+                .iter()
+                .map(|arg| arg.as_element().is_some())
+                .collect::<Vec<_>>(),
+        )
+    }
+    .await;
+
+    browser.close().await.ok();
+    assert_eq!(kinds.expect("console args"), [false, true, false]);
+}
+
 /// Test that page.console_messages() accumulates messages in order.
 #[tokio::test]
 async fn test_page_console_messages() -> Result<(), Box<dyn std::error::Error>> {

@@ -68,25 +68,29 @@ pub struct JSHandle {
 impl JSHandle {
     /// Resolves a response-referenced guid to a `JSHandle`, accepting any
     /// wire subtype.
-    ///
-    /// The driver declares evaluate-handle results as `JSHandle` *or*
-    /// `ElementHandle`; on the wire ElementHandle is a JSHandle subtype, so
-    /// every JSHandle RPC is valid against its guid. Rust has no subtyping,
-    /// so when the registry holds something other than a `JSHandle`, this
-    /// returns a `JSHandle` view over the same channel instead of a
-    /// `TypeMismatch` that can never succeed.
     pub(crate) async fn wait_for(
         connection: &Arc<dyn crate::server::connection::ConnectionLike>,
         guid: &str,
     ) -> Result<JSHandle> {
-        let obj = connection.wait_for_object(guid).await?;
+        JSHandle::view_of(&connection.wait_for_object(guid).await?)
+    }
+
+    /// Views a registry object as a `JSHandle`, accepting any wire subtype.
+    ///
+    /// The driver declares handle results as `JSHandle` *or* `ElementHandle`;
+    /// on the wire ElementHandle is a JSHandle subtype, so every JSHandle RPC
+    /// is valid against its guid. Rust has no subtyping, so when the registry
+    /// holds something other than a `JSHandle`, this returns a `JSHandle`
+    /// view over the same channel instead of a `TypeMismatch` that can never
+    /// succeed.
+    pub(crate) fn view_of(obj: &Arc<dyn ChannelOwner>) -> Result<JSHandle> {
         if let Some(h) = obj.as_any().downcast_ref::<JSHandle>() {
             return Ok(h.clone());
         }
         let parent = obj.parent().ok_or_else(|| {
             crate::error::Error::ProtocolError(format!(
-                "handle result {} has no parent object",
-                guid
+                "handle {} has no parent object",
+                obj.guid()
             ))
         })?;
         JSHandle::new(

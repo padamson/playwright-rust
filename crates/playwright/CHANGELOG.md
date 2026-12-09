@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`ConsoleMessage::args` keeps an argument that is a DOM element.** The element was dropped, so `console.log('el', document.body, 42)` gave two arguments with `42` in the element's place. It now gives three, and `as_element` on the second returns the element.
 - **`JSHandle::evaluate` and `JSHandle::evaluate_handle` pass their argument.** Both dropped it and passed the handle a second time in its place, so `handle.evaluate("(h, x) => h.name + x", &"!")` saw the handle as `x`. The function now gets the handle first and the argument second, as in Playwright's other clients. A call with `()` is unchanged except that its second parameter is `null` rather than the handle.
 
 ### Security
