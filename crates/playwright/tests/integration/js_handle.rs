@@ -1,5 +1,6 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::{Browser, JSHandle, Playwright};
+use playwright_rs::protocol::{Browser, ElementHandle, JSHandle, Playwright};
+use playwright_rs::server::channel_owner::ChannelOwner;
 use std::sync::Arc;
 
 /// Exercises JSHandle methods in a single browser session:
@@ -208,10 +209,15 @@ async fn as_element_of_a_disposed_element_handle_is_the_element() {
             .evaluate_handle("document.body", ())
             .await?;
         handle.dispose().await?;
-        Ok::<_, playwright_rs::Error>(handle.as_element())
+        let guid = |e: &ElementHandle| e.guid().to_string();
+        Ok::<_, playwright_rs::Error>((
+            handle.guid().to_string(),
+            handle.as_element().as_deref().map(guid),
+        ))
     }
     .await;
 
     browser.close().await.ok();
-    assert!(matches!(element, Ok(Some(_))), "got {element:?}");
+    let (handle_guid, element_guid) = element.expect("a disposed handle");
+    assert_eq!(element_guid, Some(handle_guid));
 }

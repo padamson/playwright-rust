@@ -265,6 +265,8 @@ impl Frame {
     /// Unlike [`evaluate`](Frame::evaluate) which serializes the return value to JSON,
     /// `evaluate_handle` returns a handle to the in-browser object. This is useful when
     /// the return value is a non-serializable DOM element or complex JS object.
+    /// A handle to a DOM element converts with
+    /// [`JSHandle::as_element`](crate::protocol::JSHandle::as_element).
     ///
     /// # Arguments
     ///
@@ -272,9 +274,6 @@ impl Frame {
     /// * `arg` - Any `Serialize` value, passed to the function as its
     ///   argument: `()` for none, a tuple for several (it arrives as an
     ///   array).
-    ///
-    /// A handle to a DOM element converts with
-    /// [`JSHandle::as_element`](crate::protocol::JSHandle::as_element).
     ///
     /// # Example
     ///
