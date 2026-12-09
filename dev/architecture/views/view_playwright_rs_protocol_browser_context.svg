@@ -381,8 +381,8 @@
 <!-- dispatch&#45;&gt;js_handle -->
 <g id="edge16" class="edge">
 <title>dispatch&#45;&gt;js_handle</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M11817.47,-1027.64C11799.2,-1021.51 11780.6,-1016.24 11762.4,-1012.5 11506.74,-959.98 7313.85,-1030.85 7064.9,-952.5 6994.63,-930.38 6925.95,-885.71 6872.32,-843.96"/>
-<ellipse fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" cx="6869.34" cy="-841.62" rx="3" ry="3"/>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M11817.47,-1027.64C11799.2,-1021.51 11780.6,-1016.24 11762.4,-1012.5 11506.74,-959.98 7313.85,-1030.85 7064.9,-952.5 6995.34,-930.61 6927.35,-886.61 6873.96,-845.23"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="6868.11,-840.65 6876.09,-842.62 6869.45,-841.07 6874.32,-844.88 6874.01,-845.28 6873.7,-845.67 6868.83,-841.86 6871.93,-847.93 6868.11,-840.65"/>
 <polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="7064.9,-915 7064.9,-936.75 7129.4,-936.75 7129.4,-915 7064.9,-915"/>
 <text xml:space="preserve" text-anchor="start" x="7067.9" y="-921" font-family="Arial" font-size="14.00" fill="#c9c9c9">JSHandle</text>
 </g>
