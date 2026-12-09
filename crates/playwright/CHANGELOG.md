@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Requires `serde_json` 1.0.157** (was any 1.0), for [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649), [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650) and [RUSTSEC-2026-0659](https://rustsec.org/advisories/RUSTSEC-2026-0659). RUSTSEC-2026-0650 reaches playwright-rs: `Response::json` and `APIResponse::json` parse a body the server supplies, and a crafted body overflows the stack when parsed into a `serde_json::Value`, which aborts the process. RUSTSEC-2026-0659 is undefined behavior, an error message that is not valid UTF-8, and applies only when a caller asks `json` for a map with `bool` keys. RUSTSEC-2026-0649 needs a `RawValue` deserialized from a `serde_json::Map`, which the crate never does. Upgrading playwright-rs brings the fixed `serde_json` with it.
 - **`url` 2.5.9 in the lockfile** (was 2.5.8), for [RUSTSEC-2026-0592](https://rustsec.org/advisories/RUSTSEC-2026-0592): `Url::origin()` overflows the stack on nested `blob:` URLs. playwright-rs calls it only on URLs the caller writes (route and `wait_for_url` patterns, and `to_have_url`'s expected URL, resolved against `base_url`), never on a URL a page supplies. The crate's requirement already admits 2.5.9, so a downstream project takes the fix with `cargo update -p url`.
 
 ## [0.21.1] - 2026-11-18
