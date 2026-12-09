@@ -9,9 +9,15 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-09
+
 ### Changed
 
 - **MSRV is now Rust 1.95** (was 1.88), following the workspace, which moved for playwright-rs's parking_lot 0.13. Nothing in this crate needs it.
+
+### Security
+
+- **Requires `serde_json` 1.0.157** (was any 1.0), for [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650): parsing a crafted value into a `serde_json::Value` overflows the stack, which aborts the process. `TraceReader` parses each event line of a trace that way, so a trace someone else produced could reach it. The same release also fixes [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649) and [RUSTSEC-2026-0659](https://rustsec.org/advisories/RUSTSEC-2026-0659), which this crate does not reach. Upgrading playwright-rs-trace brings the fixed `serde_json` with it.
 
 ## [0.3.0] - 2026-11-01
 
@@ -112,7 +118,8 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
   the deterministic test fixture under `tests/fixtures/`. New
   `.cargo/config.toml` aliases `cargo xtask`.
 
-[Unreleased]: https://github.com/padamson/playwright-rust/compare/trace-v0.3.0...HEAD
+[Unreleased]: https://github.com/padamson/playwright-rust/compare/trace-v0.3.1...HEAD
+[0.3.1]: https://github.com/padamson/playwright-rust/compare/trace-v0.3.0...trace-v0.3.1
 [0.3.0]: https://github.com/padamson/playwright-rust/compare/trace-v0.2.2...trace-v0.3.0
 [0.2.2]: https://github.com/padamson/playwright-rust/compare/trace-v0.2.1...trace-v0.2.2
 [0.2.1]: https://github.com/padamson/playwright-rust/compare/trace-v0.2.0...trace-v0.2.1

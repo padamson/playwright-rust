@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-09
+
 ### Added
 
 - **`JSHandle::as_element`.** Returns the handle as an `ElementHandle` when it points to a DOM element, and `None` otherwise, as in Playwright's other clients.
@@ -1050,7 +1052,8 @@ Public-API type-consistency sweep — within the crate, the same conceptual quan
   - Playwright returns null for data URLs and `about:blank` (valid behavior, not an error)
   - Migration: `page.goto("https://example.com").await?.expect("response")` or use `if let Some(response) = page.goto(...).await? { ... }`
 
-[Unreleased]: https://github.com/padamson/playwright-rust/compare/v0.21.1...HEAD
+[Unreleased]: https://github.com/padamson/playwright-rust/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/padamson/playwright-rust/compare/v0.21.1...v0.22.0
 [0.21.1]: https://github.com/padamson/playwright-rust/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/padamson/playwright-rust/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/padamson/playwright-rust/compare/v0.20.0...v0.20.1
