@@ -338,6 +338,10 @@ pipeline rather than bolting onto this workflow.
    and a failed publish would leave `main` advertising a release nobody
    can install. Keep it in the "cut, awaiting tag" phrasing until the
    publish is verified in steps 1-2, then flip it in one commit.
+   A version tracked in its own `vX.Y-*.md` plan may have no section here
+   at all (0.22.0 had none). Then the same commit writes the section, with
+   the shipped date and a link to the plan, adds the release to the
+   Coverage Summary, and sets the plan's **Status:** line to shipped.
 6. **Close the issues this release was promised to.** A promise to close
    on release usually sits in a comment ("ships in 0.21.0, I'll close this
    when it's on crates.io"), not in a label or milestone, so search the
