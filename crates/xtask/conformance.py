@@ -1,0 +1,109 @@
+"""Run the conformance cases through playwright-python.
+
+`cargo run -p xtask -- capture-conformance` runs this against a browser
+server that logs what it receives, and writes the log out as the fixture
+the `conformance` integration test compares playwright-rust with. Keep the
+cases in step with `run_cases` in
+`crates/playwright/tests/integration/conformance.rs`.
+
+Usage: conformance.py <ws-endpoint> <page-html>
+"""
+
+import asyncio
+import sys
+
+from playwright.async_api import async_playwright, expect
+
+
+async def run_cases(page, html):
+    async def case(name):
+        await page.set_content(html)
+        await page.evaluate(f"'conformance:start:{name}'")
+
+    async def end():
+        await page.evaluate("'conformance:end'")
+
+    page.set_default_timeout(5000)
+    page.set_default_navigation_timeout(7000)
+
+    await case("bounding_box")
+    await page.locator("#box").bounding_box()
+    await end()
+
+    await case("click")
+    await page.locator("#go").click()
+    await end()
+
+    await case("count")
+    await page.locator("li").count()
+    await end()
+
+    await case("evaluate_value")
+    await page.evaluate("document.title")
+    await end()
+
+    await case("expect_to_be_hidden")
+    await expect(page.locator("#hidden")).to_be_hidden()
+    await end()
+
+    await case("expect_to_be_visible")
+    await expect(page.locator("#box")).to_be_visible()
+    await end()
+
+    await case("expect_to_have_attribute")
+    await expect(page.locator("#link")).to_have_attribute("data-kind", "link")
+    await end()
+
+    await case("get_attribute")
+    await page.locator("#link").get_attribute("data-kind")
+    await end()
+
+    await case("inner_html")
+    await page.locator("#box").inner_html()
+    await end()
+
+    await case("inner_text")
+    await page.locator("#box").inner_text()
+    await end()
+
+    await case("is_visible")
+    await page.locator("#box").is_visible()
+    await end()
+
+    await case("keyboard_press")
+    await page.keyboard.press("Tab")
+    await end()
+
+    await case("press")
+    await page.locator("#field").press("Enter")
+    await end()
+
+    await case("select_option")
+    await page.locator("#pick").select_option("2")
+    await end()
+
+    await case("set_viewport_size")
+    await page.set_viewport_size({"width": 800, "height": 600})
+    await end()
+
+    await case("text_content")
+    await page.locator("#box").text_content()
+    await end()
+
+    # Last, since it leaves about:blank.
+    await case("goto")
+    await page.goto("data:text/html,<p>x</p>")
+    await end()
+
+
+async def main(endpoint, html):
+    async with async_playwright() as p:
+        browser = await p.chromium.connect(endpoint)
+        try:
+            await run_cases(await browser.new_page(), html)
+        finally:
+            await browser.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main(sys.argv[1], sys.argv[2]))

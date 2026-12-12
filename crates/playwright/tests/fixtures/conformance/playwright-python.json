@@ -1,0 +1,221 @@
+{
+  "cases": {
+    "bounding_box": [
+      {
+        "guid": "frame#1",
+        "method": "waitForSelector",
+        "params": {
+          "selector": "#box",
+          "state": "attached",
+          "strict": true
+        },
+        "timeout": 5000
+      },
+      {
+        "guid": "handle#1",
+        "method": "boundingBox",
+        "params": {}
+      },
+      {
+        "guid": "handle#1",
+        "method": "dispose",
+        "params": {}
+      }
+    ],
+    "click": [
+      {
+        "guid": "frame#1",
+        "method": "click",
+        "params": {
+          "selector": "#go",
+          "strict": true
+        },
+        "timeout": 5000
+      }
+    ],
+    "count": [
+      {
+        "guid": "frame#1",
+        "method": "queryCount",
+        "params": {
+          "selector": "li"
+        }
+      }
+    ],
+    "evaluate_value": [
+      {
+        "guid": "frame#1",
+        "method": "evaluateExpression",
+        "params": {
+          "arg": {
+            "handles": [],
+            "value": {
+              "v": "null"
+            }
+          },
+          "expression": "document.title"
+        }
+      }
+    ],
+    "expect_to_be_hidden": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expression": "to.be.hidden",
+          "isNot": false,
+          "selector": "#hidden"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_be_visible": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expression": "to.be.visible",
+          "isNot": false,
+          "selector": "#box"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_have_attribute": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": false,
+              "string": "link"
+            }
+          ],
+          "expression": "to.have.attribute.value",
+          "expressionArg": "data-kind",
+          "isNot": false,
+          "selector": "#link"
+        },
+        "timeout": 5000
+      }
+    ],
+    "get_attribute": [
+      {
+        "guid": "frame#1",
+        "method": "getAttribute",
+        "params": {
+          "name": "data-kind",
+          "selector": "#link",
+          "strict": true
+        },
+        "timeout": 5000
+      }
+    ],
+    "goto": [
+      {
+        "guid": "frame#1",
+        "method": "goto",
+        "params": {
+          "url": "data:text/html,<p>x</p>"
+        },
+        "timeout": 7000
+      }
+    ],
+    "inner_html": [
+      {
+        "guid": "frame#1",
+        "method": "innerHTML",
+        "params": {
+          "selector": "#box",
+          "strict": true
+        },
+        "timeout": 5000
+      }
+    ],
+    "inner_text": [
+      {
+        "guid": "frame#1",
+        "method": "innerText",
+        "params": {
+          "selector": "#box",
+          "strict": true
+        },
+        "timeout": 5000
+      }
+    ],
+    "is_visible": [
+      {
+        "guid": "frame#1",
+        "method": "isVisible",
+        "params": {
+          "selector": "#box",
+          "strict": true
+        }
+      }
+    ],
+    "keyboard_press": [
+      {
+        "guid": "page#1",
+        "method": "keyboardPress",
+        "params": {
+          "key": "Tab"
+        }
+      }
+    ],
+    "press": [
+      {
+        "guid": "frame#1",
+        "method": "press",
+        "params": {
+          "key": "Enter",
+          "selector": "#field",
+          "strict": true
+        },
+        "timeout": 5000
+      }
+    ],
+    "select_option": [
+      {
+        "guid": "frame#1",
+        "method": "selectOption",
+        "params": {
+          "options": [
+            {
+              "valueOrLabel": "2"
+            }
+          ],
+          "selector": "#pick",
+          "strict": true
+        },
+        "timeout": 5000
+      }
+    ],
+    "set_viewport_size": [
+      {
+        "guid": "page#1",
+        "method": "setViewportSize",
+        "params": {
+          "viewportSize": {
+            "height": 600,
+            "width": 800
+          }
+        }
+      }
+    ],
+    "text_content": [
+      {
+        "guid": "frame#1",
+        "method": "textContent",
+        "params": {
+          "selector": "#box",
+          "strict": true
+        },
+        "timeout": 5000
+      }
+    ]
+  },
+  "driver": "1.65.2",
+  "playwright-python": "1.65.2"
+}

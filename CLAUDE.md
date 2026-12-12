@@ -396,3 +396,10 @@ Install once: `cargo install cargo-mutants`.
   driver rejects an unknown method, and the caller usually sees a timeout
   rather than an error. `resolveLocatorHandler`, `path` and
   `connectToServer` each shipped that way for several releases.
+  Neither gate sees a message's params. The `conformance` integration test
+  does: it runs each case through the crate against a browser server that
+  logs what it receives, and compares the messages with a fixture of what
+  playwright-python sent for the same case
+  (`cargo run -p xtask -- capture-conformance` records it, at each driver
+  bump). Known departures are listed in the test with the reason, so a fix
+  fails it until its entry goes.

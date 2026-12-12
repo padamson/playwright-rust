@@ -1052,6 +1052,13 @@ contents lazily.'
       path 'crates/xtask'
     }
     link ../../crates/xtask
+    conformance = component 'conformance' {
+      description 'Capture and compare the protocol messages a client sends to the driver.'
+      metadata {
+        path 'crates/playwright/tests/integration/conformance_capture.rs'
+      }
+      link ../../crates/playwright/tests/integration/conformance_capture.rs
+    }
   }
 
   node_driver -[uses]-> browsers 'drives' {
@@ -1736,9 +1743,10 @@ contents lazily.'
   playwright_rs_trace.trace -[names]-> playwright_rs_trace.event 'ContextOptions, RawEvent, TraceEvent'
   playwright_rs_trace.trace -[constructs]-> playwright_rs_trace.jsonl 'JsonLines'
   playwright_rs_trace.trace -[constructs]-> playwright_rs_trace.network 'NetworkEntry'
-  xtask -[names]-> playwright_rs 'playwright_rs'
+  xtask -[names]-> playwright_rs 'PLAYWRIGHT_VERSION, playwright_rs'
   xtask -[calls]-> playwright_rs.protocol.playwright 'Playwright'
   xtask -[constructs]-> playwright_rs.protocol.tracing 'TracingStartOptions, TracingStopOptions'
+  xtask -[calls]-> playwright_rs.server.driver 'get_driver_executable'
 }
 
 views {
@@ -1828,6 +1836,12 @@ views {
 
   view view_playwright_rs_trace of playwright_rs_trace {
     title 'playwright_rs_trace'
+    include *
+    autoLayout TopBottom
+  }
+
+  view view_xtask of xtask {
+    title 'xtask'
     include *
     autoLayout TopBottom
   }

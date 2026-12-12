@@ -27,6 +27,8 @@ mod checkbox;
 mod cli_bin;
 mod click_options;
 mod close_options;
+mod conformance;
+mod conformance_capture;
 mod connection;
 mod console_message;
 mod context_events;

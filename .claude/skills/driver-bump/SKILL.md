@@ -54,7 +54,9 @@ Then sort what you found:
 - **Something the crate sends changed** (renamed or removed command or
   parameter): fix it in the bump commit, or the bump ships a silent
   regression. `cargo xtask verify-protocol-methods` catches a removed
-  command name, not a renamed parameter.
+  command name, not a renamed parameter. The `conformance` test catches a
+  renamed parameter in the cases it covers, once the python fixture is
+  re-recorded (section 2).
 - **An upstream fix that reaches a surface the crate exposes**: port the
   upstream regression test, and show it fails on the old pin and passes on
   the new one. The red run on the old pin is the evidence the bump fixes
@@ -102,6 +104,17 @@ with `build.rs`, so run it after the edit and fix what it names. As of
   token, outside the sandbox) and check the header's `version` and
   `playwrightVersion`. If the trace format moved, keep the old recording as
   `basic-v<N>.trace.zip` and teach the parser the new one, as 1.64 did.
+- `crates/playwright/tests/fixtures/conformance/playwright-python.json`,
+  what playwright-python sends for each case of the `conformance`
+  integration test, stamped with the driver it was captured against. The
+  test fails until it is re-recorded with `cargo run -p xtask --
+  capture-conformance`, which drives Chromium and fetches playwright-python
+  through `uv`, so it runs outside the sandbox. When PyPI has no
+  playwright-python at the new version yet, `--python` takes another
+  release of the same minor; the server refuses a client of another minor
+  ("Playwright version mismatch"), so a minor bump waits for python's.
+  Read `git diff` on the fixture: each change in it is a change in what
+  python sends, and the test then says whether Rust still sends the same.
 - `docs/architecture/model.c4` picks up the trace crate's doc comment: run
   `asbuilt survey`.
 

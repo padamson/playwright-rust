@@ -28,6 +28,10 @@
 //!   into `protocol-spec/` so a driver bump shows its wire-contract
 //!   delta as a diff; `--check` verifies that copy offline and is what
 //!   CI and pre-commit run.
+//! - `capture-conformance` — records the protocol messages
+//!   playwright-python sends for each case in `crates/xtask/conformance.py`
+//!   into the fixture the `conformance` integration test compares
+//!   playwright-rust with. Run at a driver bump; needs `uv` and the network.
 
 use anyhow::{Context as _, Result, bail};
 use axum::Router;
@@ -37,6 +41,16 @@ use playwright_rs::Playwright;
 use playwright_rs::protocol::{TracingStartOptions, TracingStopOptions};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the markers and the comparison are the integration test's half"
+    )
+)]
+#[path = "../../playwright/tests/integration/conformance_capture.rs"]
+mod conformance;
 
 /// `cargo xtask <subcommand>`
 #[derive(Parser)]
@@ -99,6 +113,17 @@ enum Cmd {
     /// declared completion field can sit empty unnoticed: two did, for
     /// several releases. A record on only some paths is out of its reach.
     VerifySpanFields,
+    /// Record the protocol messages playwright-python sends for each
+    /// conformance case, into the fixture the `conformance` integration test
+    /// compares playwright-rust with. A message-level difference is the kind
+    /// `verify-protocol-methods` cannot see: a key sent under the wrong name,
+    /// a flag python leaves out, an argument dropped.
+    CaptureConformance {
+        /// The playwright-python release to record (default: the pinned
+        /// driver's version).
+        #[arg(long)]
+        python: Option<String>,
+    },
 }
 
 #[tokio::main]
@@ -112,7 +137,59 @@ async fn main() -> Result<()> {
         Cmd::SyncProtocolSpec { check } => sync_protocol_spec(check),
         Cmd::VerifyProtocolMethods => verify_protocol_methods(),
         Cmd::VerifySpanFields => verify_span_fields(),
+        Cmd::CaptureConformance { python } => capture_conformance(python).await,
     }
+}
+
+const CONFORMANCE_FIXTURE: &str =
+    "crates/playwright/tests/fixtures/conformance/playwright-python.json";
+
+async fn capture_conformance(python: Option<String>) -> Result<()> {
+    let root = workspace_root();
+    let python = python.unwrap_or_else(|| playwright_rs::PLAYWRIGHT_VERSION.to_string());
+    let (node, cli_js) =
+        playwright_rs::server::driver::get_driver_executable().context("locate the driver")?;
+    let log_dir = root.join("target/conformance");
+    std::fs::create_dir_all(&log_dir).context("create target/conformance")?;
+    let log = log_dir.join("python-server.log");
+    let package = cli_js.parent().context("cli.js has a parent directory")?;
+    let server = conformance::Server::start(&node, package, &log)
+        .await
+        .map_err(anyhow::Error::msg)?;
+
+    let status = tokio::process::Command::new("uv")
+        .args(["run", "--no-project", "--with"])
+        .arg(format!("playwright=={python}"))
+        .arg("python")
+        .arg(root.join("crates/xtask/conformance.py"))
+        .arg(&server.endpoint)
+        .arg(conformance::PAGE)
+        .status()
+        .await;
+    server.stop().await;
+    let status = status.context("run `uv`; install it from https://docs.astral.sh/uv/")?;
+    if !status.success() {
+        bail!("capture-conformance: the python cases failed ({status})");
+    }
+
+    let text = std::fs::read_to_string(&log).with_context(|| format!("read {}", log.display()))?;
+    let messages = conformance::received_messages(&text)
+        .map_err(|e| anyhow::anyhow!("{}: {e}", log.display()))?;
+    let cases = conformance::cases(&messages).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let fixture = serde_json::json!({
+        "driver": playwright_rs::PLAYWRIGHT_VERSION,
+        "playwright-python": python,
+        "cases": cases,
+    });
+    let out = root.join(CONFORMANCE_FIXTURE);
+    std::fs::write(&out, serde_json::to_string_pretty(&fixture)? + "\n")
+        .with_context(|| format!("write {}", out.display()))?;
+    println!(
+        "capture-conformance: {} case(s) from playwright-python {python} written to \
+         {CONFORMANCE_FIXTURE}",
+        cases.len()
+    );
+    Ok(())
 }
 
 async fn regenerate_trace_fixture(out: &Path) -> Result<()> {
