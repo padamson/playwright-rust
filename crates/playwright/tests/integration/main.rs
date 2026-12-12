@@ -36,6 +36,7 @@ mod context_route;
 mod context_runtime_setters;
 mod credentials;
 mod debugger;
+mod default_timeouts;
 mod downloads_dialogs;
 mod element_handle;
 mod evaluate;

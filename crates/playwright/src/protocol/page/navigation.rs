@@ -1,5 +1,6 @@
 use super::{Page, Response};
 use crate::error::{Error, Result};
+use crate::protocol::timeout_settings::whole_millis;
 use crate::server::channel_owner::ChannelOwner;
 use serde::Deserialize;
 use std::sync::Arc;
@@ -46,7 +47,6 @@ impl Page {
         options: impl Into<Option<GotoOptions>>,
     ) -> Result<Option<Response>> {
         let options = options.into();
-        // Inject the page-level navigation timeout when no explicit timeout is given
         let options = self.with_navigation_timeout(options);
 
         // Delegate to main frame
@@ -192,7 +192,6 @@ impl Page {
         method: &str,
         options: Option<GotoOptions>,
     ) -> Result<Option<Response>> {
-        // Inject the page-level navigation timeout when no explicit timeout is given
         let opts = self.with_navigation_timeout(options);
         let mut params = serde_json::json!({});
 
@@ -264,23 +263,14 @@ impl Page {
         }
     }
 
-    /// Returns GotoOptions with the navigation timeout filled in if not already set.
-    ///
-    /// Used internally to ensure the page's configured default navigation timeout
-    /// is used when the caller does not provide an explicit timeout.
+    /// `options` with the default navigation timeout filled in where the
+    /// caller gave none.
     fn with_navigation_timeout(&self, options: Option<GotoOptions>) -> GotoOptions {
-        let nav_timeout = self.default_navigation_timeout_ms();
-        match options {
-            Some(opts) if opts.timeout.is_some() => opts,
-            Some(mut opts) => {
-                opts.timeout = Some(std::time::Duration::from_millis(nav_timeout as u64));
-                opts
-            }
-            None => GotoOptions {
-                timeout: Some(std::time::Duration::from_millis(nav_timeout as u64)),
-                wait_until: None,
-            },
-        }
+        let mut options = options.unwrap_or_default();
+        options
+            .timeout
+            .get_or_insert_with(|| whole_millis(self.default_navigation_timeout_ms()));
+        options
     }
 }
 

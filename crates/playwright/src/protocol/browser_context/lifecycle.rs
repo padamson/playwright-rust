@@ -4,6 +4,7 @@ use crate::protocol::api_request_context::APIRequestContext;
 use crate::protocol::cdp_session::CDPSession;
 use crate::protocol::event_registry::EventRegistry;
 use crate::protocol::route_handlers::{RouteHandlers, WebSocketRouteHandlers};
+use crate::protocol::timeout_settings::TimeoutSettings;
 use crate::protocol::tracing::Tracing;
 use crate::protocol::{Browser, Page};
 use crate::server::channel::Channel;
@@ -84,12 +85,7 @@ impl BrowserContext {
             request_context_guid,
             tracing_guid,
             debugger_guid,
-            default_timeout_ms: Arc::new(std::sync::atomic::AtomicU64::new(
-                crate::DEFAULT_TIMEOUT_MS.to_bits(),
-            )),
-            default_navigation_timeout_ms: Arc::new(std::sync::atomic::AtomicU64::new(
-                crate::DEFAULT_TIMEOUT_MS.to_bits(),
-            )),
+            timeouts: Arc::new(TimeoutSettings::new(None)),
             page_events: EventRegistry::new("page"),
             close_events: EventRegistry::new("close"),
             request: EventRegistry::new("request"),
@@ -174,16 +170,6 @@ impl BrowserContext {
         // Note: Don't track the page here - it will be tracked via the "page" event
         // that Playwright server sends automatically when a page is created.
         // Tracking it here would create duplicates.
-
-        // Propagate context-level timeout defaults to the new page
-        let ctx_timeout = self.default_timeout_ms();
-        let ctx_nav_timeout = self.default_navigation_timeout_ms();
-        if ctx_timeout.to_bits() != crate::DEFAULT_TIMEOUT_MS.to_bits() {
-            page.set_default_timeout(ctx_timeout).await;
-        }
-        if ctx_nav_timeout.to_bits() != crate::DEFAULT_TIMEOUT_MS.to_bits() {
-            page.set_default_navigation_timeout(ctx_nav_timeout).await;
-        }
 
         Ok(page)
     }
@@ -441,8 +427,10 @@ impl BrowserContext {
 
     /// Sets the default timeout for all operations in this browser context.
     ///
-    /// This applies to all pages already open in this context as well as pages
-    /// created subsequently. Pass `0` to disable timeouts.
+    /// It applies to every page of the context, open now or opened later
+    /// (popups included), that has no default of its own from
+    /// [`Page::set_default_timeout`]. Pass `0` to disable timeouts. A NaN, infinite, or negative value is ignored and
+    /// the earlier setting stays.
     ///
     /// # Arguments
     ///
@@ -451,18 +439,15 @@ impl BrowserContext {
     /// See: <https://playwright.dev/docs/api/class-browsercontext#browser-context-set-default-timeout>
     #[tracing::instrument(level = "debug", skip_all, fields(guid = %self.guid()))]
     pub async fn set_default_timeout(&self, timeout: f64) {
-        self.default_timeout_ms
-            .store(timeout.to_bits(), std::sync::atomic::Ordering::Relaxed);
-        let pages: Vec<Page> = self.pages.lock().unwrap().clone();
-        for page in pages {
-            page.set_default_timeout(timeout).await;
-        }
+        self.timeouts.set_default(timeout);
     }
 
     /// Sets the default timeout for navigation operations in this browser context.
     ///
-    /// This applies to all pages already open in this context as well as pages
-    /// created subsequently. Pass `0` to disable timeouts.
+    /// It applies to every page of the context, open now or opened later
+    /// (popups included), that has neither a navigation timeout nor a
+    /// default timeout of its own. Pass `0` to disable timeouts. A NaN, infinite, or negative value is ignored and
+    /// the earlier setting stays.
     ///
     /// # Arguments
     ///
@@ -471,28 +456,12 @@ impl BrowserContext {
     /// See: <https://playwright.dev/docs/api/class-browsercontext#browser-context-set-default-navigation-timeout>
     #[tracing::instrument(level = "debug", skip_all, fields(guid = %self.guid()))]
     pub async fn set_default_navigation_timeout(&self, timeout: f64) {
-        self.default_navigation_timeout_ms
-            .store(timeout.to_bits(), std::sync::atomic::Ordering::Relaxed);
-        let pages: Vec<Page> = self.pages.lock().unwrap().clone();
-        for page in pages {
-            page.set_default_navigation_timeout(timeout).await;
-        }
+        self.timeouts.set_navigation(timeout);
     }
 
-    /// Returns the context's current default action timeout in milliseconds.
-    fn default_timeout_ms(&self) -> f64 {
-        f64::from_bits(
-            self.default_timeout_ms
-                .load(std::sync::atomic::Ordering::Relaxed),
-        )
-    }
-
-    /// Returns the context's current default navigation timeout in milliseconds.
-    fn default_navigation_timeout_ms(&self) -> f64 {
-        f64::from_bits(
-            self.default_navigation_timeout_ms
-                .load(std::sync::atomic::Ordering::Relaxed),
-        )
+    /// The defaults set on this context, for a page to fall back to.
+    pub(crate) fn timeouts(&self) -> Arc<TimeoutSettings> {
+        self.timeouts.clone()
     }
 
     /// Pauses the browser context.

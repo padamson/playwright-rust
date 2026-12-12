@@ -10,10 +10,11 @@ use crate::server::channel_owner::{ChannelOwner, ChannelOwnerImpl};
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, RwLock};
 
 use crate::protocol::event_registry::EventRegistry;
+use crate::protocol::timeout_settings::TimeoutSettings;
 
 /// Page represents a web page within a browser context.
 ///
@@ -78,10 +79,8 @@ pub struct Page {
     /// Whether this page has been closed.
     /// Set to true when close() is called or a "close" event is received.
     is_closed: Arc<AtomicBool>,
-    /// Default timeout for actions (milliseconds), stored as f64 bits.
-    default_timeout_ms: Arc<AtomicU64>,
-    /// Default timeout for navigation operations (milliseconds), stored as f64 bits.
-    default_navigation_timeout_ms: Arc<AtomicU64>,
+    /// The defaults set on this page; its context's apply where one is unset.
+    timeouts: Arc<TimeoutSettings>,
     /// Page-level binding callbacks registered via expose_function / expose_binding
     binding_callbacks: Arc<Mutex<HashMap<String, PageBindingCallback>>>,
     /// Screencast frame handlers

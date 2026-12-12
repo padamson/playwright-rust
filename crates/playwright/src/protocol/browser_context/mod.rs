@@ -14,6 +14,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
 use crate::protocol::event_registry::EventRegistry;
+use crate::protocol::timeout_settings::TimeoutSettings;
 use tokio::sync::oneshot;
 
 /// Type alias for boxed binding callback future
@@ -111,10 +112,8 @@ pub struct BrowserContext {
     tracing_guid: Option<String>,
     /// Debugger GUID from initializer (resolved lazily)
     debugger_guid: Option<String>,
-    /// Default action timeout for all pages in this context (milliseconds), stored as f64 bits.
-    default_timeout_ms: Arc<std::sync::atomic::AtomicU64>,
-    /// Default navigation timeout for all pages in this context (milliseconds), stored as f64 bits.
-    default_navigation_timeout_ms: Arc<std::sync::atomic::AtomicU64>,
+    /// The defaults set on this context, which a page reads where its own is unset.
+    timeouts: Arc<TimeoutSettings>,
     /// `page` event: handlers and one-shot `expect_page` waiters.
     page_events: Arc<EventRegistry<Page>>,
     /// `close` event: one-time transition; `dispatch_all` wakes every waiter.

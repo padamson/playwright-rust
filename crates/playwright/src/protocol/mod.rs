@@ -83,6 +83,7 @@ pub mod screenshot;
 pub mod select_option;
 pub mod selectors;
 pub mod tap;
+mod timeout_settings;
 pub mod touchscreen;
 pub mod tracing;
 pub mod video;

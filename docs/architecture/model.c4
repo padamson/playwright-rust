@@ -617,6 +617,13 @@ action / chapter / HTML overlays.'
         }
         link ../../crates/playwright/src/protocol/tap.rs
       }
+      timeout_settings = component 'timeout_settings' {
+        description 'The default timeouts a page or a context holds.'
+        metadata {
+          path 'crates/playwright/src/protocol/timeout_settings.rs'
+        }
+        link ../../crates/playwright/src/protocol/timeout_settings.rs
+      }
       touchscreen = component 'touchscreen' {
         metadata {
           path 'crates/playwright/src/protocol/touchscreen.rs'
@@ -1140,6 +1147,7 @@ contents lazily.'
   playwright_rs.protocol.browser_context -[names]-> playwright_rs.protocol.request 'Request'
   playwright_rs.protocol.browser_context -[names]-> playwright_rs.protocol.response 'ResponseObject'
   playwright_rs.protocol.browser_context -[names]-> playwright_rs.protocol.route_handlers 'RouteHandlers, WebSocketRouteHandlers'
+  playwright_rs.protocol.browser_context -[names]-> playwright_rs.protocol.timeout_settings 'TimeoutSettings'
   playwright_rs.protocol.browser_context -[names]-> playwright_rs.protocol.tracing 'HarRecording'
   playwright_rs.protocol.browser_context -[names]-> playwright_rs.protocol.web_error 'WebError'
   playwright_rs.protocol.browser_context -[names]-> playwright_rs.protocol.worker 'Worker'
@@ -1193,6 +1201,7 @@ contents lazily.'
   playwright_rs.protocol.browser_context.lifecycle -[names]-> playwright_rs.protocol.har_options 'OptionHar'
   playwright_rs.protocol.browser_context.lifecycle -[names]-> playwright_rs.protocol.page 'Page'
   playwright_rs.protocol.browser_context.lifecycle -[constructs]-> playwright_rs.protocol.route_handlers 'RouteHandlers, WebSocketRouteHandlers'
+  playwright_rs.protocol.browser_context.lifecycle -[constructs]-> playwright_rs.protocol.timeout_settings 'TimeoutSettings'
   playwright_rs.protocol.browser_context.lifecycle -[names]-> playwright_rs.protocol.tracing 'Tracing'
   playwright_rs.protocol.browser_context.lifecycle -[names]-> playwright_rs.protocol.worker 'Worker'
   playwright_rs.protocol.browser_context.lifecycle -[names]-> playwright_rs.server.channel 'Channel'
@@ -1369,6 +1378,7 @@ contents lazily.'
   playwright_rs.protocol.page -[names]-> playwright_rs.protocol.response 'ResponseObject'
   playwright_rs.protocol.page -[names]-> playwright_rs.protocol.route_handlers 'RouteHandlers, WebSocketRouteHandlers'
   playwright_rs.protocol.page -[names]-> playwright_rs.protocol.screencast 'ScreencastFrame'
+  playwright_rs.protocol.page -[names]-> playwright_rs.protocol.timeout_settings 'TimeoutSettings'
   playwright_rs.protocol.page -[names]-> playwright_rs.protocol.video 'Video'
   playwright_rs.protocol.page -[names]-> playwright_rs.protocol.web_socket 'WebSocket'
   playwright_rs.protocol.page -[names]-> playwright_rs.protocol.worker 'Worker'
@@ -1446,6 +1456,7 @@ contents lazily.'
   playwright_rs.protocol.page.lifecycle -[constructs]-> playwright_rs.protocol.locator 'AriaRole, GetByRoleOptions, Locator, get_by_alt_text_selector, get_by_label_selector, get_by_placeholder_selector, get_by_role_selector, get_by_test_id_selector_with_attr, get_by_text_selector, get_by_title_selector'
   playwright_rs.protocol.page.lifecycle -[names]-> playwright_rs.protocol.page.navigation 'GotoOptions'
   playwright_rs.protocol.page.lifecycle -[constructs]-> playwright_rs.protocol.route_handlers 'RouteHandlers, WebSocketRouteHandlers'
+  playwright_rs.protocol.page.lifecycle -[constructs]-> playwright_rs.protocol.timeout_settings 'TimeoutSettings'
   playwright_rs.protocol.page.lifecycle -[constructs]-> playwright_rs.protocol.video 'Video'
   playwright_rs.protocol.page.lifecycle -[constructs]-> playwright_rs.protocol.web_storage 'WebStorage, WebStorageKind'
   playwright_rs.protocol.page.lifecycle -[constructs]-> playwright_rs.protocol.webmcp 'WebMCP'
@@ -1457,6 +1468,7 @@ contents lazily.'
   playwright_rs.protocol.page.lifecycle -[calls]-> playwright_rs.testing 'FakeFileSystem'
   playwright_rs.protocol.page.navigation -[constructs]-> playwright_rs.error 'Error, Result'
   playwright_rs.protocol.page.navigation -[constructs]-> playwright_rs.protocol.page.response 'Response'
+  playwright_rs.protocol.page.navigation -[calls]-> playwright_rs.protocol.timeout_settings 'whole_millis'
   playwright_rs.protocol.page.navigation -[uses]-> playwright_rs.server.channel_owner 'ChannelOwner'
   playwright_rs.protocol.page.network -[calls]-> playwright_rs.error 'Error, Result'
   playwright_rs.protocol.page.network -[names]-> playwright_rs.protocol.local_utils 'LocalUtils'

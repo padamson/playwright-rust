@@ -4,12 +4,13 @@ use crate::protocol::Worker;
 use crate::protocol::browser_context::Viewport;
 use crate::protocol::event_registry::EventRegistry;
 use crate::protocol::route_handlers::{RouteHandlers, WebSocketRouteHandlers};
+use crate::protocol::timeout_settings::TimeoutSettings;
 use crate::server::channel::Channel;
 use crate::server::channel_owner::{ChannelOwner, ChannelOwnerImpl, ParentOrConnection};
 use crate::server::connection::{ConnectionExt, downcast_parent};
 use serde_json::Value;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 /// Lifecycle, timeouts, frames, and locator constructors.
@@ -46,11 +47,13 @@ impl Page {
             .is_some();
         // Route patterns resolve against the context's base URL, which is
         // fixed when the context is created.
-        let base_url = parent
+        let context = parent
             .as_any()
-            .downcast_ref::<crate::protocol::BrowserContext>()
+            .downcast_ref::<crate::protocol::BrowserContext>();
+        let base_url = context
             .and_then(|context| context.base_url())
             .map(str::to_string);
+        let context_timeouts = context.map(crate::protocol::BrowserContext::timeouts);
 
         let video_artifact_guid: Option<String> = initializer
             .get("video")
@@ -120,10 +123,7 @@ impl Page {
             ws_route_handlers: Arc::new(WebSocketRouteHandlers::new(base_url.as_deref())),
             viewport,
             is_closed: Arc::new(AtomicBool::new(false)),
-            default_timeout_ms: Arc::new(AtomicU64::new(crate::DEFAULT_TIMEOUT_MS.to_bits())),
-            default_navigation_timeout_ms: Arc::new(AtomicU64::new(
-                crate::DEFAULT_TIMEOUT_MS.to_bits(),
-            )),
+            timeouts: Arc::new(TimeoutSettings::new(context_timeouts)),
             binding_callbacks: Arc::new(Mutex::new(HashMap::new())),
             screencast_frame_handlers: Arc::new(Mutex::new(Vec::new())),
             screencast_artifact_guid: Arc::new(Mutex::new(None)),
@@ -301,8 +301,10 @@ impl Page {
 
     /// Sets the default timeout for all operations on this page.
     ///
-    /// The timeout applies to actions such as `click`, `fill`, `locator.wait_for`, etc.
-    /// Pass `0` to disable timeouts.
+    /// The timeout applies to actions such as `click`, `fill`, `locator.wait_for`, etc.,
+    /// and to navigations when no navigation timeout is set. It takes priority
+    /// over the context's default. Pass `0` to disable timeouts. A NaN, infinite, or negative value is ignored and
+    /// the earlier setting stays.
     ///
     /// The value is kept on the client and applied to every later call that
     /// takes a timeout and is given none, which is how upstream's bindings
@@ -315,14 +317,16 @@ impl Page {
     /// See: <https://playwright.dev/docs/api/class-page#page-set-default-timeout>
     #[tracing::instrument(level = "debug", skip_all, fields(guid = %self.guid()))]
     pub async fn set_default_timeout(&self, timeout: f64) {
-        self.default_timeout_ms
-            .store(timeout.to_bits(), Ordering::Relaxed);
+        self.timeouts.set_default(timeout);
     }
 
     /// Sets the default timeout for navigation operations on this page.
     ///
     /// The timeout applies to navigation actions such as `goto`, `reload`,
-    /// `go_back`, and `go_forward`. Pass `0` to disable timeouts.
+    /// `go_back`, and `go_forward`, and takes priority over
+    /// [`set_default_timeout`](Self::set_default_timeout). Pass `0` to disable
+    /// timeouts. A NaN, infinite, or negative value is ignored and
+    /// the earlier setting stays.
     ///
     /// # Arguments
     ///
@@ -331,18 +335,20 @@ impl Page {
     /// See: <https://playwright.dev/docs/api/class-page#page-set-default-navigation-timeout>
     #[tracing::instrument(level = "debug", skip_all, fields(guid = %self.guid()))]
     pub async fn set_default_navigation_timeout(&self, timeout: f64) {
-        self.default_navigation_timeout_ms
-            .store(timeout.to_bits(), Ordering::Relaxed);
+        self.timeouts.set_navigation(timeout);
     }
 
-    /// Returns the current default action timeout in milliseconds.
+    /// Returns the current default action timeout in milliseconds: the one
+    /// set on this page, else the one set on its context, else 30 seconds.
     pub fn default_timeout_ms(&self) -> f64 {
-        f64::from_bits(self.default_timeout_ms.load(Ordering::Relaxed))
+        self.timeouts.timeout()
     }
 
-    /// Returns the current default navigation timeout in milliseconds.
+    /// Returns the current default navigation timeout in milliseconds: the
+    /// navigation timeout set on this page, else its default timeout, else
+    /// the same two from its context, else 30 seconds.
     pub fn default_navigation_timeout_ms(&self) -> f64 {
-        f64::from_bits(self.default_navigation_timeout_ms.load(Ordering::Relaxed))
+        self.timeouts.navigation_timeout()
     }
 
     /// Returns all frames in the page, including the main frame.
