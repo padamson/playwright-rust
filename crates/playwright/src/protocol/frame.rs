@@ -1004,23 +1004,17 @@ impl Frame {
 
     /// Returns the number of elements matching the selector.
     pub(crate) async fn locator_count(&self, selector: &str) -> Result<usize> {
-        // Use querySelectorAll which returns array of element handles
         #[derive(Deserialize)]
-        struct QueryAllResponse {
-            elements: Vec<serde_json::Value>,
+        struct QueryCountResponse {
+            value: usize,
         }
 
-        let response: QueryAllResponse = self
+        let response: QueryCountResponse = self
             .channel()
-            .send(
-                "querySelectorAll",
-                serde_json::json!({
-                    "selector": selector
-                }),
-            )
+            .send("queryCount", serde_json::json!({ "selector": selector }))
             .await?;
 
-        Ok(response.elements.len())
+        Ok(response.value)
     }
 
     /// Returns the text content of the element.

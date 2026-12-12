@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`Locator::count` no longer leaves a handle behind for each match.** It asked the driver for every matching element and counted them, so each call left one element handle per match alive in the driver until the page closed. It now asks for the count alone, as Playwright's other clients do.
+
 ## [0.22.0] - 2026-12-09
 
 ### Added

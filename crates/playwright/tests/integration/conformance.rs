@@ -40,12 +40,6 @@ fn departures() -> Vec<Departure> {
             ],
         },
         Departure {
-            case: "count",
-            why: "sends querySelectorAll, which leaves a handle per match, not queryCount",
-            rust: vec![json!({"guid": "frame#1", "method": "querySelectorAll",
-                              "params": {"selector": "li"}})],
-        },
-        Departure {
             case: "expect_to_be_hidden",
             why: CLIENT_POLL,
             rust: getter("isVisible", json!({"selector": "#hidden", "strict": true})),
