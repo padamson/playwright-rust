@@ -53,6 +53,7 @@ pub mod evaluate_conversion;
 pub(crate) mod event_registry;
 pub mod event_value;
 pub mod event_waiter;
+pub(crate) mod expect_options;
 pub mod file_chooser;
 pub mod file_payload;
 pub mod frame;

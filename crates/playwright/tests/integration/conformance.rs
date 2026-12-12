@@ -17,7 +17,6 @@ struct Departure {
 }
 
 const DEFAULT_TIMEOUT: &str = "a hard-coded 30 s instead of the page's default timeout";
-const CLIENT_POLL: &str = "polls on the client instead of the driver's expect";
 
 /// Where playwright-rust is known to send something other than
 /// playwright-python. Fixing one fails the test until its entry goes.
@@ -38,21 +37,6 @@ fn departures() -> Vec<Departure> {
                 json!({"guid": "handle#1", "method": "boundingBox", "params": {},
                        "timeout": 30000}),
             ],
-        },
-        Departure {
-            case: "expect_to_be_hidden",
-            why: CLIENT_POLL,
-            rust: getter("isVisible", json!({"selector": "#hidden", "strict": true})),
-        },
-        Departure {
-            case: "expect_to_be_visible",
-            why: CLIENT_POLL,
-            rust: getter("isVisible", on_box.clone()),
-        },
-        Departure {
-            case: "expect_to_have_attribute",
-            why: CLIENT_POLL,
-            rust: getter("getAttribute", attribute.clone()),
         },
         Departure {
             case: "get_attribute",

@@ -5,6 +5,7 @@
 // See: https://playwright.dev/docs/test-assertions
 
 use crate::error::Result;
+use crate::protocol::expect_options::{ExpectedText, FrameExpectOptions, with_expectation};
 use crate::protocol::{Locator, Page};
 #[cfg(feature = "screenshot-diff")]
 use std::path::Path;
@@ -144,16 +145,17 @@ impl Expectation {
         }
     }
 
-    /// Sets a custom timeout for this assertion.
-    ///
+    /// Sets how long the assertion retries before it fails. The default is
+    /// 5 seconds. For an assertion the Playwright server retries, zero means
+    /// no timeout, as in Playwright.
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
     }
 
-    /// Sets a custom poll interval for this assertion.
-    ///
-    /// Default is 100ms.
+    /// Sets how often an assertion polled on the client checks again. The
+    /// default is 100 ms. An assertion whose documentation says the
+    /// Playwright server retries it ignores this.
     pub fn with_poll_interval(mut self, interval: Duration) -> Self {
         self.poll_interval = interval;
         self
@@ -171,57 +173,47 @@ impl Expectation {
 
     /// Asserts that the element is visible.
     ///
-    /// This assertion will retry until the element becomes visible or timeout.
+    /// The Playwright server retries the check until the element becomes
+    /// visible or the timeout expires.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first, and
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) when the
+    /// locator matches more than one element.
     ///
     /// See: <https://playwright.dev/docs/test-assertions#locator-assertions-to-be-visible>
     pub async fn to_be_visible(self) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-
-        loop {
-            let is_visible = self.locator.is_visible().await?;
-
-            // Check if condition matches (with negation support)
-            let matches = if self.negate { !is_visible } else { is_visible };
-
-            if matches {
-                return Ok(());
-            }
-
-            // Check timeout
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' NOT to be visible, but it was visible after {:?}",
-                        selector, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' to be visible, but it was not visible after {:?}",
-                        selector, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            // Wait before next poll
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        self.frame_expect(
+            "to.be.visible",
+            FrameExpectOptions::default(),
+            "to be visible",
+        )
+        .await
     }
 
-    /// Asserts that the element is hidden (not visible).
+    /// Asserts that the element is hidden (not visible). An element that does
+    /// not exist counts as hidden.
     ///
-    /// This assertion will retry until the element becomes hidden or timeout.
+    /// The Playwright server retries the check until the element becomes
+    /// hidden or the timeout expires.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first, and
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) when the
+    /// locator matches more than one element.
     ///
     /// See: <https://playwright.dev/docs/test-assertions#locator-assertions-to-be-hidden>
     pub async fn to_be_hidden(self) -> Result<()> {
-        // to_be_hidden is the opposite of to_be_visible
-        // Use negation to reuse the visibility logic
-        let negated = Expectation {
-            negate: !self.negate, // Flip negation
-            ..self
-        };
-        negated.to_be_visible().await
+        self.frame_expect(
+            "to.be.hidden",
+            FrameExpectOptions::default(),
+            "to be hidden",
+        )
+        .await
     }
 
     /// Asserts that the element has the specified text content (exact match).
@@ -672,91 +664,92 @@ impl Expectation {
     ///
     /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-be-focused>
     pub async fn to_be_focused(self) -> Result<()> {
-        let selector = self.locator.selector().to_string();
-        let timeout_ms = self.timeout.as_millis() as f64;
-
-        self.locator
-            .frame()
-            .frame_expect(&selector, "to.be.focused", None, self.negate, timeout_ms)
-            .await
+        self.frame_expect(
+            "to.be.focused",
+            FrameExpectOptions::default(),
+            "to be focused",
+        )
+        .await
     }
 
     /// Asserts that the element has the specified attribute set to the given value.
     ///
-    /// A missing attribute (rather than one set to an empty string) never matches.
+    /// The Playwright server retries the check until it holds or the timeout
+    /// expires. A missing attribute (rather than one set to an empty string)
+    /// never matches.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first, and
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) when the
+    /// locator matches more than one element.
     ///
     /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-have-attribute>
     pub async fn to_have_attribute(self, name: &str, value: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-
-        loop {
-            let actual = self.locator.get_attribute(name).await?;
-
-            let matched = actual.as_deref() == Some(value);
-            let matches = if self.negate { !matched } else { matched };
-
-            if matches {
-                return Ok(());
-            }
-
-            if start.elapsed() >= self.timeout {
-                let actual_display = actual.as_deref().unwrap_or("<missing>");
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' NOT to have attribute '{}'='{}', but it did after {:?}",
-                        selector, name, value, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' to have attribute '{}'='{}', but had '{}' after {:?}",
-                        selector, name, value, actual_display, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        let expected = format!("to have attribute '{name}' = '{value}'");
+        self.to_have_attribute_matching(name, ExpectedText::string(value), &expected)
+            .await
     }
 
     /// Asserts that the element's attribute value matches the specified regex pattern.
     ///
-    /// A missing attribute never matches.
+    /// The Playwright server retries the check until it holds or the timeout
+    /// expires, running the pattern in the page as a JavaScript regular
+    /// expression. A leading inline flag group (`(?i)`, `(?s)`, `(?m)`, or a
+    /// mix) becomes the expression's flags. A missing attribute never
+    /// matches.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidArgument`](crate::Error::InvalidArgument) for a leading
+    /// flag other than `i`, `s`, or `m`, and for Rust regex syntax JavaScript
+    /// would read as something else: `\A`, `\z`, `\a`, `\p{..}`, `\P{..}`,
+    /// `\x{..}`, `\u{..}`, `\b{..}`, and a nested class or set operator
+    /// inside a class (`[[:alpha:]]`, `[a-z&&b]`).
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first, and
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) for a pattern
+    /// JavaScript does not accept or a locator that matches more than one
+    /// element.
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-have-attribute>
     pub async fn to_have_attribute_regex(self, name: &str, pattern: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-        let re = regex::Regex::new(pattern)
-            .map_err(|e| crate::error::Error::InvalidArgument(format!("Invalid regex: {}", e)))?;
+        let expected = format!("to have attribute '{name}' matching '{pattern}'");
+        self.to_have_attribute_matching(name, ExpectedText::pattern(pattern)?, &expected)
+            .await
+    }
 
-        loop {
-            let actual = self.locator.get_attribute(name).await?;
+    async fn to_have_attribute_matching(
+        self,
+        name: &str,
+        text: ExpectedText,
+        expected: &str,
+    ) -> Result<()> {
+        let options = FrameExpectOptions {
+            expression_arg: Some(name.into()),
+            expected_text: Some(vec![text]),
+            ..Default::default()
+        };
+        self.frame_expect("to.have.attribute.value", options, expected)
+            .await
+    }
 
-            let matched = actual.as_deref().is_some_and(|v| re.is_match(v));
-            let matches = if self.negate { !matched } else { matched };
-
-            if matches {
-                return Ok(());
-            }
-
-            if start.elapsed() >= self.timeout {
-                let actual_display = actual.as_deref().unwrap_or("<missing>");
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' attribute '{}' NOT to match pattern '{}', but it did after {:?}",
-                        selector, name, pattern, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' attribute '{}' to match pattern '{}', but had '{}' after {:?}",
-                        selector, name, pattern, actual_display, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            tokio::time::sleep(self.poll_interval).await;
-        }
+    /// Runs the assertion in the driver, which retries it until it holds or
+    /// the assertion's timeout passes. `expected` says what the locator was
+    /// expected to do, for the failure message.
+    async fn frame_expect(
+        self,
+        expression: &str,
+        options: FrameExpectOptions,
+        expected: &str,
+    ) -> Result<()> {
+        let selector = self.locator.selector();
+        self.locator
+            .frame()
+            .frame_expect(selector, expression, options, self.negate, self.timeout)
+            .await
+            .map_err(|error| with_expectation(error, selector, self.negate, expected))
     }
 
     /// Asserts that the element has exactly the specified `class` attribute string.
@@ -1008,22 +1001,12 @@ impl Expectation {
     ///
     /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-match-aria-snapshot>
     pub async fn to_match_aria_snapshot(self, expected: &str) -> Result<()> {
-        use crate::protocol::serialize_argument;
-
-        let selector = self.locator.selector().to_string();
-        let timeout_ms = self.timeout.as_millis() as f64;
-        let expected_value = serialize_argument(&serde_json::Value::String(expected.to_string()));
-
-        self.locator
-            .frame()
-            .frame_expect(
-                &selector,
-                "to.match.aria",
-                Some(expected_value),
-                self.negate,
-                timeout_ms,
-            )
-            .await
+        self.frame_expect(
+            "to.match.aria",
+            FrameExpectOptions::expected_value(&expected.into()),
+            &format!("to match aria snapshot\n{expected}"),
+        )
+        .await
     }
 
     /// Asserts that a locator's screenshot matches a baseline image.
@@ -1356,19 +1339,14 @@ impl PageExpectation {
     ///
     /// See: <https://playwright.dev/docs/api/class-pageassertions#page-assertions-to-match-aria-snapshot>
     pub async fn to_match_aria_snapshot(self, expected: &str) -> Result<()> {
-        use crate::protocol::serialize_argument;
-
-        let timeout_ms = self.timeout.as_millis() as f64;
-        let expected_value = serialize_argument(&serde_json::Value::String(expected.to_string()));
-
         let frame = self.page.main_frame().await?;
         frame
             .frame_expect(
                 ":root",
                 "to.match.aria",
-                Some(expected_value),
+                FrameExpectOptions::expected_value(&expected.into()),
                 self.negate,
-                timeout_ms,
+                self.timeout,
             )
             .await
     }

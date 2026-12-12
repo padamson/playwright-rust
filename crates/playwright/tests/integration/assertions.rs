@@ -1,7 +1,7 @@
 use crate::test_server::TestServer;
 use playwright_rs::{
     expect,
-    protocol::{Page, Playwright},
+    protocol::{Browser, Page, Playwright},
 };
 
 /// A page with `script` run against the test server's root document.
@@ -70,36 +70,15 @@ async fn test_to_be_visible_assertions() {
         .await
         .expect("Failed to navigate");
 
-    // Test 1: Element that is already visible should pass immediately
-    let button = page.locator("#btn");
-    expect(button)
-        .to_be_visible()
-        .await
-        .expect("Button should be visible");
-
-    // Test 2: Negation - element should NOT be visible
+    // Negation: a missing element is not visible
     let nonexistent = page.locator("#does-not-exist");
-    expect(nonexistent.clone())
+    expect(nonexistent)
         .not()
         .to_be_visible()
         .await
         .expect("Nonexistent element should NOT be visible");
 
-    // Test 3: Should timeout if element never appears
-    let result = expect(nonexistent)
-        .with_timeout(std::time::Duration::from_millis(500))
-        .to_be_visible()
-        .await;
-
-    assert!(result.is_err(), "Should timeout for nonexistent element");
-    let error_message = result.unwrap_err().to_string();
-    assert!(
-        error_message.contains("timeout") || error_message.contains("Assertion"),
-        "Error message should mention timeout: {}",
-        error_message
-    );
-
-    // Test 4: Auto-retry - assertion should wait and retry until element becomes visible
+    // Auto-retry: the assertion waits until the element becomes visible
     page.goto(&format!("{}/", server.url()), None)
         .await
         .expect("Failed to navigate");
@@ -131,29 +110,6 @@ async fn test_to_be_visible_assertions() {
         .await
         .expect("Delayed element should eventually be visible");
 
-    // Test 5: Custom timeout - element that appears after 200ms
-    page.evaluate_expression(
-        r#"
-        const div = document.createElement('div');
-        div.id = 'slow-element';
-        div.textContent = 'Slow element';
-        div.style.display = 'none';
-        document.body.appendChild(div);
-
-        setTimeout(() => {
-            div.style.display = 'block';
-        }, 200);
-        "#,
-    )
-    .await
-    .expect("Failed to inject script");
-
-    let slow = page.locator("#slow-element");
-    expect(slow)
-        .to_be_visible()
-        .await
-        .expect("Should wait up to 5s by default");
-
     browser.close().await.expect("Failed to close browser");
     server.shutdown();
 }
@@ -171,14 +127,20 @@ async fn test_to_be_hidden_assertions() {
         .await
         .expect("Failed to navigate");
 
-    // Test 1: Element that doesn't exist should be considered hidden
+    // A missing element counts as hidden
     let nonexistent = page.locator("#does-not-exist");
     expect(nonexistent)
         .to_be_hidden()
         .await
         .expect("Nonexistent element should be hidden");
 
-    // Test 2: Auto-retry - assertion should wait until element becomes hidden
+    expect(page.locator("#btn"))
+        .not()
+        .to_be_hidden()
+        .await
+        .expect("A visible button is not hidden");
+
+    // Auto-retry: the assertion waits until the element becomes hidden
     page.evaluate_expression(
         r#"
         const btn = document.getElementById('btn');
@@ -879,26 +841,9 @@ async fn test_to_have_value_assertions() {
 
 #[tokio::test]
 async fn test_to_have_attribute_assertions() {
-    let (_pw, browser, page) = crate::common::setup().await;
-
-    page.goto(
-        "data:text/html,<a id='link' href='/path' data-x='1'>Link</a>",
-        None,
-    )
-    .await
-    .expect("Failed to navigate");
+    let (_pw, browser, page) = link_page().await;
 
     let link = page.locator("#link");
-
-    expect(link.clone())
-        .to_have_attribute("href", "/path")
-        .await
-        .expect("href should match");
-
-    expect(link.clone())
-        .to_have_attribute("data-x", "1")
-        .await
-        .expect("data-x should match");
 
     expect(link.clone())
         .not()
@@ -906,27 +851,117 @@ async fn test_to_have_attribute_assertions() {
         .await
         .expect("href should NOT equal /other");
 
-    expect(link.clone())
-        .to_have_attribute_regex("href", r"^/p")
-        .await
-        .expect("href regex should match");
-
-    let result = expect(link.clone())
-        .with_timeout(std::time::Duration::from_millis(300))
-        .to_have_attribute("href", "/wrong")
-        .await;
-    assert!(result.is_err(), "Mismatched value should time out");
-
     let result = expect(link)
         .with_timeout(std::time::Duration::from_millis(300))
         .to_have_attribute("nonexistent", "")
         .await;
     assert!(
-        result.is_err(),
-        "Missing attribute should not match empty string"
+        matches!(&result, Err(playwright_rs::Error::AssertionTimeout(_))),
+        "a missing attribute must not match an empty string: {result:?}"
     );
 
     browser.close().await.expect("Failed to close browser");
+}
+
+async fn link_page() -> (Playwright, Browser, Page) {
+    let (pw, browser, page) = crate::common::setup().await;
+    page.set_content("<a id='link' href='/Path/Two'>Link</a>", None)
+        .await
+        .expect("set content");
+    (pw, browser, page)
+}
+
+#[tokio::test]
+async fn an_attribute_pattern_is_a_javascript_regex_with_lifted_flags() {
+    let (_pw, browser, page) = link_page().await;
+
+    let mut outcomes = Vec::new();
+    for pattern in ["(?i)^/path/two$", r"^/(?=Path)\w+/Two$", ""] {
+        let outcome = expect(page.locator("#link"))
+            .to_have_attribute_regex("href", pattern)
+            .await;
+        outcomes.push((pattern, outcome));
+    }
+    browser.close().await.ok();
+
+    for (pattern, outcome) in outcomes {
+        assert!(outcome.is_ok(), "{pattern}: {outcome:?}");
+    }
+}
+
+#[tokio::test]
+async fn an_invalid_attribute_pattern_fails_without_waiting() {
+    let (_pw, browser, page) = link_page().await;
+
+    let outcome = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        expect(page.locator("#link"))
+            .with_timeout(std::time::Duration::from_secs(20))
+            .to_have_attribute_regex("href", "(unclosed"),
+    )
+    .await;
+    browser.close().await.ok();
+
+    assert!(
+        matches!(&outcome, Ok(Err(playwright_rs::Error::AssertionFailed(message))) if message.contains("SyntaxError")),
+        "{outcome:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_sub_millisecond_timeout_still_times_out() {
+    let (_pw, browser, page) = crate::common::setup().await;
+
+    let outcome = tokio::time::timeout(
+        std::time::Duration::from_secs(2),
+        expect(page.locator("#missing"))
+            .with_timeout(std::time::Duration::from_micros(500))
+            .to_be_visible(),
+    )
+    .await;
+    browser.close().await.ok();
+
+    assert!(
+        matches!(&outcome, Ok(Err(playwright_rs::Error::AssertionTimeout(_)))),
+        "{outcome:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_failed_assertion_names_the_locator_what_it_expected_and_what_it_found() {
+    let (_pw, browser, page) = link_page().await;
+
+    let outcome = expect(page.locator("#link"))
+        .with_timeout(std::time::Duration::from_millis(300))
+        .to_have_attribute("href", "/path/two")
+        .await;
+    browser.close().await.ok();
+
+    let Err(playwright_rs::Error::AssertionTimeout(message)) = &outcome else {
+        panic!("expected an assertion timeout: {outcome:?}");
+    };
+    for token in ["'#link'", "'href'", "'/path/two'", r#""/Path/Two""#] {
+        assert!(message.contains(token), "{token} missing from {message}");
+    }
+}
+
+#[tokio::test]
+async fn a_page_closed_during_an_assertion_is_no_assertion_failure() {
+    let (_pw, browser, page) = link_page().await;
+
+    let (outcome, closed) = tokio::join!(
+        expect(page.locator("#missing"))
+            .with_timeout(std::time::Duration::from_secs(10))
+            .to_be_visible(),
+        page.close(),
+    );
+    browser.close().await.ok();
+
+    closed.expect("close the page");
+    assert!(
+        matches!(&outcome, Err(playwright_rs::Error::ProtocolError(_))),
+        "{outcome:?}"
+    );
 }
 
 #[tokio::test]

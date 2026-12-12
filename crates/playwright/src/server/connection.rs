@@ -293,6 +293,9 @@ pub struct Response {
     /// `parse_protocol_error` interprets it best-effort.
     #[serde(rename = "errorDetails", skip_serializing_if = "Option::is_none")]
     pub error_details: Option<Value>,
+    /// The call log the driver attaches to a failed call.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub log: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -578,6 +581,7 @@ impl Connection {
                     Err(parse_protocol_error(
                         error_wrapper.error,
                         response.error_details,
+                        &response.log,
                     ))
                 } else {
                     Ok(response.result.unwrap_or(Value::Null))

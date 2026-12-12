@@ -32,6 +32,7 @@ fn extract_browser_name(message: &str) -> &str {
 pub(crate) fn parse_protocol_error(
     payload: ErrorPayload,
     details: Option<serde_json::Value>,
+    log: &[String],
 ) -> Error {
     // Auto-retrying assertions (`Frame.expect`) report a mismatch or timeout via
     // structured `errorDetails`. The 1.61 driver attaches `errorDetails` to
@@ -50,8 +51,16 @@ pub(crate) fn parse_protocol_error(
             || details.custom_error_message.is_some()
             || details.received.is_some())
     {
-        let message = details.custom_error_message.unwrap_or(payload.message);
-        return if details.timed_out.unwrap_or(false) {
+        // The driver reports a target that closed mid-assertion as a custom
+        // message on the assertion, but it is no assertion failure.
+        if let Some(message) = details.custom_error_message.as_deref()
+            && message.contains(TARGET_CLOSED)
+        {
+            return Error::ProtocolError(message.to_string());
+        }
+        let timed_out = details.timed_out.unwrap_or(false);
+        let message = assertion_message(details, log).unwrap_or(payload.message);
+        return if timed_out {
             Error::AssertionTimeout(message)
         } else {
             Error::AssertionFailed(message)
@@ -95,6 +104,33 @@ pub(crate) fn parse_protocol_error(
     ))
 }
 
+/// The driver's message for a closed page, context, or browser, when the
+/// close gave no reason of its own.
+const TARGET_CLOSED: &str = "Target page, context or browser has been closed";
+
+/// What a failed `expect` found, in the order playwright-python prints it:
+/// the driver's own message, the value received, the aria snapshot, and the
+/// call log. `None` when the driver sent none of them.
+fn assertion_message(details: ExpectErrorDetails, log: &[String]) -> Option<String> {
+    let mut parts = Vec::new();
+    parts.extend(details.custom_error_message);
+    if let Some(received) = details.received {
+        if let Some(value) = received.get("value") {
+            parts.push(format!(
+                "Actual value: {}",
+                crate::protocol::parse_value(value, None)
+            ));
+        }
+        if let Some(snapshot) = received.get("ariaSnapshot").and_then(|s| s.as_str()) {
+            parts.push(format!("Aria snapshot:\n{snapshot}"));
+        }
+    }
+    if !log.is_empty() {
+        parts.push(format!("Call log:\n{}", log.join("\n")));
+    }
+    (!parts.is_empty()).then(|| parts.join("\n"))
+}
+
 /// Verdict carried in an `expect` **result body**, if any.
 ///
 /// Playwright 1.61+ reports a failed assertion as a protocol error carrying
@@ -121,6 +157,10 @@ pub(crate) fn legacy_expect_verdict(result: &serde_json::Value, is_not: bool) ->
 mod tests {
     use super::*;
 
+    fn parse(payload: ErrorPayload, details: Option<serde_json::Value>) -> Error {
+        parse_protocol_error(payload, details, &[])
+    }
+
     fn payload(message: &str) -> ErrorPayload {
         ErrorPayload {
             message: message.to_string(),
@@ -144,7 +184,7 @@ mod tests {
 
     #[test]
     fn expect_details_timed_out_maps_to_assertion_timeout() {
-        let err = parse_protocol_error(
+        let err = parse(
             payload("timeout"),
             Some(details(Some(true), Some("nope"), None)),
         );
@@ -155,13 +195,13 @@ mod tests {
     fn expect_details_timed_out_alone_maps_to_assertion_timeout() {
         // A timeout before any intermediate result: `timedOut` set, no custom
         // message, no `received`. Must still classify as a timeout.
-        let err = parse_protocol_error(payload("timed out"), Some(details(Some(true), None, None)));
+        let err = parse(payload("timed out"), Some(details(Some(true), None, None)));
         assert!(matches!(err, Error::AssertionTimeout(msg) if msg == "timed out"));
     }
 
     #[test]
     fn expect_details_without_timeout_maps_to_assertion_failed() {
-        let err = parse_protocol_error(
+        let err = parse(
             payload("base"),
             Some(details(Some(false), Some("nope"), None)),
         );
@@ -169,25 +209,65 @@ mod tests {
     }
 
     #[test]
-    fn expect_details_falls_back_to_payload_message_when_no_custom() {
-        // A genuine mismatch with no custom message still carries `received`;
-        // the message then falls back to the payload's own text.
-        let err = parse_protocol_error(
-            payload("base message"),
+    fn a_received_value_is_reported_parsed() {
+        let err = parse(
+            payload("Expect failed"),
             Some(details(
                 None,
                 None,
-                Some(serde_json::json!({ "value": "x" })),
+                Some(serde_json::json!({ "value": { "s": "/Path/Two" } })),
             )),
         );
-        assert!(matches!(err, Error::AssertionFailed(msg) if msg == "base message"));
+
+        assert!(
+            matches!(&err, Error::AssertionFailed(msg) if msg == r#"Actual value: "/Path/Two""#),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn the_message_carries_each_part_the_driver_sent_in_order() {
+        let err = parse_protocol_error(
+            payload("Expect failed"),
+            Some(details(
+                Some(true),
+                Some("nope"),
+                Some(serde_json::json!({ "value": { "n": 1 }, "ariaSnapshot": "- heading" })),
+            )),
+            &[
+                "  - waiting for locator('#a')".to_string(),
+                "    unexpected value 1".to_string(),
+            ],
+        );
+
+        let expected = "nope\nActual value: 1\nAria snapshot:\n- heading\n\
+                        Call log:\n  - waiting for locator('#a')\n    unexpected value 1";
+        assert!(
+            matches!(&err, Error::AssertionTimeout(msg) if msg == expected),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn a_closed_target_is_a_protocol_error_not_an_assertion() {
+        let closed = "Target page, context or browser has been closed";
+
+        let err = parse(
+            payload("Expect failed"),
+            Some(details(None, Some(closed), None)),
+        );
+
+        assert!(
+            matches!(&err, Error::ProtocolError(msg) if msg == closed),
+            "{err:?}"
+        );
     }
 
     #[test]
     fn expect_details_with_only_received_maps_to_assertion_failed() {
         // `received` present but no timeout / custom message → assertion failure,
         // not a timeout.
-        let err = parse_protocol_error(
+        let err = parse(
             payload("mismatch"),
             Some(details(None, None, Some(serde_json::json!({ "value": 1 })))),
         );
@@ -198,7 +278,7 @@ mod tests {
     fn timeout_error_name_maps_to_timeout() {
         let mut payload = payload("locator.click: Timeout 30000ms exceeded.");
         payload.name = Some("TimeoutError".to_string());
-        let err = parse_protocol_error(payload, None);
+        let err = parse(payload, None);
         assert!(
             matches!(err, Error::Timeout(msg) if msg.starts_with("locator.click: Timeout 30000ms exceeded."))
         );
@@ -206,13 +286,13 @@ mod tests {
 
     #[test]
     fn no_details_is_a_plain_protocol_error() {
-        let err = parse_protocol_error(payload("boom"), None);
+        let err = parse(payload("boom"), None);
         assert!(matches!(err, Error::ProtocolError(_)));
     }
 
     #[test]
     fn empty_expect_details_is_a_protocol_error_not_an_assertion() {
-        let err = parse_protocol_error(
+        let err = parse(
             payload("Target page, context or browser has been closed"),
             Some(serde_json::json!({})),
         );
@@ -224,13 +304,13 @@ mod tests {
         // A future driver could send an `errorDetails` shape we can't interpret
         // (here `timedOut` as a number). It must not be lost — the error still
         // surfaces, as a protocol error, rather than hanging the caller.
-        let err = parse_protocol_error(payload("boom"), Some(serde_json::json!({ "timedOut": 1 })));
+        let err = parse(payload("boom"), Some(serde_json::json!({ "timedOut": 1 })));
         assert!(matches!(err, Error::ProtocolError(_)));
     }
 
     #[test]
     fn no_details_still_detects_browser_install_errors() {
-        let err = parse_protocol_error(payload("Executable doesn't exist for chromium"), None);
+        let err = parse(payload("Executable doesn't exist for chromium"), None);
         assert!(matches!(err, Error::BrowserNotInstalled { .. }));
     }
 

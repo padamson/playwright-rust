@@ -5,6 +5,7 @@
 
 use crate::error::{Error, Result};
 use crate::protocol::evaluate_conversion::{parse_evaluate_result, serialize_evaluate_argument};
+use crate::protocol::expect_options::{ExpectParams, FrameExpectOptions};
 use crate::protocol::page::{GotoOptions, Response, WaitUntil};
 use crate::protocol::serialize_argument;
 use crate::server::channel::Channel;
@@ -2524,25 +2525,17 @@ impl Frame {
     /// Used for assertions that are auto-retried server-side (e.g. `to.match.aria`).
     /// Returns `Ok(())` when the assertion passes, or an error containing the
     /// server-supplied `errorMessage` when the assertion fails or times out.
-    /// `expected_value` is `None` for a state expression such as `to.be.focused`,
-    /// which takes no argument.
+    /// `options` carries what the expression compares against, and is left
+    /// at its default for a state expression such as `to.be.focused`.
     pub(crate) async fn frame_expect(
         &self,
         selector: &str,
         expression: &str,
-        expected_value: Option<serde_json::Value>,
+        options: FrameExpectOptions,
         is_not: bool,
-        timeout_ms: f64,
+        timeout: std::time::Duration,
     ) -> Result<()> {
-        let mut params = serde_json::json!({
-            "selector": selector,
-            "expression": expression,
-            "isNot": is_not,
-            "timeout": timeout_ms
-        });
-        if let Some(expected_value) = expected_value {
-            params["expectedValue"] = expected_value;
-        }
+        let params = ExpectParams::new(selector, expression, options, is_not, timeout);
 
         // Playwright 1.61 changed the `expect` channel method: it returns no
         // result on success and reports a failed assertion as a protocol error

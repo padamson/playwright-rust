@@ -357,6 +357,14 @@ that every page- and context-level event repeats.'
         }
         link ../../crates/playwright/src/protocol/event_waiter.rs
       }
+      expect_options = component 'expect_options' {
+        description 'The options of a frame\'s `expect` call, in the shape playwright-python
+sends them.'
+        metadata {
+          path 'crates/playwright/src/protocol/expect_options.rs'
+        }
+        link ../../crates/playwright/src/protocol/expect_options.rs
+      }
       file_chooser = component 'file_chooser' {
         metadata {
           path 'crates/playwright/src/protocol/file_chooser.rs'
@@ -1076,7 +1084,7 @@ contents lazily.'
   playwright_rs.api -[uses]-> playwright_rs.protocol.proxy 'ProxySettings'
   playwright_rs.api.launch_options -[names]-> playwright_rs.protocol.proxy 'ProxySettings'
   playwright_rs.assertions -[calls]-> playwright_rs.error 'Error, Result'
-  playwright_rs.assertions -[calls]-> playwright_rs.protocol.evaluate_conversion 'serialize_argument'
+  playwright_rs.assertions -[constructs]-> playwright_rs.protocol.expect_options 'ExpectedText, FrameExpectOptions, with_expectation'
   playwright_rs.assertions -[calls]-> playwright_rs.protocol.glob 'construct_url_based_on_base_url'
   playwright_rs.assertions -[names]-> playwright_rs.protocol.locator 'Locator'
   playwright_rs.assertions -[names]-> playwright_rs.protocol.page 'Page'
@@ -1297,6 +1305,8 @@ contents lazily.'
   playwright_rs.protocol.event_value -[names]-> playwright_rs.protocol.web_socket 'WebSocket'
   playwright_rs.protocol.event_value -[names]-> playwright_rs.protocol.worker 'Worker'
   playwright_rs.protocol.event_waiter -[calls]-> playwright_rs.error 'Error, Result'
+  playwright_rs.protocol.expect_options -[calls]-> playwright_rs.error 'Error, Result'
+  playwright_rs.protocol.expect_options -[calls]-> playwright_rs.protocol.evaluate_conversion 'serialize_argument'
   playwright_rs.protocol.file_chooser -[names]-> playwright_rs.error 'Result'
   playwright_rs.protocol.file_chooser -[names]-> playwright_rs.protocol.element_handle 'ElementHandle'
   playwright_rs.protocol.file_chooser -[names]-> playwright_rs.protocol.page 'Page'
@@ -1310,6 +1320,7 @@ contents lazily.'
   playwright_rs.protocol.frame -[names]-> playwright_rs.protocol.drop_options 'DropOptions'
   playwright_rs.protocol.frame -[names]-> playwright_rs.protocol.element_handle 'ElementHandle'
   playwright_rs.protocol.frame -[calls]-> playwright_rs.protocol.evaluate_conversion 'parse_evaluate_result, serialize_argument, serialize_evaluate_argument'
+  playwright_rs.protocol.frame -[constructs]-> playwright_rs.protocol.expect_options 'ExpectParams, FrameExpectOptions'
   playwright_rs.protocol.frame -[names]-> playwright_rs.protocol.file_payload 'FilePayload'
   playwright_rs.protocol.frame -[constructs]-> playwright_rs.protocol.frame_locator 'FrameLocator'
   playwright_rs.protocol.frame -[calls]-> playwright_rs.protocol.glob 'GlobMatcher'
@@ -1598,6 +1609,7 @@ contents lazily.'
   playwright_rs.server.driver -[calls]-> playwright_rs.driver_urls 'cached_driver_dir, node_exe_name, playwright_platform'
   playwright_rs.server.driver -[calls]-> playwright_rs.error 'Error, Result'
   playwright_rs.server.error_parsing -[constructs]-> playwright_rs.error 'Error'
+  playwright_rs.server.error_parsing -[calls]-> playwright_rs.protocol.evaluate_conversion 'parse_value'
   playwright_rs.server.error_parsing -[names]-> playwright_rs.server.connection 'ErrorPayload, ExpectErrorDetails'
   playwright_rs.server.object_factory -[calls]-> playwright_rs.error 'Error, Result'
   playwright_rs.server.object_factory -[constructs]-> playwright_rs.protocol.android 'Android'
