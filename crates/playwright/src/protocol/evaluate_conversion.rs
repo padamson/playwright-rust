@@ -24,8 +24,8 @@
 //! - `{"r": {"p": "ab+c", "f": "gi"}}` - Regular expressions (as their `/ab+c/gi` literal)
 //! - `{"e": {"m": "msg", "n": "name", "s": "stack"}}` - Error objects
 //! - `{"ta": {"b": "base64...", "k": "ui8"}}` - TypedArray values (base64 encoded)
-//! - `{"a": [...], "id": 0}` - Arrays (with circular reference tracking)
-//! - `{"o": [...], "id": 1}` - Objects (with circular reference tracking)
+//! - `{"a": [...], "id": 1}` - Arrays (with circular reference tracking)
+//! - `{"o": [...], "id": 2}` - Objects (with circular reference tracking)
 //! - `{"v": "Infinity"}`, `{"v": "NaN"}` - Special float values
 //!
 //! # Example
@@ -73,8 +73,8 @@ use std::collections::HashMap;
 /// - URL: `{"u": "https://example.com"}` (as string)
 /// - Error: `{"e": {"m": "message", "n": "name", "s": "stack"}}`
 /// - TypedArray: `{"ta": {"b": "base64...", "k": "ui8"}}`
-/// - Array: `{"a": [...], "id": 0}`
-/// - Object: `{"o": [{"k": "name", "v": ...}], "id": 1}`
+/// - Array: `{"a": [...], "id": 1}`
+/// - Object: `{"o": [{"k": "name", "v": ...}], "id": 2}`
 /// - Special floats: `{"v": "Infinity"}`, `{"v": "-Infinity"}`, `{"v": "-0"}`, `{"v": "NaN"}`
 ///
 /// The `id` field is used for circular reference tracking.
@@ -179,10 +179,11 @@ impl Visitor {
         }
     }
 
+    /// The next object's id, counting from 1 as Playwright's other clients
+    /// do.
     fn next_id(&mut self) -> usize {
-        let id = self.id_counter;
         self.id_counter += 1;
-        id
+        self.id_counter
     }
 }
 
@@ -221,7 +222,7 @@ impl Visitor {
 ///
 /// // Object argument
 /// let arg = serialize_argument(&json!({"name": "test"}));
-/// // Returns: {"value": {"o": [{"k": "name", "v": {"s": "test"}}], "id": 0}, "handles": []}
+/// // Returns: {"value": {"o": [{"k": "name", "v": {"s": "test"}}], "id": 1}, "handles": []}
 /// ```
 pub fn serialize_argument(arg: &Value) -> Value {
     let mut visitor = Visitor::new();
@@ -662,7 +663,7 @@ mod tests {
         assert_eq!(result["handles"], json!([]));
         let value = &result["value"];
         assert!(value["a"].is_array());
-        assert_eq!(value["id"], 0);
+        assert_eq!(value["id"], 1);
 
         let items = value["a"].as_array().unwrap();
         assert_eq!(items.len(), 3);
@@ -681,7 +682,7 @@ mod tests {
         assert_eq!(result["handles"], json!([]));
         let value = &result["value"];
         assert!(value["o"].is_array());
-        assert_eq!(value["id"], 0);
+        assert_eq!(value["id"], 1);
 
         let props = value["o"].as_array().unwrap();
         assert_eq!(props.len(), 2);
@@ -719,7 +720,7 @@ mod tests {
         assert_eq!(items[2], json!({"b": true}));
 
         // Fourth item is nested array
-        assert_eq!(items[3]["id"], 1); // Second object gets id=1
+        assert_eq!(items[3]["id"], 2);
         let nested = items[3]["a"].as_array().unwrap();
         assert_eq!(nested.len(), 2);
         assert_eq!(nested[0]["n"].as_f64().unwrap(), 2.0);
@@ -735,14 +736,14 @@ mod tests {
         }));
 
         let value = &result["value"];
-        assert_eq!(value["id"], 0);
+        assert_eq!(value["id"], 1);
 
         let props = value["o"].as_array().unwrap();
         assert_eq!(props.len(), 1);
         assert_eq!(props[0]["k"], "outer");
 
         let inner_obj = &props[0]["v"];
-        assert_eq!(inner_obj["id"], 1);
+        assert_eq!(inner_obj["id"], 2);
 
         let inner_props = inner_obj["o"].as_array().unwrap();
         assert_eq!(inner_props.len(), 1);
