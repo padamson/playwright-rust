@@ -1214,6 +1214,10 @@ impl Locator {
 
     /// Returns whether the element is visible.
     ///
+    /// It answers at once, without waiting for the element, and has no
+    /// timeout, as in Playwright: on a page that cannot answer, such as one
+    /// blocked by an open dialog, it returns when the page does.
+    ///
     /// See: <https://playwright.dev/docs/api/class-locator#locator-is-visible>
     #[tracing::instrument(level = "debug", skip_all, fields(selector = %self.selector))]
     pub async fn is_visible(&self) -> Result<bool> {
@@ -1257,6 +1261,10 @@ impl Locator {
     }
 
     /// Returns whether the element is hidden.
+    ///
+    /// It answers at once, without waiting for the element, and has no
+    /// timeout, as in Playwright: on a page that cannot answer, such as one
+    /// blocked by an open dialog, it returns when the page does.
     ///
     /// See: <https://playwright.dev/docs/api/class-locator#locator-is-hidden>
     #[tracing::instrument(level = "debug", skip_all, fields(selector = %self.selector))]

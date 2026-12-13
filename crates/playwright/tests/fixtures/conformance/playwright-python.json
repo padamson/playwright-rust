@@ -587,6 +587,16 @@
         "timeout": 5000
       }
     ],
+    "is_hidden": [
+      {
+        "guid": "frame#1",
+        "method": "isHidden",
+        "params": {
+          "selector": "#hidden",
+          "strict": true
+        }
+      }
+    ],
     "is_visible": [
       {
         "guid": "frame#1",
@@ -614,6 +624,19 @@
           "key": "Enter",
           "selector": "#field",
           "strict": true
+        },
+        "timeout": 5000
+      }
+    ],
+    "press_sequentially": [
+      {
+        "guid": "frame#1",
+        "method": "type",
+        "params": {
+          "delay": 10,
+          "selector": "#field",
+          "strict": true,
+          "text": "ab"
         },
         "timeout": 5000
       }

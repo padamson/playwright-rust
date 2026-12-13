@@ -163,6 +163,10 @@ async def run_cases(page, html):
     await page.locator("#box").inner_text()
     await end()
 
+    await case("is_hidden")
+    await page.locator("#hidden").is_hidden()
+    await end()
+
     await case("is_visible")
     await page.locator("#box").is_visible()
     await end()
@@ -173,6 +177,10 @@ async def run_cases(page, html):
 
     await case("press")
     await page.locator("#field").press("Enter")
+    await end()
+
+    await case("press_sequentially")
+    await page.locator("#field").press_sequentially("ab", delay=10)
     await end()
 
     await case("select_option")

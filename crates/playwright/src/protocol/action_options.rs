@@ -332,20 +332,6 @@ impl PressSequentiallyOptions {
     pub fn builder() -> PressSequentiallyOptionsBuilder {
         PressSequentiallyOptionsBuilder::default()
     }
-
-    /// Convert options to JSON value for protocol
-    pub(crate) fn to_json(&self) -> serde_json::Value {
-        let mut json = serde_json::json!({});
-
-        if let Some(delay) = self.delay {
-            json["delay"] = serde_json::json!(delay);
-        }
-
-        // Timeout is required in Playwright 1.56.1+
-        json["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
-
-        json
-    }
 }
 
 /// Builder for PressSequentiallyOptions

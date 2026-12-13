@@ -155,6 +155,13 @@ impl Frame {
         Some(page)
     }
 
+    /// The timeout sent for an action given none: the page's default, which
+    /// `set_default_timeout` on the page or its context sets.
+    fn default_timeout_ms(&self) -> f64 {
+        self.page()
+            .map_or(crate::DEFAULT_TIMEOUT_MS, |page| page.default_timeout_ms())
+    }
+
     /// The page that owns this frame's tree: walk up to the root frame, then
     /// find the page whose main frame it is.
     fn resolve_page(&self) -> Option<crate::protocol::Page> {
@@ -359,10 +366,7 @@ impl Frame {
         // Always send a timeout: the driver treats an absent one as "no
         // deadline at all", not as its own default. An unset option falls
         // back to the page's configured default, like every other wait.
-        let timeout = options
-            .timeout
-            .or_else(|| self.page().map(|p| p.default_timeout_ms()))
-            .unwrap_or(crate::DEFAULT_TIMEOUT_MS);
+        let timeout = options.timeout.unwrap_or_else(|| self.default_timeout_ms());
 
         let mut params = serde_json::json!({
             "expression": expression,
@@ -404,9 +408,9 @@ impl Frame {
     /// # Errors
     ///
     /// Returns an error if the expression does not become truthy within the
-    /// timeout (default 30s). The timeout is enforced by the driver, so it
-    /// surfaces as a protocol error carrying the driver's
-    /// "Timeout ...ms exceeded" message.
+    /// timeout (default: the page's, which is 30 s unless set). The timeout
+    /// is enforced by the driver, so it surfaces as a protocol error carrying
+    /// the driver's "Timeout ...ms exceeded" message.
     ///
     /// See: <https://playwright.dev/docs/api/class-frame#frame-wait-for-function>
     pub async fn wait_for_function(
@@ -1034,7 +1038,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "timeout": self.default_timeout_ms()
                 }),
             )
             .await?;
@@ -1056,7 +1060,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "timeout": self.default_timeout_ms()
                 }),
             )
             .await?;
@@ -1078,7 +1082,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "timeout": self.default_timeout_ms()
                 }),
             )
             .await?;
@@ -1105,7 +1109,7 @@ impl Frame {
                     "selector": selector,
                     "name": name,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "timeout": self.default_timeout_ms()
                 }),
             )
             .await?;
@@ -1126,8 +1130,7 @@ impl Frame {
                 "isVisible",
                 serde_json::json!({
                     "selector": selector,
-                    "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "strict": true
                 }),
             )
             .await?;
@@ -1149,7 +1152,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "timeout": self.default_timeout_ms()
                 }),
             )
             .await?;
@@ -1171,7 +1174,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "timeout": self.default_timeout_ms()
                 }),
             )
             .await?;
@@ -1193,7 +1196,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "timeout": self.default_timeout_ms()
                 }),
             )
             .await?;
@@ -1214,8 +1217,7 @@ impl Frame {
                 "isHidden",
                 serde_json::json!({
                     "selector": selector,
-                    "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "strict": true
                 }),
             )
             .await?;
@@ -1237,7 +1239,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "timeout": self.default_timeout_ms()
                 }),
             )
             .await?;
@@ -1306,7 +1308,7 @@ impl Frame {
                 obj.extend(opts_obj.clone());
             }
         } else {
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+            params["timeout"] = serde_json::json!(self.default_timeout_ms());
         }
 
         self.channel()
@@ -1339,7 +1341,7 @@ impl Frame {
                 obj.extend(opts_obj.clone());
             }
         } else {
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+            params["timeout"] = serde_json::json!(self.default_timeout_ms());
         }
 
         self.channel().send_no_result("dblclick", params).await
@@ -1366,7 +1368,7 @@ impl Frame {
                 obj.extend(opts_obj.clone());
             }
         } else {
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+            params["timeout"] = serde_json::json!(self.default_timeout_ms());
         }
 
         self.channel().send_no_result("fill", params).await
@@ -1392,7 +1394,7 @@ impl Frame {
                 obj.extend(opts_obj.clone());
             }
         } else {
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+            params["timeout"] = serde_json::json!(self.default_timeout_ms());
         }
 
         self.channel().send_no_result("fill", params).await
@@ -1419,7 +1421,7 @@ impl Frame {
                 obj.extend(opts_obj.clone());
             }
         } else {
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+            params["timeout"] = serde_json::json!(self.default_timeout_ms());
         }
 
         self.channel().send_no_result("press", params).await
@@ -1433,7 +1435,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "timeout": self.default_timeout_ms()
                 }),
             )
             .await
@@ -1447,7 +1449,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "timeout": self.default_timeout_ms()
                 }),
             )
             .await
@@ -1465,18 +1467,11 @@ impl Frame {
         let mut params = serde_json::json!({
             "selector": selector,
             "text": text,
-            "strict": true
+            "strict": true,
+            "timeout": self.default_timeout_ms()
         });
-
-        if let Some(opts) = options {
-            let opts_json = opts.to_json();
-            if let Some(obj) = params.as_object_mut()
-                && let Some(opts_obj) = opts_json.as_object()
-            {
-                obj.extend(opts_obj.clone());
-            }
-        } else {
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+        if let Some(delay) = options.and_then(|o| o.delay) {
+            params["delay"] = serde_json::json!(delay);
         }
 
         self.channel().send_no_result("type", params).await
@@ -1554,7 +1549,7 @@ impl Frame {
                 obj.extend(opts_obj.clone());
             }
         } else {
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+            params["timeout"] = serde_json::json!(self.default_timeout_ms());
         }
 
         self.channel().send_no_result("tap", params).await
@@ -1571,21 +1566,17 @@ impl Frame {
         target_selector: &str,
         options: Option<crate::protocol::DragToOptions>,
     ) -> Result<()> {
+        let mut options = options.unwrap_or_default();
+        options.timeout = options.timeout.or_else(|| Some(self.default_timeout_ms()));
         let mut params = serde_json::json!({
             "source": source_selector,
             "target": target_selector,
             "strict": true
         });
-
-        if let Some(opts) = options {
-            let opts_json = opts.to_json();
-            if let Some(obj) = params.as_object_mut()
-                && let Some(opts_obj) = opts_json.as_object()
-            {
-                obj.extend(opts_obj.clone());
-            }
-        } else {
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+        if let Some(obj) = params.as_object_mut()
+            && let serde_json::Value::Object(opts) = options.to_json()
+        {
+            obj.extend(opts);
         }
 
         self.channel().send_no_result("dragAndDrop", params).await
@@ -1640,7 +1631,7 @@ impl Frame {
         } else {
             // Default: wait for visible with default timeout
             params["state"] = serde_json::json!("visible");
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+            params["timeout"] = serde_json::json!(self.default_timeout_ms());
         }
 
         // waitForSelector returns an ElementHandle or null — we discard the return value
@@ -1782,7 +1773,7 @@ impl Frame {
                 obj.extend(opts_obj.clone());
             }
         } else {
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+            params["timeout"] = serde_json::json!(self.default_timeout_ms());
         }
 
         self.channel().send_no_result("check", params).await
@@ -1806,7 +1797,7 @@ impl Frame {
                 obj.extend(opts_obj.clone());
             }
         } else {
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+            params["timeout"] = serde_json::json!(self.default_timeout_ms());
         }
 
         self.channel().send_no_result("uncheck", params).await
@@ -1830,7 +1821,7 @@ impl Frame {
                 obj.extend(opts_obj.clone());
             }
         } else {
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+            params["timeout"] = serde_json::json!(self.default_timeout_ms());
         }
 
         self.channel().send_no_result("hover", params).await
@@ -1849,7 +1840,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS  // Required in Playwright 1.56.1+
+                    "timeout": self.default_timeout_ms()  // Required in Playwright 1.56.1+
                 }),
             )
             .await?;
@@ -1883,7 +1874,7 @@ impl Frame {
             }
         } else {
             // No options provided, add default timeout (required in Playwright 1.56.1+)
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+            params["timeout"] = serde_json::json!(self.default_timeout_ms());
         }
 
         let response: SelectOptionResponse = self.channel().send("selectOption", params).await?;
@@ -1919,7 +1910,7 @@ impl Frame {
             }
         } else {
             // No options provided, add default timeout (required in Playwright 1.56.1+)
-            params["timeout"] = serde_json::json!(crate::DEFAULT_TIMEOUT_MS);
+            params["timeout"] = serde_json::json!(self.default_timeout_ms());
         }
 
         let response: SelectOptionResponse = self.channel().send("selectOption", params).await?;
@@ -1955,7 +1946,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS,  // Required in Playwright 1.56.1+
+                    "timeout": self.default_timeout_ms(),  // Required in Playwright 1.56.1+
                     "payloads": [{
                         "name": file_name,
                         "buffer": base64_content
@@ -1982,7 +1973,7 @@ impl Frame {
                     serde_json::json!({
                         "selector": selector,
                         "strict": true,
-                        "timeout": crate::DEFAULT_TIMEOUT_MS,  // Required in Playwright 1.56.1+
+                        "timeout": self.default_timeout_ms(),  // Required in Playwright 1.56.1+
                         "payloads": []
                     }),
                 )
@@ -2016,7 +2007,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS,  // Required in Playwright 1.56.1+
+                    "timeout": self.default_timeout_ms(),  // Required in Playwright 1.56.1+
                     "payloads": file_objects
                 }),
             )
@@ -2039,7 +2030,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS,
+                    "timeout": self.default_timeout_ms(),
                     "payloads": [{
                         "name": file.name,
                         "mimeType": file.mime_type,
@@ -2066,7 +2057,7 @@ impl Frame {
                     serde_json::json!({
                         "selector": selector,
                         "strict": true,
-                        "timeout": crate::DEFAULT_TIMEOUT_MS,
+                        "timeout": self.default_timeout_ms(),
                         "payloads": []
                     }),
                 )
@@ -2092,7 +2083,7 @@ impl Frame {
                 serde_json::json!({
                     "selector": selector,
                     "strict": true,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS,
+                    "timeout": self.default_timeout_ms(),
                     "payloads": file_objects
                 }),
             )
@@ -2112,7 +2103,7 @@ impl Frame {
     ) -> Result<String> {
         let timeout = options
             .and_then(|o| o.timeout)
-            .unwrap_or(crate::DEFAULT_TIMEOUT_MS);
+            .unwrap_or_else(|| self.default_timeout_ms());
         self.aria_snapshot_raw(selector, timeout, options).await
     }
 
@@ -2154,7 +2145,7 @@ impl Frame {
     ) -> Result<serde_json::Value> {
         let timeout = options
             .and_then(|o| o.timeout)
-            .unwrap_or(crate::DEFAULT_TIMEOUT_MS);
+            .unwrap_or_else(|| self.default_timeout_ms());
         self.aria_snapshot_json_raw(selector, timeout, options)
             .await
     }
@@ -2479,7 +2470,7 @@ impl Frame {
             "type": type_,
             "eventInit": event_init_serialized,
             "strict": true,
-            "timeout": crate::DEFAULT_TIMEOUT_MS
+            "timeout": self.default_timeout_ms()
         });
 
         self.channel().send_no_result("dispatchEvent", params).await

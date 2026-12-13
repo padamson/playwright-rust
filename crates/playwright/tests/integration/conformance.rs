@@ -1,7 +1,7 @@
 use crate::conformance_capture::{
     PAGE, Server, cases, differing_paths, end_marker, received_messages, start_marker,
 };
-use playwright_rs::protocol::{Page, Playwright, Viewport};
+use playwright_rs::protocol::{Page, Playwright, PressSequentiallyOptions, Viewport};
 use playwright_rs::{PLAYWRIGHT_VERSION, expect, expect_page};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,16 +16,9 @@ struct Departure {
     rust: Vec<Value>,
 }
 
-const DEFAULT_TIMEOUT: &str = "a hard-coded 30 s instead of the page's default timeout";
-
 /// Where playwright-rust is known to send something other than
 /// playwright-python. Fixing one fails the test until its entry goes.
 fn departures() -> Vec<Departure> {
-    let getter = |method: &str, params: Value| {
-        vec![json!({"guid": "frame#1", "method": method, "params": params, "timeout": 30000})]
-    };
-    let on_box = json!({"selector": "#box", "strict": true});
-    let attribute = json!({"name": "data-kind", "selector": "#link", "strict": true});
     vec![
         Departure {
             case: "bounding_box",
@@ -39,37 +32,12 @@ fn departures() -> Vec<Departure> {
             ],
         },
         Departure {
-            case: "get_attribute",
-            why: DEFAULT_TIMEOUT,
-            rust: getter("getAttribute", attribute),
-        },
-        Departure {
-            case: "inner_html",
-            why: DEFAULT_TIMEOUT,
-            rust: getter("innerHTML", on_box.clone()),
-        },
-        Departure {
-            case: "inner_text",
-            why: DEFAULT_TIMEOUT,
-            rust: getter("innerText", on_box.clone()),
-        },
-        Departure {
-            case: "is_visible",
-            why: "a hard-coded 30 s where python sends no timeout",
-            rust: getter("isVisible", on_box.clone()),
-        },
-        Departure {
             case: "select_option",
             why: "a string goes as value, matching only an option's value, not valueOrLabel",
             rust: vec![json!({"guid": "frame#1", "method": "selectOption",
                               "params": {"options": [{"value": "2"}], "selector": "#pick",
                                          "strict": true},
                               "timeout": 5000})],
-        },
-        Departure {
-            case: "text_content",
-            why: DEFAULT_TIMEOUT,
-            rust: getter("textContent", on_box),
         },
     ]
 }
@@ -351,6 +319,10 @@ async fn run_cases(page: &Page) -> playwright_rs::Result<()> {
     page.locator("#box").inner_text().await?;
     end(page).await?;
 
+    case(page, "is_hidden").await?;
+    page.locator("#hidden").is_hidden().await?;
+    end(page).await?;
+
     case(page, "is_visible").await?;
     page.locator("#box").is_visible().await?;
     end(page).await?;
@@ -361,6 +333,13 @@ async fn run_cases(page: &Page) -> playwright_rs::Result<()> {
 
     case(page, "press").await?;
     page.locator("#field").press("Enter", None).await?;
+    end(page).await?;
+
+    case(page, "press_sequentially").await?;
+    let typing = PressSequentiallyOptions::builder().delay(10.0).build();
+    page.locator("#field")
+        .press_sequentially("ab", typing)
+        .await?;
     end(page).await?;
 
     case(page, "select_option").await?;
