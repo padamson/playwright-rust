@@ -3115,7 +3115,7 @@
 <polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="9679.1,-1556.55 9674.53,-1559.43 9670.11,-1556.31 9674.69,-1553.43 9679.1,-1556.55"/>
 <polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="22984.69,-2842.25 22984.69,-2879.75 23211.19,-2879.75 23211.19,-2842.25 22984.69,-2842.25"/>
 <text xml:space="preserve" text-anchor="start" x="22987.69" y="-2864" font-family="Arial" font-size="14.00" fill="#c9c9c9">ExpectedText, FrameExpectOptions,</text>
-<text xml:space="preserve" text-anchor="start" x="22987.69" y="-2848.25" font-family="Arial" font-size="14.00" fill="#c9c9c9">with_expectation</text>
+<text xml:space="preserve" text-anchor="start" x="22987.69" y="-2848.25" font-family="Arial" font-size="14.00" fill="#c9c9c9">css_pseudo, with_expectation</text>
 </g>
 <!-- assertions&#45;&gt;glob -->
 <g id="edge73" class="edge">
