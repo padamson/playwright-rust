@@ -882,6 +882,50 @@ async fn to_have_value_on_an_element_that_is_no_form_control_fails_without_waiti
     );
 }
 
+#[tokio::test]
+async fn a_zero_timeout_waits_as_long_as_it_takes() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content("<button id='late' disabled>late</button>", None)
+        .await
+        .expect("set_content");
+
+    page.evaluate_expression("setTimeout(() => late.disabled = false, 1000)")
+        .await
+        .expect("arm the timer");
+    let outcome = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        expect(page.locator("#late"))
+            .with_timeout(std::time::Duration::ZERO)
+            .to_be_enabled(),
+    )
+    .await;
+
+    browser.close().await.expect("Failed to close browser");
+    assert!(matches!(outcome, Ok(Ok(()))), "{outcome:?}");
+}
+
+#[tokio::test]
+async fn a_state_the_element_cannot_hold_fails_without_waiting() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content("<div id='plain'>plain</div>", None)
+        .await
+        .expect("set_content");
+    let plain = || expect(page.locator("#plain")).with_timeout(std::time::Duration::from_secs(30));
+
+    let checked =
+        tokio::time::timeout(std::time::Duration::from_secs(10), plain().to_be_checked()).await;
+    let editable =
+        tokio::time::timeout(std::time::Duration::from_secs(10), plain().to_be_editable()).await;
+
+    browser.close().await.expect("Failed to close browser");
+    for (name, outcome) in [("checked", checked), ("editable", editable)] {
+        assert!(
+            matches!(&outcome, Ok(Err(playwright_rs::Error::AssertionFailed(message))) if message.contains("'#plain'")),
+            "{name}: {outcome:?}"
+        );
+    }
+}
+
 // ============================================================================
 // to_have_attribute / to_have_class / to_have_css / to_have_count
 // ============================================================================

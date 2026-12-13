@@ -111,3 +111,50 @@ async fn to_have_url_reports_the_resolved_url_it_expected() {
     browser.close().await.unwrap();
     server.shutdown();
 }
+
+#[tokio::test]
+async fn a_page_assertion_failure_names_the_page_what_it_expected_and_what_it_found() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content("<title>Found</title>", None)
+        .await
+        .expect("set_content");
+
+    let outcome = expect_page(&page)
+        .with_timeout(std::time::Duration::from_millis(300))
+        .to_have_title("Wanted")
+        .await;
+
+    browser.close().await.expect("close");
+    let Err(playwright_rs::Error::AssertionTimeout(message)) = &outcome else {
+        panic!("expected an AssertionTimeout, got {outcome:?}");
+    };
+    assert!(message.starts_with("Page "), "{message}");
+    for token in ["'Wanted'", "\"Found\""] {
+        assert!(message.contains(token), "{token} in {message}");
+    }
+}
+
+#[tokio::test]
+async fn whitespace_runs_in_an_expected_title_collapse() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content("<title>Two words</title>", None)
+        .await
+        .expect("set_content");
+
+    let outcome = expect_page(&page).to_have_title("  Two   words ").await;
+
+    browser.close().await.expect("close");
+    outcome.expect("the collapsed title");
+}
+
+#[tokio::test]
+async fn a_url_pattern_is_a_javascript_regex() {
+    let (_pw, browser, page) = crate::common::setup().await;
+
+    let outcome = expect_page(&page)
+        .to_have_url_regex("^(?!.*login)about:")
+        .await;
+
+    browser.close().await.expect("close");
+    outcome.expect("a lookahead");
+}

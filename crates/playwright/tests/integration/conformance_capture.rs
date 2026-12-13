@@ -29,6 +29,9 @@ const END: &str = "'conformance:end'";
 pub const PAGE: &str = r##"
 <ul><li>a</li><li>b</li></ul>
 <button id="go">go</button>
+<button id="off" disabled>off</button>
+<input id="on" type="checkbox" checked>
+<input id="unset" type="checkbox">
 <a id="link" href="#x" data-kind="link">x</a>
 <select id="pick"><option value="1">One</option><option value="2">Two</option></select>
 <input id="field">

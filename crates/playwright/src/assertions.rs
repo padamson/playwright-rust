@@ -6,7 +6,7 @@
 
 use crate::error::Result;
 use crate::protocol::expect_options::{
-    ExpectedText, FrameExpectOptions, css_pseudo, with_expectation,
+    ExpectSubject, ExpectedText, FrameExpectOptions, css_pseudo,
 };
 use crate::protocol::{Locator, Page};
 #[cfg(feature = "screenshot-diff")]
@@ -16,7 +16,7 @@ use std::time::Duration;
 /// Default timeout for assertions (5 seconds, matching Playwright)
 const DEFAULT_ASSERTION_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Default polling interval for assertions (100ms)
+/// How often a screenshot assertion compares again.
 const DEFAULT_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 /// Creates an expectation for a locator with auto-retry behavior.
@@ -131,16 +131,20 @@ impl Expectation {
     }
 
     /// Sets how long the assertion retries before it fails. The default is
-    /// 5 seconds. For an assertion the Playwright server retries, zero means
-    /// no timeout, as in Playwright.
+    /// 5 seconds, and zero means no timeout, as in Playwright, except for
+    /// `to_have_screenshot`, which then compares once.
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
     }
 
-    /// Sets how often an assertion polled on the client checks again. The
-    /// default is 100 ms. An assertion whose documentation says the
-    /// Playwright server retries it ignores this.
+    /// Sets how often `to_have_screenshot` compares again. The default is
+    /// 100 ms. Every other assertion runs in the Playwright server, which
+    /// retries it on its own schedule.
+    #[deprecated(
+        since = "0.23.0",
+        note = "Playwright has no poll interval: the server retries every assertion but to_have_screenshot, which from 1.0 compares again every 100 ms"
+    )]
     pub fn with_poll_interval(mut self, interval: Duration) -> Self {
         self.poll_interval = interval;
         self
@@ -334,161 +338,106 @@ impl Expectation {
         self.frame_expect("to.have.value", options, &message).await
     }
 
-    /// Asserts that the element is enabled.
+    /// Asserts that the element is enabled: not a form control with the
+    /// `disabled` attribute or inside a disabled `<fieldset>`, and not
+    /// `aria-disabled`.
     ///
-    /// This assertion will retry until the element is enabled or timeout.
-    /// An element is enabled if it does not have the "disabled" attribute.
+    /// The Playwright server retries the check until it holds or the timeout
+    /// expires.
     ///
-    /// See: <https://playwright.dev/docs/test-assertions#locator-assertions-to-be-enabled>
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first, and
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) when the
+    /// locator matches more than one element.
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-be-enabled>
     pub async fn to_be_enabled(self) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-
-        loop {
-            let is_enabled = self.locator.is_enabled().await?;
-
-            // Check if condition matches (with negation support)
-            let matches = if self.negate { !is_enabled } else { is_enabled };
-
-            if matches {
-                return Ok(());
-            }
-
-            // Check timeout
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' NOT to be enabled, but it was enabled after {:?}",
-                        selector, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' to be enabled, but it was not enabled after {:?}",
-                        selector, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            // Wait before next poll
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        self.frame_expect(
+            "to.be.enabled",
+            FrameExpectOptions::default(),
+            "to be enabled",
+        )
+        .await
     }
 
-    /// Asserts that the element is disabled.
+    /// Asserts that the element is disabled, the opposite of
+    /// [`to_be_enabled`](Self::to_be_enabled).
     ///
-    /// This assertion will retry until the element is disabled or timeout.
-    /// An element is disabled if it has the "disabled" attribute.
+    /// # Errors
     ///
-    /// See: <https://playwright.dev/docs/test-assertions#locator-assertions-to-be-disabled>
+    /// As for [`to_be_enabled`](Self::to_be_enabled).
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-be-disabled>
     pub async fn to_be_disabled(self) -> Result<()> {
-        // to_be_disabled is the opposite of to_be_enabled
-        // Use negation to reuse the enabled logic
-        let negated = Expectation {
-            negate: !self.negate, // Flip negation
-            ..self
-        };
-        negated.to_be_enabled().await
+        self.frame_expect(
+            "to.be.disabled",
+            FrameExpectOptions::default(),
+            "to be disabled",
+        )
+        .await
     }
 
     /// Asserts that the checkbox or radio button is checked.
     ///
-    /// This assertion will retry until the element is checked or timeout.
+    /// The Playwright server retries the check until it holds or the timeout
+    /// expires.
     ///
-    /// See: <https://playwright.dev/docs/test-assertions#locator-assertions-to-be-checked>
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first, and
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) when the
+    /// locator matches more than one element.
+    /// An element that cannot be checked is also
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed).
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-be-checked>
     pub async fn to_be_checked(self) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-
-        loop {
-            let is_checked = self.locator.is_checked().await?;
-
-            // Check if condition matches (with negation support)
-            let matches = if self.negate { !is_checked } else { is_checked };
-
-            if matches {
-                return Ok(());
-            }
-
-            // Check timeout
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' NOT to be checked, but it was checked after {:?}",
-                        selector, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' to be checked, but it was not checked after {:?}",
-                        selector, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            // Wait before next poll
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        let options = FrameExpectOptions::expected_value(&serde_json::json!({}));
+        self.frame_expect("to.be.checked", options, "to be checked")
+            .await
     }
 
-    /// Asserts that the checkbox or radio button is unchecked.
+    /// Asserts that the checkbox or radio button is unchecked, as
+    /// Playwright's `to_be_checked(checked=False)` does.
     ///
-    /// This assertion will retry until the element is unchecked or timeout.
+    /// # Errors
     ///
-    /// See: <https://playwright.dev/docs/test-assertions#locator-assertions-to-be-checked>
+    /// As for [`to_be_checked`](Self::to_be_checked).
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-be-checked>
     pub async fn to_be_unchecked(self) -> Result<()> {
-        // to_be_unchecked is the opposite of to_be_checked
-        // Use negation to reuse the checked logic
-        let negated = Expectation {
-            negate: !self.negate, // Flip negation
-            ..self
-        };
-        negated.to_be_checked().await
+        let options = FrameExpectOptions::expected_value(&serde_json::json!({"checked": false}));
+        self.frame_expect("to.be.checked", options, "to be unchecked")
+            .await
     }
 
-    /// Asserts that the element is editable.
+    /// Asserts that the element is editable: enabled, and not `readonly`
+    /// or `aria-readonly`.
     ///
-    /// This assertion will retry until the element is editable or timeout.
-    /// An element is editable if it is enabled and does not have the "readonly" attribute.
+    /// The Playwright server retries the check until it holds or the timeout
+    /// expires.
     ///
-    /// See: <https://playwright.dev/docs/test-assertions#locator-assertions-to-be-editable>
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first, and
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) when the
+    /// locator matches more than one element.
+    /// An element that is not an input, textarea, select, contenteditable,
+    /// or role that takes `aria-readonly` is also
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed).
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-be-editable>
     pub async fn to_be_editable(self) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-
-        loop {
-            let is_editable = self.locator.is_editable().await?;
-
-            // Check if condition matches (with negation support)
-            let matches = if self.negate {
-                !is_editable
-            } else {
-                is_editable
-            };
-
-            if matches {
-                return Ok(());
-            }
-
-            // Check timeout
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' NOT to be editable, but it was editable after {:?}",
-                        selector, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' to be editable, but it was not editable after {:?}",
-                        selector, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            // Wait before next poll
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        self.frame_expect(
+            "to.be.editable",
+            FrameExpectOptions::default(),
+            "to be editable",
+        )
+        .await
     }
 
     /// Asserts that the element is focused (currently has focus).
@@ -580,12 +529,17 @@ impl Expectation {
         options: FrameExpectOptions,
         expected: &str,
     ) -> Result<()> {
-        let selector = self.locator.selector();
         self.locator
             .frame()
-            .frame_expect(selector, expression, options, self.negate, self.timeout)
+            .frame_expect(
+                ExpectSubject::Locator(self.locator.selector()),
+                expression,
+                options,
+                self.negate,
+                self.timeout,
+                expected,
+            )
             .await
-            .map_err(|error| with_expectation(error, selector, self.negate, expected))
     }
 
     /// Asserts that the element's `class` attribute is exactly `expected`,
@@ -694,40 +648,24 @@ impl Expectation {
         self.frame_expect("to.have.css", options, expected).await
     }
 
-    /// Asserts that the locator resolves to exactly `count` matching elements.
+    /// Asserts that the locator matches exactly `count` elements.
+    ///
+    /// The Playwright server retries the check until it holds or the timeout
+    /// expires.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first.
     ///
     /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-have-count>
     pub async fn to_have_count(self, count: usize) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-
-        loop {
-            let actual = self.locator.count().await?;
-
-            let matched = actual == count;
-            let matches = if self.negate { !matched } else { matched };
-
-            if matches {
-                return Ok(());
-            }
-
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected locator '{}' NOT to have count {}, but it did after {:?}",
-                        selector, count, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected locator '{}' to have count {}, but had {} after {:?}",
-                        selector, count, actual, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        let options = FrameExpectOptions {
+            expected_number: Some(count as f64),
+            ..FrameExpectOptions::default()
+        };
+        let message = format!("to have count {count}");
+        self.frame_expect("to.have.count", options, &message).await
     }
 
     /// Asserts that the accessible subtree rooted at the locator matches the expected ARIA snapshot.
@@ -765,9 +703,8 @@ impl Expectation {
     /// On first run (no baseline file), saves the screenshot as the new baseline.
     /// On subsequent runs, compares the screenshot pixel-by-pixel against the baseline.
     ///
-    /// **Available with the `screenshot-diff` feature** (default-on). Disable
-    /// default features to drop the `image` crate and ~5 transitive deps if
-    /// you don't use screenshot comparison.
+    /// **Available with the `screenshot-diff` feature**, which is off by
+    /// default and brings in the `image` crate.
     ///
     /// See: <https://playwright.dev/docs/test-assertions#locator-assertions-to-have-screenshot-1>
     #[cfg(feature = "screenshot-diff")]
@@ -942,19 +879,24 @@ impl ScreenshotAssertionOptionsBuilder {
     }
 }
 
-/// Creates a page-level expectation for screenshot assertions.
+/// Creates an expectation for a page: its title, URL, accessibility tree,
+/// or screenshot.
 ///
-/// See: <https://playwright.dev/docs/test-assertions#page-assertions-to-have-screenshot-1>
+/// See: <https://playwright.dev/docs/api/class-pageassertions>
 pub fn expect_page(page: &Page) -> PageExpectation {
     PageExpectation::new(page.clone())
 }
 
-/// Page-level expectation for screenshot assertions.
+/// An expectation for a page: its title, URL, accessibility tree, or
+/// screenshot.
+///
+/// Created by [`expect_page`].
+///
+/// See: <https://playwright.dev/docs/api/class-pageassertions>
 #[allow(clippy::wrong_self_convention)]
 pub struct PageExpectation {
     page: Page,
     timeout: Duration,
-    poll_interval: Duration,
     negate: bool,
 }
 
@@ -963,12 +905,13 @@ impl PageExpectation {
         Self {
             page,
             timeout: DEFAULT_ASSERTION_TIMEOUT,
-            poll_interval: DEFAULT_POLL_INTERVAL,
             negate: false,
         }
     }
 
-    /// Sets a custom timeout for this assertion.
+    /// Sets how long the assertion retries before it fails. The default is
+    /// 5 seconds, and zero means no timeout, as in Playwright, except for
+    /// `to_have_screenshot`, which then compares once.
     pub fn with_timeout(mut self, timeout: Duration) -> Self {
         self.timeout = timeout;
         self
@@ -981,96 +924,53 @@ impl PageExpectation {
         self
     }
 
-    /// Asserts that the page title matches the expected string.
+    /// Asserts that the page's title is `expected`, with runs of whitespace
+    /// collapsed and the ends trimmed in both.
     ///
-    /// Auto-retries until the title matches or the timeout expires.
+    /// The Playwright server retries the check until it holds or the timeout
+    /// expires.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first.
     ///
     /// See: <https://playwright.dev/docs/api/class-pageassertions#page-assertions-to-have-title>
     pub async fn to_have_title(self, expected: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let expected = expected.trim();
-
-        loop {
-            let actual = self.page.title().await?;
-            let actual = actual.trim();
-
-            let matches = if self.negate {
-                actual != expected
-            } else {
-                actual == expected
-            };
-
-            if matches {
-                return Ok(());
-            }
-
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected page NOT to have title '{}', but it did after {:?}",
-                        expected, self.timeout,
-                    )
-                } else {
-                    format!(
-                        "Expected page to have title '{}', but got '{}' after {:?}",
-                        expected, actual, self.timeout,
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        let message = format!("to have title '{expected}'");
+        let options =
+            FrameExpectOptions::expected_text(ExpectedText::string(expected).normalized());
+        self.frame_expect("to.have.title", options, &message).await
     }
 
-    /// Asserts that the page title matches the given regex pattern.
+    /// Asserts that the page's title matches `pattern`, run in the page as a
+    /// JavaScript regular expression. Otherwise like
+    /// [`to_have_title`](Self::to_have_title).
     ///
-    /// Auto-retries until the title matches or the timeout expires.
+    /// # Errors
+    ///
+    /// [`Error::InvalidArgument`](crate::Error::InvalidArgument) for Rust
+    /// regex syntax JavaScript would read as something else, as listed for
+    /// [`Expectation::to_have_attribute_regex`].
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first, and
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) for a pattern
+    /// JavaScript does not accept.
     ///
     /// See: <https://playwright.dev/docs/api/class-pageassertions#page-assertions-to-have-title>
     pub async fn to_have_title_regex(self, pattern: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let re = regex::Regex::new(pattern)
-            .map_err(|e| crate::error::Error::InvalidArgument(format!("Invalid regex: {}", e)))?;
-
-        loop {
-            let actual = self.page.title().await?;
-
-            let matches = if self.negate {
-                !re.is_match(&actual)
-            } else {
-                re.is_match(&actual)
-            };
-
-            if matches {
-                return Ok(());
-            }
-
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected page title NOT to match '{}', but '{}' matched after {:?}",
-                        pattern, actual, self.timeout,
-                    )
-                } else {
-                    format!(
-                        "Expected page title to match '{}', but got '{}' after {:?}",
-                        pattern, actual, self.timeout,
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        let message = format!("to have title matching '{pattern}'");
+        let options =
+            FrameExpectOptions::expected_text(ExpectedText::pattern(pattern)?.normalized());
+        self.frame_expect("to.have.title", options, &message).await
     }
 
     /// Asserts that the page's accessibility tree matches the expected ARIA snapshot.
     ///
     /// The page-level counterpart of the locator assertion
-    /// `to_match_aria_snapshot` (from [`expect`]); it matches the whole document
-    /// (rooted at `:root`). The `expected` string is a YAML representation of
-    /// the accessibility tree, and the Playwright server auto-retries within the
+    /// `to_match_aria_snapshot` (from [`expect`]); it matches the page's
+    /// `<body>`, as in Playwright. The `expected` string is a YAML representation of the
+    /// accessibility tree, and the Playwright server auto-retries within the
     /// assertion timeout.
     ///
     /// # Example
@@ -1088,27 +988,32 @@ impl PageExpectation {
     /// # }
     /// ```
     ///
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first.
+    ///
     /// See: <https://playwright.dev/docs/api/class-pageassertions#page-assertions-to-match-aria-snapshot>
     pub async fn to_match_aria_snapshot(self, expected: &str) -> Result<()> {
-        let frame = self.page.main_frame().await?;
-        frame
-            .frame_expect(
-                ":root",
-                "to.match.aria",
-                FrameExpectOptions::expected_value(&expected.into()),
-                self.negate,
-                self.timeout,
-            )
-            .await
+        self.frame_expect(
+            "to.match.aria",
+            FrameExpectOptions::expected_value(&expected.into()),
+            &format!("to match aria snapshot\n{expected}"),
+        )
+        .await
     }
 
-    /// Asserts that the page URL matches the expected string.
+    /// Asserts that the page's URL is `expected`.
     ///
     /// A relative URL such as `"/hello"` resolves against the context's
     /// `base_url` first, and the expected URL is normalized as a URL, as in
-    /// Playwright; the comparison is then exact, not a glob.
+    /// Playwright; the comparison is then exact, not a glob. The Playwright
+    /// server retries the check until it holds or the timeout expires.
     ///
-    /// Auto-retries until the URL matches or the timeout expires.
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first.
     ///
     /// See: <https://playwright.dev/docs/api/class-pageassertions#page-assertions-to-have-url>
     pub async fn to_have_url(self, expected: &str) -> Result<()> {
@@ -1117,86 +1022,57 @@ impl PageExpectation {
             context.as_ref().and_then(|context| context.base_url()),
             expected,
         );
-        let expected = expected.as_str();
-        let start = std::time::Instant::now();
-
-        loop {
-            let actual = self.page.url();
-
-            let matches = if self.negate {
-                actual != expected
-            } else {
-                actual == expected
-            };
-
-            if matches {
-                return Ok(());
-            }
-
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected page NOT to have URL '{}', but it did after {:?}",
-                        expected, self.timeout,
-                    )
-                } else {
-                    format!(
-                        "Expected page to have URL '{}', but got '{}' after {:?}",
-                        expected, actual, self.timeout,
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        let message = format!("to have URL '{expected}'");
+        let options = FrameExpectOptions::expected_text(ExpectedText::string(&expected));
+        self.frame_expect("to.have.url", options, &message).await
     }
 
-    /// Asserts that the page URL matches the given regex pattern.
+    /// Asserts that the page's URL matches `pattern`, run in the page as a
+    /// JavaScript regular expression. Otherwise like
+    /// [`to_have_url`](Self::to_have_url).
     ///
-    /// Auto-retries until the URL matches or the timeout expires.
+    /// # Errors
+    ///
+    /// [`Error::InvalidArgument`](crate::Error::InvalidArgument) for Rust
+    /// regex syntax JavaScript would read as something else, as listed for
+    /// [`Expectation::to_have_attribute_regex`].
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first, and
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) for a pattern
+    /// JavaScript does not accept.
     ///
     /// See: <https://playwright.dev/docs/api/class-pageassertions#page-assertions-to-have-url>
     pub async fn to_have_url_regex(self, pattern: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let re = regex::Regex::new(pattern)
-            .map_err(|e| crate::error::Error::InvalidArgument(format!("Invalid regex: {}", e)))?;
+        let message = format!("to have URL matching '{pattern}'");
+        let options = FrameExpectOptions::expected_text(ExpectedText::pattern(pattern)?);
+        self.frame_expect("to.have.url", options, &message).await
+    }
 
-        loop {
-            let actual = self.page.url();
-
-            let matches = if self.negate {
-                !re.is_match(&actual)
-            } else {
-                re.is_match(&actual)
-            };
-
-            if matches {
-                return Ok(());
-            }
-
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected page URL NOT to match '{}', but '{}' matched after {:?}",
-                        pattern, actual, self.timeout,
-                    )
-                } else {
-                    format!(
-                        "Expected page URL to match '{}', but got '{}' after {:?}",
-                        pattern, actual, self.timeout,
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            tokio::time::sleep(self.poll_interval).await;
-        }
+    /// Runs the assertion in the driver against the page's main frame, which
+    /// retries it until it holds or the assertion's timeout passes.
+    async fn frame_expect(
+        self,
+        expression: &str,
+        options: FrameExpectOptions,
+        expected: &str,
+    ) -> Result<()> {
+        self.page
+            .main_frame_wired()
+            .frame_expect(
+                ExpectSubject::Page,
+                expression,
+                options,
+                self.negate,
+                self.timeout,
+                expected,
+            )
+            .await
     }
 
     /// Asserts that the page screenshot matches a baseline image.
     ///
-    /// **Available with the `screenshot-diff` feature** (default-on).
+    /// **Available with the `screenshot-diff` feature**, which is off by
+    /// default and brings in the `image` crate.
     ///
     /// See: <https://playwright.dev/docs/test-assertions#page-assertions-to-have-screenshot-1>
     #[cfg(feature = "screenshot-diff")]
@@ -1223,7 +1099,7 @@ impl PageExpectation {
             &opts,
             baseline_path,
             self.timeout,
-            self.poll_interval,
+            DEFAULT_POLL_INTERVAL,
             self.negate,
             || async { self.page.screenshot(None).await },
         )

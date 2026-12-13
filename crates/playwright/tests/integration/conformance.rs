@@ -2,7 +2,7 @@ use crate::conformance_capture::{
     PAGE, Server, cases, differing_paths, end_marker, received_messages, start_marker,
 };
 use playwright_rs::protocol::{Page, Playwright, Viewport};
-use playwright_rs::{PLAYWRIGHT_VERSION, expect};
+use playwright_rs::{PLAYWRIGHT_VERSION, expect, expect_page};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -210,6 +210,44 @@ async fn run_cases(page: &Page) -> playwright_rs::Result<()> {
     page.evaluate_value("document.title").await?;
     end(page).await?;
 
+    case(page, "expect_page_to_have_title").await?;
+    expect_page(page).to_have_title("").await?;
+    end(page).await?;
+
+    case(page, "expect_page_to_have_title_regex").await?;
+    expect_page(page).to_have_title_regex("^$").await?;
+    end(page).await?;
+
+    case(page, "expect_page_to_have_url").await?;
+    expect_page(page).to_have_url("about:blank").await?;
+    end(page).await?;
+
+    case(page, "expect_page_to_have_url_regex").await?;
+    expect_page(page).to_have_url_regex("^about:").await?;
+    end(page).await?;
+
+    case(page, "expect_page_to_match_aria_snapshot").await?;
+    expect_page(page)
+        .to_match_aria_snapshot(r#"- button "go""#)
+        .await?;
+    end(page).await?;
+
+    case(page, "expect_to_be_checked").await?;
+    expect(page.locator("#on")).to_be_checked().await?;
+    end(page).await?;
+
+    case(page, "expect_to_be_disabled").await?;
+    expect(page.locator("#off")).to_be_disabled().await?;
+    end(page).await?;
+
+    case(page, "expect_to_be_editable").await?;
+    expect(page.locator("#field")).to_be_editable().await?;
+    end(page).await?;
+
+    case(page, "expect_to_be_enabled").await?;
+    expect(page.locator("#go")).to_be_enabled().await?;
+    end(page).await?;
+
     case(page, "expect_to_contain_text").await?;
     expect(page.locator("#box")).to_contain_text("bo").await?;
     end(page).await?;
@@ -262,6 +300,10 @@ async fn run_cases(page: &Page) -> playwright_rs::Result<()> {
         .await?;
     end(page).await?;
 
+    case(page, "expect_to_have_count").await?;
+    expect(page.locator("li")).to_have_count(2).await?;
+    end(page).await?;
+
     case(page, "expect_to_have_inner_text").await?;
     expect(page.locator("#box"))
         .use_inner_text(true)
@@ -287,6 +329,14 @@ async fn run_cases(page: &Page) -> playwright_rs::Result<()> {
     expect(page.locator("#field"))
         .to_have_value_regex("^$")
         .await?;
+    end(page).await?;
+
+    case(page, "expect_to_be_unchecked").await?;
+    expect(page.locator("#unset")).to_be_unchecked().await?;
+    end(page).await?;
+
+    case(page, "expect_not_to_be_checked").await?;
+    expect(page.locator("#unset")).not().to_be_checked().await?;
     end(page).await?;
 
     case(page, "get_attribute").await?;

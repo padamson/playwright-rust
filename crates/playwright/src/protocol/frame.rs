@@ -5,7 +5,9 @@
 
 use crate::error::{Error, Result};
 use crate::protocol::evaluate_conversion::{parse_evaluate_result, serialize_evaluate_argument};
-use crate::protocol::expect_options::{ExpectParams, FrameExpectOptions};
+use crate::protocol::expect_options::{
+    ExpectParams, ExpectSubject, FrameExpectOptions, with_expectation,
+};
 use crate::protocol::page::{GotoOptions, Response, WaitUntil};
 use crate::protocol::serialize_argument;
 use crate::server::channel::Channel;
@@ -2520,22 +2522,36 @@ impl Frame {
         }
     }
 
-    /// Calls the Playwright server's `expect` method on the Frame channel.
+    /// Calls the Playwright server's `expect` method on the Frame channel,
+    /// which retries the assertion until it holds or `timeout` passes.
     ///
-    /// Used for assertions that are auto-retried server-side (e.g. `to.match.aria`).
-    /// Returns `Ok(())` when the assertion passes, or an error containing the
-    /// server-supplied `errorMessage` when the assertion fails or times out.
     /// `options` carries what the expression compares against, and is left
-    /// at its default for a state expression such as `to.be.focused`.
+    /// at its default for a state expression such as `to.be.focused`. A
+    /// failure's message opens with `subject` and `expected`, what the
+    /// assertion expected, as playwright-python's does.
     pub(crate) async fn frame_expect(
         &self,
-        selector: &str,
+        subject: ExpectSubject<'_>,
+        expression: &str,
+        options: FrameExpectOptions,
+        is_not: bool,
+        timeout: std::time::Duration,
+        expected: &str,
+    ) -> Result<()> {
+        self.expect_verdict(subject, expression, options, is_not, timeout)
+            .await
+            .map_err(|error| with_expectation(error, subject, is_not, expected))
+    }
+
+    async fn expect_verdict(
+        &self,
+        subject: ExpectSubject<'_>,
         expression: &str,
         options: FrameExpectOptions,
         is_not: bool,
         timeout: std::time::Duration,
     ) -> Result<()> {
-        let params = ExpectParams::new(selector, expression, options, is_not, timeout);
+        let params = ExpectParams::new(subject, expression, options, is_not, timeout);
 
         // Playwright 1.61 changed the `expect` channel method: it returns no
         // result on success and reports a failed assertion as a protocol error
@@ -2554,12 +2570,12 @@ impl Frame {
         // failure mode a test library has. Modern servers carry no verdict to
         // read, so this is inert against the bundled driver.
         if crate::server::error_parsing::legacy_expect_verdict(&result, is_not) == Some(false) {
-            return Err(crate::error::Error::AssertionFailed(format!(
-                "Assertion failed for selector '{selector}' ({expression}). \
-                 Reported by a pre-1.61 Playwright server, which does not send \
+            return Err(crate::error::Error::AssertionFailed(
+                "Reported by a pre-1.61 Playwright server, which does not send \
                  assertion details; connect to a version-matched server for a \
                  fuller diagnostic."
-            )));
+                    .into(),
+            ));
         }
         Ok(())
     }

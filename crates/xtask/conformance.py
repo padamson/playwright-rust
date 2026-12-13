@@ -43,6 +43,42 @@ async def run_cases(page, html):
     await page.evaluate("document.title")
     await end()
 
+    await case("expect_page_to_have_title")
+    await expect(page).to_have_title("")
+    await end()
+
+    await case("expect_page_to_have_title_regex")
+    await expect(page).to_have_title(re.compile("^$"))
+    await end()
+
+    await case("expect_page_to_have_url")
+    await expect(page).to_have_url("about:blank")
+    await end()
+
+    await case("expect_page_to_have_url_regex")
+    await expect(page).to_have_url(re.compile("^about:"))
+    await end()
+
+    await case("expect_page_to_match_aria_snapshot")
+    await expect(page).to_match_aria_snapshot('- button "go"')
+    await end()
+
+    await case("expect_to_be_checked")
+    await expect(page.locator("#on")).to_be_checked()
+    await end()
+
+    await case("expect_to_be_disabled")
+    await expect(page.locator("#off")).to_be_disabled()
+    await end()
+
+    await case("expect_to_be_editable")
+    await expect(page.locator("#field")).to_be_editable()
+    await end()
+
+    await case("expect_to_be_enabled")
+    await expect(page.locator("#go")).to_be_enabled()
+    await end()
+
     await case("expect_to_contain_text")
     await expect(page.locator("#box")).to_contain_text("bo")
     await end()
@@ -83,6 +119,10 @@ async def run_cases(page, html):
     await expect(page.locator("#box")).to_have_css("width", re.compile("px$"))
     await end()
 
+    await case("expect_to_have_count")
+    await expect(page.locator("li")).to_have_count(2)
+    await end()
+
     await case("expect_to_have_inner_text")
     await expect(page.locator("#box")).to_have_text("box", use_inner_text=True)
     await end()
@@ -101,6 +141,14 @@ async def run_cases(page, html):
 
     await case("expect_to_have_value_regex")
     await expect(page.locator("#field")).to_have_value(re.compile("^$"))
+    await end()
+
+    await case("expect_to_be_unchecked")
+    await expect(page.locator("#unset")).to_be_checked(checked=False)
+    await end()
+
+    await case("expect_not_to_be_checked")
+    await expect(page.locator("#unset")).not_to_be_checked()
     await end()
 
     await case("get_attribute")

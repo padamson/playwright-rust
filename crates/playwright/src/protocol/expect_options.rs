@@ -11,7 +11,8 @@ use std::time::Duration;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ExpectParams<'a> {
-    selector: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    selector: Option<&'a str>,
     expression: &'a str,
     is_not: bool,
     timeout: f64,
@@ -21,14 +22,14 @@ pub(crate) struct ExpectParams<'a> {
 
 impl<'a> ExpectParams<'a> {
     pub(crate) fn new(
-        selector: &'a str,
+        subject: ExpectSubject<'a>,
         expression: &'a str,
         options: FrameExpectOptions,
         is_not: bool,
         timeout: Duration,
     ) -> Self {
         Self {
-            selector,
+            selector: subject.selector(),
             expression,
             is_not,
             timeout: wire_timeout(timeout),
@@ -48,17 +49,44 @@ fn wire_timeout(timeout: Duration) -> f64 {
     if ms > MAX_TIMER_MS { 0.0 } else { ms }
 }
 
-/// `error`, if it is an assertion's, opened with a line naming the locator
-/// and what it was expected to do, as playwright-python opens its message.
+/// What an assertion checks: the elements a locator's selector matches,
+/// or the page.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum ExpectSubject<'a> {
+    Locator(&'a str),
+    Page,
+}
+
+impl<'a> ExpectSubject<'a> {
+    fn selector(self) -> Option<&'a str> {
+        match self {
+            Self::Locator(selector) => Some(selector),
+            Self::Page => None,
+        }
+    }
+}
+
+impl std::fmt::Display for ExpectSubject<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Locator(selector) => write!(f, "Locator '{selector}'"),
+            Self::Page => f.write_str("Page"),
+        }
+    }
+}
+
+/// `error`, if it is an assertion's, opened with a line naming its
+/// subject and what it was expected to do, as playwright-python opens its
+/// message.
 pub(crate) fn with_expectation(
     error: Error,
-    selector: &str,
+    subject: ExpectSubject<'_>,
     is_not: bool,
     expected: &str,
 ) -> Error {
     let not = if is_not { "not " } else { "" };
     let message = |found: String| {
-        let header = format!("Locator '{selector}' expected {not}{expected}");
+        let header = format!("{subject} expected {not}{expected}");
         if found.is_empty() {
             header
         } else {
@@ -83,6 +111,8 @@ pub(crate) struct FrameExpectOptions {
     pub(crate) expected_text: Option<Vec<ExpectedText>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) expected_value: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) expected_number: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) pseudo: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -435,7 +465,7 @@ mod tests {
     #[test]
     fn options_left_unset_are_not_sent() {
         let params = ExpectParams::new(
-            "#box",
+            ExpectSubject::Locator("#box"),
             "to.be.visible",
             FrameExpectOptions::default(),
             false,
@@ -474,25 +504,26 @@ mod tests {
     }
 
     #[test]
-    fn an_assertion_error_opens_with_the_locator_and_the_expectation() {
+    fn an_assertion_error_opens_with_its_subject_and_the_expectation() {
         let cases = [
             (
+                ExpectSubject::Locator("#a"),
                 false,
                 "Actual value: 1",
                 "Locator '#a' expected to be 2\nActual value: 1",
             ),
-            (true, "", "Locator '#a' expected not to be 2"),
+            (ExpectSubject::Page, true, "", "Page expected not to be 2"),
         ];
-        for (is_not, found, expected) in cases {
+        for (subject, is_not, found, expected) in cases {
             let timed_out = with_expectation(
                 Error::AssertionTimeout(found.into()),
-                "#a",
+                subject,
                 is_not,
                 "to be 2",
             );
             let failed = with_expectation(
                 Error::AssertionFailed(found.into()),
-                "#a",
+                subject,
                 is_not,
                 "to be 2",
             );
@@ -512,7 +543,7 @@ mod tests {
     fn an_error_that_is_no_assertion_is_left_alone() {
         let error = with_expectation(
             Error::ProtocolError("closed".into()),
-            "#a",
+            ExpectSubject::Locator("#a"),
             false,
             "to be 2",
         );
@@ -526,7 +557,7 @@ mod tests {
     #[test]
     fn a_timeout_keeps_its_fraction_of_a_millisecond() {
         let params = ExpectParams::new(
-            "#box",
+            ExpectSubject::Locator("#box"),
             "to.be.visible",
             FrameExpectOptions::default(),
             true,
@@ -545,6 +576,35 @@ mod tests {
             json!({"expectedText": [
                 {"string": "a", "matchSubstring": false, "normalizeWhiteSpace": false}
             ]})
+        );
+    }
+
+    #[test]
+    fn a_page_assertion_sends_no_selector() {
+        let params = ExpectParams::new(
+            ExpectSubject::Page,
+            "to.have.title",
+            FrameExpectOptions::default(),
+            false,
+            Duration::from_secs(5),
+        );
+
+        assert_eq!(
+            serde_json::to_value(params).unwrap(),
+            json!({"expression": "to.have.title", "isNot": false, "timeout": 5000.0})
+        );
+    }
+
+    #[test]
+    fn a_count_is_sent_as_the_expected_number() {
+        let options = FrameExpectOptions {
+            expected_number: Some(2.0),
+            ..FrameExpectOptions::default()
+        };
+
+        assert_eq!(
+            serde_json::to_value(options).unwrap(),
+            json!({"expectedNumber": 2.0})
         );
     }
 

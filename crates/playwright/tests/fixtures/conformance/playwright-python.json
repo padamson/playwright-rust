@@ -57,6 +57,171 @@
         }
       }
     ],
+    "expect_not_to_be_checked": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedValue": {
+            "handles": [],
+            "value": {
+              "id": 1,
+              "o": []
+            }
+          },
+          "expression": "to.be.checked",
+          "isNot": true,
+          "selector": "#unset"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_page_to_have_title": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": true,
+              "string": ""
+            }
+          ],
+          "expression": "to.have.title",
+          "isNot": false
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_page_to_have_title_regex": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": true,
+              "regexFlags": "",
+              "regexSource": "^$"
+            }
+          ],
+          "expression": "to.have.title",
+          "isNot": false
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_page_to_have_url": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": false,
+              "string": "about:blank"
+            }
+          ],
+          "expression": "to.have.url",
+          "isNot": false
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_page_to_have_url_regex": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": false,
+              "regexFlags": "",
+              "regexSource": "^about:"
+            }
+          ],
+          "expression": "to.have.url",
+          "isNot": false
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_page_to_match_aria_snapshot": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedValue": {
+            "handles": [],
+            "value": {
+              "s": "- button \"go\""
+            }
+          },
+          "expression": "to.match.aria",
+          "isNot": false
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_be_checked": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedValue": {
+            "handles": [],
+            "value": {
+              "id": 1,
+              "o": []
+            }
+          },
+          "expression": "to.be.checked",
+          "isNot": false,
+          "selector": "#on"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_be_disabled": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expression": "to.be.disabled",
+          "isNot": false,
+          "selector": "#off"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_be_editable": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expression": "to.be.editable",
+          "isNot": false,
+          "selector": "#field"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_be_enabled": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expression": "to.be.enabled",
+          "isNot": false,
+          "selector": "#go"
+        },
+        "timeout": 5000
+      }
+    ],
     "expect_to_be_hidden": [
       {
         "guid": "frame#1",
@@ -65,6 +230,32 @@
           "expression": "to.be.hidden",
           "isNot": false,
           "selector": "#hidden"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_be_unchecked": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedValue": {
+            "handles": [],
+            "value": {
+              "id": 1,
+              "o": [
+                {
+                  "k": "checked",
+                  "v": {
+                    "b": false
+                  }
+                }
+              ]
+            }
+          },
+          "expression": "to.be.checked",
+          "isNot": false,
+          "selector": "#unset"
         },
         "timeout": 5000
       }
@@ -175,6 +366,19 @@
           "expression": "to.have.class",
           "isNot": false,
           "selector": "#box"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_have_count": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedNumber": 2,
+          "expression": "to.have.count",
+          "isNot": false,
+          "selector": "li"
         },
         "timeout": 5000
       }
