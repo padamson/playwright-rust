@@ -83,9 +83,21 @@ pub(crate) struct FrameExpectOptions {
     pub(crate) expected_text: Option<Vec<ExpectedText>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) expected_value: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) pseudo: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) use_inner_text: Option<bool>,
 }
 
 impl FrameExpectOptions {
+    /// Options comparing against one expected text.
+    pub(crate) fn expected_text(text: ExpectedText) -> Self {
+        Self {
+            expected_text: Some(vec![text]),
+            ..Self::default()
+        }
+    }
+
     /// Options comparing against `expected`, sent as a serialized argument.
     pub(crate) fn expected_value(expected: &Value) -> Self {
         Self {
@@ -117,6 +129,20 @@ impl ExpectedText {
         }
     }
 
+    /// Matched anywhere in the received text rather than against all of it.
+    pub(crate) fn substring(mut self) -> Self {
+        self.match_substring = true;
+        self
+    }
+
+    /// Matched with runs of whitespace collapsed and the ends trimmed, in
+    /// the received text and in a string expected. The driver leaves the
+    /// text a pattern runs against as it is.
+    pub(crate) fn normalized(mut self) -> Self {
+        self.normalize_white_space = true;
+        self
+    }
+
     /// A pattern, taken as a JavaScript regular expression whose flags
     /// may lead it as an inline group.
     pub(crate) fn pattern(pattern: &str) -> Result<Self> {
@@ -129,6 +155,26 @@ impl ExpectedText {
             regex_flags: Some(flags),
             ..Self::default()
         })
+    }
+}
+
+/// The pseudo-element a CSS assertion reads, given bare (`before`) or
+/// in CSS spelling (`::before`), in any case as CSS allows. The driver
+/// reads only `before` and `after`.
+pub(crate) fn css_pseudo(pseudo: &str) -> Result<&'static str> {
+    let name = pseudo
+        .strip_prefix("::")
+        .or_else(|| pseudo.strip_prefix(':'))
+        .unwrap_or(pseudo);
+    if name.eq_ignore_ascii_case("before") {
+        Ok("before")
+    } else if name.eq_ignore_ascii_case("after") {
+        Ok("after")
+    } else {
+        Err(Error::InvalidArgument(format!(
+            "unsupported pseudo-element '{pseudo}': the CSS assertions read only 'before' and \
+             'after'; read another with Locator::evaluate and getComputedStyle(el, '{pseudo}')"
+        )))
     }
 }
 
@@ -170,10 +216,12 @@ fn flag_group(group: &str) -> Option<(&str, &str)> {
 
 /// Refuses the Rust regex syntax that JavaScript, without the `u` flag
 /// playwright-python never sends, reads as something else rather than as
-/// an error: the escapes `\A`, `\z`, `\a`, `\p`, and `\P` (`\A` is `A`),
-/// the braced `\x{..}`, `\u{..}`, and `\b{..}` (`\x{41}` is 41 `x`s), and
-/// inside a class a nested class or a set operator (`[[:alpha:]]` is a class
-/// and a `]`, `&&`, `--`, or `~~` a pair of literals).
+/// an error: the escapes `\A`, `\z`, `\a`, `\p`, `\P`, `\U`, `\<`, and `\>`
+/// (`\A` is `A`), the braced `\x{..}`, `\u{..}`, and `\b{..}` (`\x{41}` is
+/// 41 `x`s), a class that opens with `]` (`[]a]` is a class matching
+/// nothing, and `[^]]` any character then a `]`), and inside a class a
+/// nested class or a set operator (`[[:alpha:]]` is a class and a `]`,
+/// `&&`, `--`, or `~~` a pair of literals).
 fn refuse_rust_only_syntax(pattern: &str) -> Result<()> {
     let refuse = |syntax: &str| {
         Err(Error::InvalidArgument(format!(
@@ -185,7 +233,7 @@ fn refuse_rust_only_syntax(pattern: &str) -> Result<()> {
     while let Some(c) = chars.next() {
         match c {
             '\\' => match chars.next() {
-                Some(escape @ ('A' | 'z' | 'a' | 'p' | 'P')) => {
+                Some(escape @ ('A' | 'z' | 'a' | 'p' | 'P' | 'U' | '<' | '>')) => {
                     return refuse(&format!("\\{escape}"));
                 }
                 Some(escape @ ('x' | 'u' | 'b')) if chars.peek() == Some(&'{') => {
@@ -194,7 +242,13 @@ fn refuse_rust_only_syntax(pattern: &str) -> Result<()> {
                 _ => {}
             },
             '[' if in_class => return refuse("["),
-            '[' => in_class = true,
+            '[' => {
+                in_class = true;
+                let negated = chars.next_if_eq(&'^').is_some();
+                if chars.peek() == Some(&']') {
+                    return refuse(if negated { "[^]" } else { "[]" });
+                }
+            }
             ']' => in_class = false,
             '&' | '-' | '~' if in_class && chars.peek() == Some(&c) => {
                 return refuse(&format!("{c}{c}"));
@@ -281,6 +335,11 @@ mod tests {
             ("[a-z&&b]", "&&"),
             ("[a-z--b]", "--"),
             ("[a-z~~b]", "~~"),
+            ("[]a]", "[]"),
+            (r"^\[[^]]+\]$", "[^]"),
+            (r"\<a", r"\<"),
+            (r"a\>", r"\>"),
+            (r"\U00000041", r"\U"),
         ] {
             let refused = js_regex(pattern);
 
@@ -302,6 +361,8 @@ mod tests {
             "[a-z]&&[b]--",
             "[a-]-",
             "[ab]]",
+            r"[\]a]",
+            r"[^\]]",
         ] {
             let (source, _) = js_regex(pattern).expect(pattern);
 
@@ -328,6 +389,47 @@ mod tests {
             json!({"regexSource": "^/p", "regexFlags": "i",
                    "matchSubstring": false, "normalizeWhiteSpace": false})
         );
+    }
+
+    #[test]
+    fn text_matched_as_a_substring_with_whitespace_normalized_is_sent_as_python_sends_it() {
+        let string = serde_json::to_value(ExpectedText::string("bo").substring().normalized());
+        let pattern = serde_json::to_value(ExpectedText::pattern("o").unwrap().normalized());
+
+        assert_eq!(
+            (string.unwrap(), pattern.unwrap()),
+            (
+                json!({"string": "bo", "matchSubstring": true, "normalizeWhiteSpace": true}),
+                json!({"regexSource": "o", "regexFlags": "",
+                       "matchSubstring": false, "normalizeWhiteSpace": true})
+            )
+        );
+    }
+
+    #[test]
+    fn a_pseudo_element_is_taken_bare_or_in_css_spelling() {
+        for (pseudo, expected) in [
+            ("before", "before"),
+            ("::before", "before"),
+            (":after", "after"),
+            ("after", "after"),
+            ("::Before", "before"),
+            ("AFTER", "after"),
+        ] {
+            assert_eq!(css_pseudo(pseudo).expect(pseudo), expected, "{pseudo}");
+        }
+    }
+
+    #[test]
+    fn a_pseudo_element_the_driver_cannot_read_is_refused_by_name() {
+        for pseudo in ["::marker", "first-line", "", "before::", ":::before"] {
+            let refused = css_pseudo(pseudo);
+
+            assert!(
+                matches!(&refused, Err(Error::InvalidArgument(message)) if message.contains(&format!("'{pseudo}'"))),
+                "{pseudo}: {refused:?}"
+            );
+        }
     }
 
     #[test]
@@ -432,6 +534,18 @@ mod tests {
         );
 
         assert_eq!(serde_json::to_value(params).unwrap()["timeout"], json!(0.5));
+    }
+
+    #[test]
+    fn an_expected_text_is_sent_as_a_list_of_one() {
+        let options = FrameExpectOptions::expected_text(ExpectedText::string("a"));
+
+        assert_eq!(
+            serde_json::to_value(options).unwrap(),
+            json!({"expectedText": [
+                {"string": "a", "matchSubstring": false, "normalizeWhiteSpace": false}
+            ]})
+        );
     }
 
     #[test]

@@ -10,6 +10,7 @@ Usage: conformance.py <ws-endpoint> <page-html>
 """
 
 import asyncio
+import re
 import sys
 
 from playwright.async_api import async_playwright, expect
@@ -42,6 +43,14 @@ async def run_cases(page, html):
     await page.evaluate("document.title")
     await end()
 
+    await case("expect_to_contain_text")
+    await expect(page.locator("#box")).to_contain_text("bo")
+    await end()
+
+    await case("expect_to_contain_text_regex")
+    await expect(page.locator("#box")).to_contain_text(re.compile("o"))
+    await end()
+
     await case("expect_to_be_hidden")
     await expect(page.locator("#hidden")).to_be_hidden()
     await end()
@@ -52,6 +61,46 @@ async def run_cases(page, html):
 
     await case("expect_to_have_attribute")
     await expect(page.locator("#link")).to_have_attribute("data-kind", "link")
+    await end()
+
+    await case("expect_to_have_class")
+    await expect(page.locator("#box")).to_have_class("box")
+    await end()
+
+    await case("expect_to_have_class_regex")
+    await expect(page.locator("#box")).to_have_class(re.compile("^bo"))
+    await end()
+
+    await case("expect_to_have_css")
+    await expect(page.locator("#box")).to_have_css("width", "10px")
+    await end()
+
+    await case("expect_to_have_css_pseudo")
+    await expect(page.locator("#box")).to_have_css("content", "none", pseudo="before")
+    await end()
+
+    await case("expect_to_have_css_regex")
+    await expect(page.locator("#box")).to_have_css("width", re.compile("px$"))
+    await end()
+
+    await case("expect_to_have_inner_text")
+    await expect(page.locator("#box")).to_have_text("box", use_inner_text=True)
+    await end()
+
+    await case("expect_to_have_text")
+    await expect(page.locator("#box")).to_have_text("box")
+    await end()
+
+    await case("expect_to_have_text_regex")
+    await expect(page.locator("#box")).to_have_text(re.compile("^bo"))
+    await end()
+
+    await case("expect_to_have_value")
+    await expect(page.locator("#field")).to_have_value("")
+    await end()
+
+    await case("expect_to_have_value_regex")
+    await expect(page.locator("#field")).to_have_value(re.compile("^$"))
     await end()
 
     await case("get_attribute")

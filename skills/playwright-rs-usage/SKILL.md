@@ -3,7 +3,7 @@ name: playwright-rs-usage
 description: Procedural reference for using playwright-rs in Rust browser-automation code — object model (Browser/Context/Page/Locator), the `locator!()` macro, builder pattern for options, auto-wait semantics, adding the crate and installing its browsers, and how to capture / inspect traces for failure diagnosis. Use when writing tests or scripts with playwright-rs as a dependency. Loaded automatically when the current repo has playwright-rs in its Cargo.toml.
 license: Apache-2.0
 metadata:
-  version: "0.15.7"
+  version: "0.15.8"
 ---
 
 # Using playwright-rs
@@ -445,6 +445,13 @@ trace format and refuses them. The crate's `//!` rustdoc on
 
 - **Manual sleeps before assertions.** Use `expect(..)` and let it
   auto-retry.
+- **Text joined by `<br>` in a text assertion.** `to_have_text` and
+  `to_contain_text` read `textContent`, as Playwright does, and a `<br>`
+  adds nothing to it. Call `.use_inner_text(true)` on the expectation to
+  match the text as rendered. A locator's `*_regex` assertions take
+  JavaScript regular expressions, since the page runs them;
+  `expect_page`'s `to_have_title_regex` and `to_have_url_regex` still take
+  Rust `regex` syntax.
 - **Closing the browser before `tracing.stop()`** — traces are written
   on stop, so order matters: stop tracing first, then close.
 - **Hardcoding selectors as `&str`.** Switch to `locator!()` for any

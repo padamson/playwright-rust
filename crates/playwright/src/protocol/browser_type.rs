@@ -417,12 +417,19 @@ impl BrowserType {
     }
     /// Connects to an existing browser instance.
     ///
+    /// The server must run the major and minor version of Playwright that
+    /// this crate bundles ([`PLAYWRIGHT_VERSION`](crate::PLAYWRIGHT_VERSION)),
+    /// as Playwright requires of every client. An older server can ignore
+    /// options this crate sends.
+    ///
     /// # Arguments
     /// * `ws_endpoint` - A WebSocket endpoint to connect to.
     /// * `options` - Connection options.
     ///
     /// # Errors
     /// Returns error if connection fails or handshake fails.
+    ///
+    /// See: <https://playwright.dev/docs/api/class-browsertype#browser-type-connect>
     #[tracing::instrument(level = "info", skip_all, fields(name = %self.name(), url = %ws_endpoint))]
     pub async fn connect(
         &self,

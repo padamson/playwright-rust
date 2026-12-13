@@ -33,7 +33,7 @@ pub const PAGE: &str = r##"
 <select id="pick"><option value="1">One</option><option value="2">Two</option></select>
 <input id="field">
 <p id="hidden" style="display:none">h</p>
-<div id="box" style="width:10px;height:10px">box</div>
+<div id="box" class="box" style="width:10px;height:10px">box</div>
 "##;
 
 /// The expression that opens the case `name`.

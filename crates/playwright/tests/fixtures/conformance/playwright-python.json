@@ -81,6 +81,45 @@
         "timeout": 5000
       }
     ],
+    "expect_to_contain_text": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": true,
+              "normalizeWhiteSpace": true,
+              "string": "bo"
+            }
+          ],
+          "expression": "to.have.text",
+          "isNot": false,
+          "selector": "#box"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_contain_text_regex": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": true,
+              "normalizeWhiteSpace": true,
+              "regexFlags": "",
+              "regexSource": "o"
+            }
+          ],
+          "expression": "to.have.text",
+          "isNot": false,
+          "selector": "#box"
+        },
+        "timeout": 5000
+      }
+    ],
     "expect_to_have_attribute": [
       {
         "guid": "frame#1",
@@ -97,6 +136,205 @@
           "expressionArg": "data-kind",
           "isNot": false,
           "selector": "#link"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_have_class": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": false,
+              "string": "box"
+            }
+          ],
+          "expression": "to.have.class",
+          "isNot": false,
+          "selector": "#box"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_have_class_regex": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": false,
+              "regexFlags": "",
+              "regexSource": "^bo"
+            }
+          ],
+          "expression": "to.have.class",
+          "isNot": false,
+          "selector": "#box"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_have_css": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": false,
+              "string": "10px"
+            }
+          ],
+          "expression": "to.have.css",
+          "expressionArg": "width",
+          "isNot": false,
+          "selector": "#box"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_have_css_pseudo": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": false,
+              "string": "none"
+            }
+          ],
+          "expression": "to.have.css",
+          "expressionArg": "content",
+          "isNot": false,
+          "pseudo": "before",
+          "selector": "#box"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_have_css_regex": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": false,
+              "regexFlags": "",
+              "regexSource": "px$"
+            }
+          ],
+          "expression": "to.have.css",
+          "expressionArg": "width",
+          "isNot": false,
+          "selector": "#box"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_have_inner_text": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": true,
+              "string": "box"
+            }
+          ],
+          "expression": "to.have.text",
+          "isNot": false,
+          "selector": "#box",
+          "useInnerText": true
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_have_text": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": true,
+              "string": "box"
+            }
+          ],
+          "expression": "to.have.text",
+          "isNot": false,
+          "selector": "#box"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_have_text_regex": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": true,
+              "regexFlags": "",
+              "regexSource": "^bo"
+            }
+          ],
+          "expression": "to.have.text",
+          "isNot": false,
+          "selector": "#box"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_have_value": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": false,
+              "string": ""
+            }
+          ],
+          "expression": "to.have.value",
+          "isNot": false,
+          "selector": "#field"
+        },
+        "timeout": 5000
+      }
+    ],
+    "expect_to_have_value_regex": [
+      {
+        "guid": "frame#1",
+        "method": "expect",
+        "params": {
+          "expectedText": [
+            {
+              "matchSubstring": false,
+              "normalizeWhiteSpace": false,
+              "regexFlags": "",
+              "regexSource": "^$"
+            }
+          ],
+          "expression": "to.have.value",
+          "isNot": false,
+          "selector": "#field"
         },
         "timeout": 5000
       }

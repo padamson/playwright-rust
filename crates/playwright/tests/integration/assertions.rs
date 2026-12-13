@@ -665,74 +665,102 @@ async fn test_to_have_text_assertions() {
     server.shutdown();
 }
 
-/// Text assertions normalize whitespace like upstream toHaveText/toContainText:
-/// runs of whitespace (including newlines) in both the actual DOM text and the
-/// expected string collapse to single spaces before comparison, so multi-line
-/// rendered text matches a single-line expectation. The regex variants keep
-/// matching the raw (non-normalized) text, per upstream.
 #[tokio::test]
-async fn test_text_assertions_normalize_whitespace() {
+async fn text_content_keeps_hidden_text_and_inner_text_leaves_it_out() {
     let (_pw, browser, page) = crate::common::setup().await;
-
     page.set_content(
-        r#"<div id="steps">Scan<br>→<br>Group<br>→<br>Name<br>→<br>Review<br>→<br>Copy</div>
-           <pre id="spaced">Hello    world</pre>"#,
+        r#"<div id="t">shown<span style="display:none"> hidden</span></div>"#,
         None,
     )
     .await
     .expect("set_content");
+    let text = page.locator("#t");
 
-    // Multi-line rendered text matches a single-line expectation (the exact
-    // scenario from downstream: inner_text is "Scan\n→\nGroup\n...").
-    let steps = page.locator("#steps");
-    expect(steps.clone())
-        .to_contain_text("Scan → Group → Name → Review → Copy")
-        .await
-        .expect("to_contain_text should match across rendered line breaks");
-    expect(steps.clone())
-        .to_have_text("Scan → Group → Name → Review → Copy")
-        .await
-        .expect("to_have_text should match across rendered line breaks");
-
-    // Irregular whitespace in the EXPECTED string also normalizes.
-    expect(steps.clone())
-        .to_contain_text("Group   →\nName")
-        .await
-        .expect("expected-side whitespace should normalize too");
-
-    // Runs of spaces in the actual text (pre-formatted) collapse for matching.
-    expect(page.locator("#spaced"))
-        .to_have_text("Hello world")
-        .await
-        .expect("space runs in actual text should collapse");
-
-    // Regex variants match the RAW text (upstream does not normalize for
-    // regex), so a pattern spanning the real newline still matches.
-    expect(steps.clone())
-        .to_have_text_regex(r"Scan\n→")
-        .await
-        .expect("regex should still see the raw newlines");
-
-    // Normal negative path is unaffected: absent text still fails.
-    let missing = expect(steps.clone())
-        .with_timeout(std::time::Duration::from_millis(500))
-        .to_contain_text("Missing entirely")
+    let text_content = expect(text.clone()).to_have_text("shown hidden").await;
+    let inner_text = expect(text)
+        .use_inner_text(true)
+        .to_have_text("shown")
         .await;
-    assert!(missing.is_err(), "absent text must still fail");
-
-    // Negated assertion respects normalization: the normalized text DOES
-    // contain the phrase, so not() must fail.
-    let negated = expect(steps)
-        .not()
-        .with_timeout(std::time::Duration::from_millis(500))
-        .to_contain_text("Scan → Group")
-        .await;
-    assert!(
-        negated.is_err(),
-        "not().to_contain_text must fail when normalized text contains the phrase"
-    );
 
     browser.close().await.expect("Failed to close browser");
+    text_content.expect("textContent");
+    inner_text.expect("innerText");
+}
+
+#[tokio::test]
+async fn line_breaks_in_inner_text_match_a_one_line_expectation() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content(
+        r#"<div id="steps">Scan<br>→<br>Group<br>→<br>Name</div>"#,
+        None,
+    )
+    .await
+    .expect("set_content");
+    let steps = page.locator("#steps");
+
+    let have = expect(steps.clone())
+        .use_inner_text(true)
+        .to_have_text("Scan → Group → Name")
+        .await;
+    let contain = expect(steps)
+        .use_inner_text(true)
+        .to_contain_text("Group   →\nName")
+        .await;
+
+    browser.close().await.expect("Failed to close browser");
+    have.expect("to_have_text");
+    contain.expect("to_contain_text");
+}
+
+#[tokio::test]
+async fn a_br_adds_nothing_to_text_content() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content(r#"<div id="steps">Scan<br>→<br>Group</div>"#, None)
+        .await
+        .expect("set_content");
+
+    let outcome = expect(page.locator("#steps"))
+        .to_have_text("Scan→Group")
+        .await;
+
+    browser.close().await.expect("Failed to close browser");
+    outcome.expect("textContent joins the words");
+}
+
+#[tokio::test]
+async fn a_text_pattern_sees_the_text_unnormalized() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content(r#"<pre id="spaced">Hello    world</pre>"#, None)
+        .await
+        .expect("set_content");
+    let spaced = page.locator("#spaced");
+
+    let collapsed = expect(spaced.clone()).to_have_text("Hello world").await;
+    let raw = expect(spaced).to_have_text_regex("^Hello {4}world$").await;
+
+    browser.close().await.expect("Failed to close browser");
+    collapsed.expect("the string form collapses the run");
+    raw.expect("the pattern sees the run");
+}
+
+#[tokio::test]
+async fn a_negated_text_assertion_fails_on_the_normalized_text() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content(r#"<pre id="spaced">Hello    world</pre>"#, None)
+        .await
+        .expect("set_content");
+
+    let negated = expect(page.locator("#spaced"))
+        .not()
+        .with_timeout(std::time::Duration::from_millis(500))
+        .to_contain_text("Hello world")
+        .await;
+
+    browser.close().await.expect("Failed to close browser");
+    assert!(
+        matches!(negated, Err(playwright_rs::Error::AssertionTimeout(_))),
+        "{negated:?}"
+    );
 }
 
 // ============================================================================
@@ -833,6 +861,25 @@ async fn test_to_have_value_assertions() {
 
     browser.close().await.expect("Failed to close browser");
     server.shutdown();
+}
+
+#[tokio::test]
+async fn to_have_value_on_an_element_that_is_no_form_control_fails_without_waiting() {
+    let (_pw, browser, page) = link_page().await;
+
+    let outcome = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        expect(page.locator("#link"))
+            .with_timeout(std::time::Duration::from_secs(30))
+            .to_have_value("x"),
+    )
+    .await;
+
+    browser.close().await.expect("Failed to close browser");
+    assert!(
+        matches!(&outcome, Ok(Err(playwright_rs::Error::AssertionFailed(message))) if message.contains("'#link'")),
+        "{outcome:?}"
+    );
 }
 
 // ============================================================================
@@ -997,6 +1044,34 @@ async fn test_to_have_class_assertions() {
         .expect("Class regex should match");
 
     browser.close().await.expect("Failed to close browser");
+}
+
+#[tokio::test]
+async fn a_class_attribute_is_compared_whitespace_and_all() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content("<div id='padded' class=' primary '>A</div>", None)
+        .await
+        .expect("set_content");
+
+    let outcome = expect(page.locator("#padded"))
+        .to_have_class(" primary ")
+        .await;
+
+    browser.close().await.expect("Failed to close browser");
+    outcome.expect("the untrimmed class");
+}
+
+#[tokio::test]
+async fn a_missing_class_attribute_reads_as_empty() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content("<div id='plain'>A</div>", None)
+        .await
+        .expect("set_content");
+
+    let outcome = expect(page.locator("#plain")).to_have_class("").await;
+
+    browser.close().await.expect("Failed to close browser");
+    outcome.expect("an empty class");
 }
 
 #[tokio::test]

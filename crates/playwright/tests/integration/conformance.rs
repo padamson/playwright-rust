@@ -210,6 +210,16 @@ async fn run_cases(page: &Page) -> playwright_rs::Result<()> {
     page.evaluate_value("document.title").await?;
     end(page).await?;
 
+    case(page, "expect_to_contain_text").await?;
+    expect(page.locator("#box")).to_contain_text("bo").await?;
+    end(page).await?;
+
+    case(page, "expect_to_contain_text_regex").await?;
+    expect(page.locator("#box"))
+        .to_contain_text_regex("o")
+        .await?;
+    end(page).await?;
+
     case(page, "expect_to_be_hidden").await?;
     expect(page.locator("#hidden")).to_be_hidden().await?;
     end(page).await?;
@@ -221,6 +231,61 @@ async fn run_cases(page: &Page) -> playwright_rs::Result<()> {
     case(page, "expect_to_have_attribute").await?;
     expect(page.locator("#link"))
         .to_have_attribute("data-kind", "link")
+        .await?;
+    end(page).await?;
+
+    case(page, "expect_to_have_class").await?;
+    expect(page.locator("#box")).to_have_class("box").await?;
+    end(page).await?;
+
+    case(page, "expect_to_have_class_regex").await?;
+    expect(page.locator("#box"))
+        .to_have_class_regex("^bo")
+        .await?;
+    end(page).await?;
+
+    case(page, "expect_to_have_css").await?;
+    expect(page.locator("#box"))
+        .to_have_css("width", "10px")
+        .await?;
+    end(page).await?;
+
+    case(page, "expect_to_have_css_pseudo").await?;
+    expect(page.locator("#box"))
+        .to_have_css_pseudo("content", "none", "before")
+        .await?;
+    end(page).await?;
+
+    case(page, "expect_to_have_css_regex").await?;
+    expect(page.locator("#box"))
+        .to_have_css_regex("width", "px$")
+        .await?;
+    end(page).await?;
+
+    case(page, "expect_to_have_inner_text").await?;
+    expect(page.locator("#box"))
+        .use_inner_text(true)
+        .to_have_text("box")
+        .await?;
+    end(page).await?;
+
+    case(page, "expect_to_have_text").await?;
+    expect(page.locator("#box")).to_have_text("box").await?;
+    end(page).await?;
+
+    case(page, "expect_to_have_text_regex").await?;
+    expect(page.locator("#box"))
+        .to_have_text_regex("^bo")
+        .await?;
+    end(page).await?;
+
+    case(page, "expect_to_have_value").await?;
+    expect(page.locator("#field")).to_have_value("").await?;
+    end(page).await?;
+
+    case(page, "expect_to_have_value_regex").await?;
+    expect(page.locator("#field"))
+        .to_have_value_regex("^$")
         .await?;
     end(page).await?;
 

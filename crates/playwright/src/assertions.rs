@@ -5,7 +5,9 @@
 // See: https://playwright.dev/docs/test-assertions
 
 use crate::error::Result;
-use crate::protocol::expect_options::{ExpectedText, FrameExpectOptions, with_expectation};
+use crate::protocol::expect_options::{
+    ExpectedText, FrameExpectOptions, css_pseudo, with_expectation,
+};
 use crate::protocol::{Locator, Page};
 #[cfg(feature = "screenshot-diff")]
 use std::path::Path;
@@ -100,25 +102,6 @@ pub fn expect(locator: Locator) -> Expectation {
     Expectation::new(locator)
 }
 
-/// The `getComputedStyle` argument for a pseudo-element. Upstream takes the
-/// bare name and adds `::`; the CSSOM ignores an argument without a colon,
-/// and every engine but Chromium then reads the element's own style.
-fn pseudo_element(pseudo: &str) -> String {
-    if pseudo.starts_with(':') {
-        pseudo.to_string()
-    } else {
-        format!("::{pseudo}")
-    }
-}
-
-/// Collapses runs of whitespace (spaces, tabs, newlines) to single spaces and
-/// trims the ends, matching upstream Playwright's whitespace normalization for
-/// the string-argument text assertions. The regex assertion variants match the
-/// raw text and must not use this.
-fn normalize_whitespace(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
 /// Expectation wraps a locator and provides assertion methods with auto-retry.
 ///
 /// Created by [`expect`].
@@ -129,6 +112,7 @@ pub struct Expectation {
     timeout: Duration,
     poll_interval: Duration,
     negate: bool,
+    use_inner_text: Option<bool>,
 }
 
 // Allow clippy::wrong_self_convention for to_* methods that consume self
@@ -142,6 +126,7 @@ impl Expectation {
             timeout: DEFAULT_ASSERTION_TIMEOUT,
             poll_interval: DEFAULT_POLL_INTERVAL,
             negate: false,
+            use_inner_text: None,
         }
     }
 
@@ -158,6 +143,19 @@ impl Expectation {
     /// Playwright server retries it ignores this.
     pub fn with_poll_interval(mut self, interval: Duration) -> Self {
         self.poll_interval = interval;
+        self
+    }
+
+    /// Sets whether the text assertions read the element's `innerText`
+    /// instead of its `textContent`, which they read by default, as in
+    /// Playwright. `innerText` leaves out hidden text and follows CSS such
+    /// as `text-transform`. Only [`to_have_text`](Self::to_have_text),
+    /// [`to_contain_text`](Self::to_contain_text), and their `_regex`
+    /// forms read it.
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-have-text>
+    pub fn use_inner_text(mut self, use_inner_text: bool) -> Self {
+        self.use_inner_text = Some(use_inner_text);
         self
     }
 
@@ -216,286 +214,124 @@ impl Expectation {
         .await
     }
 
-    /// Asserts that the element has the specified text content (exact match).
+    /// Asserts that the element's text is `expected`, with runs of
+    /// whitespace collapsed and the ends trimmed in both.
     ///
-    /// This assertion will retry until the element has the exact text or timeout.
-    /// Whitespace is normalized in both the element text and the expected string
-    /// before comparison (runs of whitespace, including newlines, collapse to
-    /// single spaces), matching upstream Playwright — so multi-line rendered
-    /// text matches a single-line expectation. Use
-    /// [`to_have_text_regex`](Self::to_have_text_regex) to match the raw text.
+    /// The text is the element's `textContent` as Playwright reads it:
+    /// hidden text counts, an open shadow root's text is added, a submit,
+    /// button, or reset input reads as its value, and `<script>`, `<style>`,
+    /// `<noscript>`, and anything in `<head>` (such as `<title>`) read as
+    /// empty. After [`use_inner_text`](Self::use_inner_text) it is the
+    /// rendered `innerText`, where a `<br>` or a block element breaks the
+    /// line.
     ///
-    /// See: <https://playwright.dev/docs/test-assertions#locator-assertions-to-have-text>
+    /// The Playwright server retries the check until it holds or the timeout
+    /// expires.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first, and
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) when the
+    /// locator matches more than one element.
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-have-text>
     pub async fn to_have_text(self, expected: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-        let expected = normalize_whitespace(expected);
-
-        loop {
-            // Get text content (using inner_text for consistency with Playwright)
-            let actual_text = self.locator.inner_text().await?;
-            let actual = normalize_whitespace(&actual_text);
-
-            // Check if condition matches (with negation support)
-            let matches = if self.negate {
-                actual != expected
-            } else {
-                actual == expected
-            };
-
-            if matches {
-                return Ok(());
-            }
-
-            // Check timeout
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' NOT to have text '{}', but it did after {:?}",
-                        selector, expected, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' to have text '{}', but had '{}' after {:?}",
-                        selector, expected, actual, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            // Wait before next poll
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        let message = format!("to have text '{expected}'");
+        self.to_have_text_matching(ExpectedText::string(expected).normalized(), &message)
+            .await
     }
 
-    /// Asserts that the element's text matches the specified regex pattern.
+    /// Asserts that the element's text matches `pattern`, run in the page as
+    /// a JavaScript regular expression against the text as it is, whitespace
+    /// and all. A leading inline flag group (`(?i)`, `(?s)`, `(?m)`, or a
+    /// mix) becomes the expression's flags. Otherwise like
+    /// [`to_have_text`](Self::to_have_text).
     ///
-    /// This assertion will retry until the element's text matches the pattern or timeout.
+    /// # Errors
+    ///
+    /// As for [`to_have_attribute_regex`](Self::to_have_attribute_regex).
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-have-text>
     pub async fn to_have_text_regex(self, pattern: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-        let re = regex::Regex::new(pattern)
-            .map_err(|e| crate::error::Error::InvalidArgument(format!("Invalid regex: {}", e)))?;
-
-        loop {
-            let actual_text = self.locator.inner_text().await?;
-            let actual = actual_text.trim();
-
-            // Check if condition matches (with negation support)
-            let matches = if self.negate {
-                !re.is_match(actual)
-            } else {
-                re.is_match(actual)
-            };
-
-            if matches {
-                return Ok(());
-            }
-
-            // Check timeout
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' NOT to match pattern '{}', but it did after {:?}",
-                        selector, pattern, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' to match pattern '{}', but had '{}' after {:?}",
-                        selector, pattern, actual, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            // Wait before next poll
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        let message = format!("to have text matching '{pattern}'");
+        self.to_have_text_matching(ExpectedText::pattern(pattern)?.normalized(), &message)
+            .await
     }
 
-    /// Asserts that the element contains the specified text (substring match).
+    /// Asserts that the element's text contains `expected`, with runs of
+    /// whitespace collapsed and the ends trimmed in both. Otherwise like
+    /// [`to_have_text`](Self::to_have_text).
     ///
-    /// This assertion will retry until the element contains the text or timeout.
-    /// Whitespace is normalized in both the element text and the expected string
-    /// before comparison (runs of whitespace, including newlines, collapse to
-    /// single spaces), matching upstream Playwright — so multi-line rendered
-    /// text matches a single-line expectation. Use
-    /// [`to_contain_text_regex`](Self::to_contain_text_regex) to match the raw
-    /// text.
+    /// # Errors
     ///
-    /// See: <https://playwright.dev/docs/test-assertions#locator-assertions-to-contain-text>
+    /// As for [`to_have_text`](Self::to_have_text).
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-contain-text>
     pub async fn to_contain_text(self, expected: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-        let expected = normalize_whitespace(expected);
-
-        loop {
-            let actual_text = self.locator.inner_text().await?;
-            let actual = normalize_whitespace(&actual_text);
-
-            // Check if condition matches (with negation support)
-            let matches = if self.negate {
-                !actual.contains(&expected)
-            } else {
-                actual.contains(&expected)
-            };
-
-            if matches {
-                return Ok(());
-            }
-
-            // Check timeout
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' NOT to contain text '{}', but it did after {:?}",
-                        selector, expected, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' to contain text '{}', but had '{}' after {:?}",
-                        selector, expected, actual, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            // Wait before next poll
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        let message = format!("to contain text '{expected}'");
+        let text = ExpectedText::string(expected).substring().normalized();
+        self.to_have_text_matching(text, &message).await
     }
 
-    /// Asserts that the element's text contains a substring matching the regex pattern.
+    /// Asserts that `pattern` matches somewhere in the element's text.
+    /// Otherwise like [`to_have_text_regex`](Self::to_have_text_regex).
     ///
-    /// This assertion will retry until the element contains the pattern or timeout.
+    /// # Errors
+    ///
+    /// As for [`to_have_attribute_regex`](Self::to_have_attribute_regex).
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-contain-text>
     pub async fn to_contain_text_regex(self, pattern: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-        let re = regex::Regex::new(pattern)
-            .map_err(|e| crate::error::Error::InvalidArgument(format!("Invalid regex: {}", e)))?;
-
-        loop {
-            let actual_text = self.locator.inner_text().await?;
-            let actual = actual_text.trim();
-
-            // Check if condition matches (with negation support)
-            let matches = if self.negate {
-                !re.is_match(actual)
-            } else {
-                re.is_match(actual)
-            };
-
-            if matches {
-                return Ok(());
-            }
-
-            // Check timeout
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' NOT to contain pattern '{}', but it did after {:?}",
-                        selector, pattern, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' to contain pattern '{}', but had '{}' after {:?}",
-                        selector, pattern, actual, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            // Wait before next poll
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        let message = format!("to contain text matching '{pattern}'");
+        let text = ExpectedText::pattern(pattern)?.substring().normalized();
+        self.to_have_text_matching(text, &message).await
     }
 
-    /// Asserts that the input element has the specified value.
+    async fn to_have_text_matching(self, text: ExpectedText, expected: &str) -> Result<()> {
+        let options = FrameExpectOptions {
+            use_inner_text: self.use_inner_text,
+            ..FrameExpectOptions::expected_text(text)
+        };
+        self.frame_expect("to.have.text", options, expected).await
+    }
+
+    /// Asserts that the input, textarea, or select element (or the control
+    /// a label names) has the value `expected`.
     ///
-    /// This assertion will retry until the input has the exact value or timeout.
+    /// The Playwright server retries the check until it holds or the timeout
+    /// expires.
     ///
-    /// See: <https://playwright.dev/docs/test-assertions#locator-assertions-to-have-value>
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first, and
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) when the
+    /// locator matches more than one element.
+    /// The locator matching an element of another kind is also
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed).
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-have-value>
     pub async fn to_have_value(self, expected: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-
-        loop {
-            let actual = self.locator.input_value(None).await?;
-
-            // Check if condition matches (with negation support)
-            let matches = if self.negate {
-                actual != expected
-            } else {
-                actual == expected
-            };
-
-            if matches {
-                return Ok(());
-            }
-
-            // Check timeout
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected input '{}' NOT to have value '{}', but it did after {:?}",
-                        selector, expected, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected input '{}' to have value '{}', but had '{}' after {:?}",
-                        selector, expected, actual, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            // Wait before next poll
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        let message = format!("to have value '{expected}'");
+        let options = FrameExpectOptions::expected_text(ExpectedText::string(expected));
+        self.frame_expect("to.have.value", options, &message).await
     }
 
-    /// Asserts that the input element's value matches the specified regex pattern.
+    /// Asserts that the element's value matches `pattern`, run in the page
+    /// as a JavaScript regular expression. Otherwise like
+    /// [`to_have_value`](Self::to_have_value).
     ///
-    /// This assertion will retry until the input value matches the pattern or timeout.
+    /// # Errors
+    ///
+    /// As for [`to_have_value`](Self::to_have_value), and for the pattern
+    /// as for [`to_have_attribute_regex`](Self::to_have_attribute_regex).
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-have-value>
     pub async fn to_have_value_regex(self, pattern: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-        let re = regex::Regex::new(pattern)
-            .map_err(|e| crate::error::Error::InvalidArgument(format!("Invalid regex: {}", e)))?;
-
-        loop {
-            let actual = self.locator.input_value(None).await?;
-
-            // Check if condition matches (with negation support)
-            let matches = if self.negate {
-                !re.is_match(&actual)
-            } else {
-                re.is_match(&actual)
-            };
-
-            if matches {
-                return Ok(());
-            }
-
-            // Check timeout
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected input '{}' NOT to match pattern '{}', but it did after {:?}",
-                        selector, pattern, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected input '{}' to match pattern '{}', but had '{}' after {:?}",
-                        selector, pattern, actual, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            // Wait before next poll
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        let message = format!("to have value matching '{pattern}'");
+        let options = FrameExpectOptions::expected_text(ExpectedText::pattern(pattern)?);
+        self.frame_expect("to.have.value", options, &message).await
     }
 
     /// Asserts that the element is enabled.
@@ -705,8 +541,9 @@ impl Expectation {
     /// [`Error::InvalidArgument`](crate::Error::InvalidArgument) for a leading
     /// flag other than `i`, `s`, or `m`, and for Rust regex syntax JavaScript
     /// would read as something else: `\A`, `\z`, `\a`, `\p{..}`, `\P{..}`,
-    /// `\x{..}`, `\u{..}`, `\b{..}`, and a nested class or set operator
-    /// inside a class (`[[:alpha:]]`, `[a-z&&b]`).
+    /// `\x{..}`, `\u{..}`, `\b{..}`, `\U`, `\<`, `\>`, a class that opens
+    /// with `]` (`[]a]`, `[^]]`), and a nested class or set operator inside
+    /// a class (`[[:alpha:]]`, `[a-z&&b]`).
     /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
     /// timeout passes first, and
     /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) for a pattern
@@ -728,8 +565,7 @@ impl Expectation {
     ) -> Result<()> {
         let options = FrameExpectOptions {
             expression_arg: Some(name.into()),
-            expected_text: Some(vec![text]),
-            ..Default::default()
+            ..FrameExpectOptions::expected_text(text)
         };
         self.frame_expect("to.have.attribute.value", options, expected)
             .await
@@ -752,195 +588,110 @@ impl Expectation {
             .map_err(|error| with_expectation(error, selector, self.negate, expected))
     }
 
-    /// Asserts that the element has exactly the specified `class` attribute string.
+    /// Asserts that the element's `class` attribute is exactly `expected`,
+    /// whitespace included. A missing attribute reads as empty.
     ///
-    /// Mirrors Playwright's string-form behavior: the element's full `class` attribute
-    /// (whitespace-trimmed) must equal `expected`. To match against a regex, use
-    /// [`to_have_class_regex`](Self::to_have_class_regex).
+    /// The Playwright server retries the check until it holds or the timeout
+    /// expires.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first, and
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) when the
+    /// locator matches more than one element.
     ///
     /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-have-class>
     pub async fn to_have_class(self, expected: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-
-        loop {
-            let actual = self
-                .locator
-                .get_attribute("class")
-                .await?
-                .unwrap_or_default();
-            let actual_trimmed = actual.trim();
-
-            let matched = actual_trimmed == expected;
-            let matches = if self.negate { !matched } else { matched };
-
-            if matches {
-                return Ok(());
-            }
-
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' NOT to have class '{}', but it did after {:?}",
-                        selector, expected, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' to have class '{}', but had '{}' after {:?}",
-                        selector, expected, actual_trimmed, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            tokio::time::sleep(self.poll_interval).await;
-        }
+        let message = format!("to have class '{expected}'");
+        let options = FrameExpectOptions::expected_text(ExpectedText::string(expected));
+        self.frame_expect("to.have.class", options, &message).await
     }
 
-    /// Asserts that the element's `class` attribute matches the specified regex pattern.
-    pub async fn to_have_class_regex(self, pattern: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-        let re = regex::Regex::new(pattern)
-            .map_err(|e| crate::error::Error::InvalidArgument(format!("Invalid regex: {}", e)))?;
-
-        loop {
-            let actual = self
-                .locator
-                .get_attribute("class")
-                .await?
-                .unwrap_or_default();
-
-            let matched = re.is_match(&actual);
-            let matches = if self.negate { !matched } else { matched };
-
-            if matches {
-                return Ok(());
-            }
-
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' class NOT to match pattern '{}', but it did after {:?}",
-                        selector, pattern, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' class to match pattern '{}', but had '{}' after {:?}",
-                        selector, pattern, actual, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            tokio::time::sleep(self.poll_interval).await;
-        }
-    }
-
-    /// Asserts that the element has the given computed CSS property value.
+    /// Asserts that the element's `class` attribute matches `pattern`, run
+    /// in the page as a JavaScript regular expression. Otherwise like
+    /// [`to_have_class`](Self::to_have_class).
     ///
-    /// The value is read via `getComputedStyle(element).getPropertyValue(name)`, so
-    /// browser-normalized representations apply (e.g. `rgb(255, 0, 0)` rather than
-    /// `red`, `400` for `font-weight: bold`).
+    /// # Errors
+    ///
+    /// As for [`to_have_attribute_regex`](Self::to_have_attribute_regex).
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-have-class>
+    pub async fn to_have_class_regex(self, pattern: &str) -> Result<()> {
+        let message = format!("to have class matching '{pattern}'");
+        let options = FrameExpectOptions::expected_text(ExpectedText::pattern(pattern)?);
+        self.frame_expect("to.have.class", options, &message).await
+    }
+
+    /// Asserts that the element's computed CSS property `name` is `value`,
+    /// as `getComputedStyle` reports it (`rgb(255, 0, 0)` for `red`).
+    ///
+    /// The Playwright server retries the check until it holds or the timeout
+    /// expires.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::AssertionTimeout`](crate::Error::AssertionTimeout) when the
+    /// timeout passes first, and
+    /// [`Error::AssertionFailed`](crate::Error::AssertionFailed) when the
+    /// locator matches more than one element.
     ///
     /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-have-css>
     pub async fn to_have_css(self, name: &str, value: &str) -> Result<()> {
-        self.to_have_css_inner(name, value, None).await
+        let message = format!("to have CSS '{name}' = '{value}'");
+        self.to_have_css_matching(name, ExpectedText::string(value), None, &message)
+            .await
     }
 
-    /// Asserts the computed CSS of a **pseudo-element** matches `value`.
-    /// `pseudo` is `"before"` or `"after"` as in Playwright's other clients;
-    /// the CSS spelling `"::before"` works too. Otherwise like
+    /// Asserts the computed CSS of the element's `before` or `after`
+    /// pseudo-element, named bare or in CSS spelling (`"::before"`).
+    /// Otherwise like [`to_have_css`](Self::to_have_css). Read another
+    /// pseudo-element, such as `::marker`, with
+    /// [`Locator::evaluate`](crate::protocol::Locator::evaluate) and
+    /// `getComputedStyle`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidArgument`](crate::Error::InvalidArgument) for any other
+    /// pseudo-element, and otherwise as for
     /// [`to_have_css`](Self::to_have_css).
     ///
     /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-have-css>
     pub async fn to_have_css_pseudo(self, name: &str, value: &str, pseudo: &str) -> Result<()> {
-        self.to_have_css_inner(name, value, Some(pseudo)).await
+        let pseudo = css_pseudo(pseudo)?;
+        let message = format!("to have CSS '{name}' = '{value}' on ::{pseudo}");
+        self.to_have_css_matching(name, ExpectedText::string(value), Some(pseudo), &message)
+            .await
     }
 
-    async fn to_have_css_inner(self, name: &str, value: &str, pseudo: Option<&str>) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-        let getter = match pseudo {
-            Some(p) => format!(
-                "getComputedStyle(el, {})",
-                serde_json::to_string(&pseudo_element(p)).unwrap()
-            ),
-            None => "getComputedStyle(el)".to_string(),
-        };
-        let expr = format!(
-            "(el) => {}.getPropertyValue({})",
-            getter,
-            serde_json::to_string(name).unwrap()
-        );
-
-        loop {
-            let actual: String = self.locator.evaluate(&expr, ()).await?;
-
-            let matched = actual == value;
-            let matches = if self.negate { !matched } else { matched };
-
-            if matches {
-                return Ok(());
-            }
-
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' NOT to have CSS '{}'='{}', but it did after {:?}",
-                        selector, name, value, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' to have CSS '{}'='{}', but had '{}' after {:?}",
-                        selector, name, value, actual, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            tokio::time::sleep(self.poll_interval).await;
-        }
-    }
-
-    /// Asserts that the element's computed CSS property matches the specified regex pattern.
+    /// Asserts that the element's computed CSS property `name` matches
+    /// `pattern`, run in the page as a JavaScript regular expression.
+    /// Otherwise like [`to_have_css`](Self::to_have_css).
+    ///
+    /// # Errors
+    ///
+    /// As for [`to_have_attribute_regex`](Self::to_have_attribute_regex).
+    ///
+    /// See: <https://playwright.dev/docs/api/class-locatorassertions#locator-assertions-to-have-css>
     pub async fn to_have_css_regex(self, name: &str, pattern: &str) -> Result<()> {
-        let start = std::time::Instant::now();
-        let selector = self.locator.selector().to_string();
-        let re = regex::Regex::new(pattern)
-            .map_err(|e| crate::error::Error::InvalidArgument(format!("Invalid regex: {}", e)))?;
-        let expr = format!(
-            "(el) => getComputedStyle(el).getPropertyValue({})",
-            serde_json::to_string(name).unwrap()
-        );
+        let message = format!("to have CSS '{name}' matching '{pattern}'");
+        self.to_have_css_matching(name, ExpectedText::pattern(pattern)?, None, &message)
+            .await
+    }
 
-        loop {
-            let actual: String = self.locator.evaluate(&expr, ()).await?;
-
-            let matched = re.is_match(&actual);
-            let matches = if self.negate { !matched } else { matched };
-
-            if matches {
-                return Ok(());
-            }
-
-            if start.elapsed() >= self.timeout {
-                let message = if self.negate {
-                    format!(
-                        "Expected element '{}' CSS '{}' NOT to match pattern '{}', but it did after {:?}",
-                        selector, name, pattern, self.timeout
-                    )
-                } else {
-                    format!(
-                        "Expected element '{}' CSS '{}' to match pattern '{}', but had '{}' after {:?}",
-                        selector, name, pattern, actual, self.timeout
-                    )
-                };
-                return Err(crate::error::Error::AssertionTimeout(message));
-            }
-
-            tokio::time::sleep(self.poll_interval).await;
-        }
+    async fn to_have_css_matching(
+        self,
+        name: &str,
+        text: ExpectedText,
+        pseudo: Option<&'static str>,
+        expected: &str,
+    ) -> Result<()> {
+        let options = FrameExpectOptions {
+            expression_arg: Some(name.into()),
+            pseudo,
+            ..FrameExpectOptions::expected_text(text)
+        };
+        self.frame_expect("to.have.css", options, expected).await
     }
 
     /// Asserts that the locator resolves to exactly `count` matching elements.
@@ -1772,24 +1523,5 @@ mod tests {
         // Verify default timeout and poll interval constants
         assert_eq!(DEFAULT_ASSERTION_TIMEOUT, Duration::from_secs(5));
         assert_eq!(DEFAULT_POLL_INTERVAL, Duration::from_millis(100));
-    }
-
-    #[test]
-    fn test_normalize_whitespace_collapses_runs_and_trims() {
-        assert_eq!(
-            normalize_whitespace("Scan\n→\nGroup\n→\nName"),
-            "Scan → Group → Name"
-        );
-        assert_eq!(normalize_whitespace("  Hello \t  world \n"), "Hello world");
-        assert_eq!(normalize_whitespace("already normal"), "already normal");
-        assert_eq!(normalize_whitespace("   "), "");
-        assert_eq!(normalize_whitespace(""), "");
-    }
-
-    #[test]
-    fn pseudo_element_takes_the_bare_name_or_the_css_spelling() {
-        assert_eq!(pseudo_element("before"), "::before");
-        assert_eq!(pseudo_element("::after"), "::after");
-        assert_eq!(pseudo_element(":before"), ":before");
     }
 }
