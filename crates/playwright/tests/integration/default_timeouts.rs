@@ -1,6 +1,9 @@
 use crate::test_server::TestServer;
 use futures_util::future::{LocalBoxFuture, join_all};
-use playwright_rs::protocol::{DragToOptions, Page, PressSequentiallyOptions};
+use playwright_rs::protocol::{
+    AriaSnapshotOptions, ClickOptions, DragToOptions, Page, PressSequentiallyOptions,
+    ScreenshotOptions, WaitForFunctionOptions,
+};
 use playwright_rs::{Error, FilePayload, Result};
 use std::fmt::Debug;
 use std::future::Future;
@@ -184,21 +187,9 @@ async fn a_pages_default_timeout_reaches_the_calls_given_no_timeout() {
             call(page.drag_and_drop("#missing", "#gone", forced)),
         ),
     ];
-    let (names, pending): (Vec<_>, Vec<_>) = calls.into_iter().unzip();
-    let outcomes = join_all(
-        pending
-            .into_iter()
-            .map(|call| tokio::time::timeout(OUTER_LIMIT, call)),
-    )
-    .await;
+    let wrong = calls_not_timed_out_at(calls, 50).await;
     browser.close().await.ok();
 
-    let wrong: Vec<String> = names
-        .iter()
-        .zip(&outcomes)
-        .filter(|(_, outcome)| !timed_out_at(outcome, 50))
-        .map(|(name, outcome)| format!("{name}: {outcome:?}"))
-        .collect();
     assert_eq!(wrong, Vec::<String>::new());
 }
 
@@ -212,6 +203,191 @@ async fn a_context_default_timeout_reaches_a_getter_on_a_page_already_open() {
     browser.close().await.ok();
 
     assert_timed_out_at(&outcome, 50);
+}
+
+#[tokio::test]
+async fn a_pages_default_timeout_reaches_an_element_handles_waits() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content(r#"<div id="hidden" style="display: none">x</div>"#, None)
+        .await
+        .expect("set content");
+    let hidden = page
+        .query_selector("#hidden")
+        .await
+        .expect("query")
+        .expect("the element is in the DOM");
+    page.set_default_timeout(50.0).await;
+    let untimed = ScreenshotOptions::builder().build();
+
+    let calls: Vec<(&str, LocalBoxFuture<Result<()>>)> = vec![
+        ("screenshot", call(hidden.screenshot(None))),
+        ("screenshot with options", call(hidden.screenshot(untimed))),
+        (
+            "scroll_into_view_if_needed",
+            call(hidden.scroll_into_view_if_needed()),
+        ),
+        (
+            "wait_for_element_state",
+            call(hidden.wait_for_element_state("visible", None)),
+        ),
+        (
+            "wait_for_element_state given NaN",
+            call(hidden.wait_for_element_state("visible", Some(f64::NAN))),
+        ),
+    ];
+    let wrong = calls_not_timed_out_at(calls, 50).await;
+    browser.close().await.ok();
+
+    assert_eq!(wrong, Vec::<String>::new());
+}
+
+/// A screenshot waits for the page's fonts, and a font served by a socket
+/// that never answers keeps them loading for as long as the socket lives.
+async fn stall_fonts(page: &Page) -> std::net::TcpListener {
+    let silent = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let font = format!("http://{}/font.woff2", silent.local_addr().expect("addr"));
+    page.evaluate::<()>(
+        "(url) => { const face = new FontFace('never', `url(${url})`); \
+         document.fonts.add(face); face.load().catch(() => {}); }",
+        font,
+    )
+    .await
+    .expect("start loading a font");
+    silent
+}
+
+#[tokio::test]
+async fn a_pages_default_timeout_bounds_a_page_screenshot() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    let _silent = stall_fonts(&page).await;
+    page.set_default_timeout(50.0).await;
+    let untimed = ScreenshotOptions::builder().build();
+    let nan = ScreenshotOptions::builder().timeout(f64::NAN).build();
+
+    let calls: Vec<(&str, LocalBoxFuture<Result<()>>)> = vec![
+        ("screenshot", call(page.screenshot(None))),
+        ("screenshot with options", call(page.screenshot(untimed))),
+        ("screenshot given NaN", call(page.screenshot(nan))),
+    ];
+    let wrong = calls_not_timed_out_at(calls, 50).await;
+    browser.close().await.ok();
+
+    assert_eq!(wrong, Vec::<String>::new());
+}
+
+/// The locator form spends part of its timeout finding the element, so the
+/// driver's message names what was left, not the whole 50 ms.
+#[cfg(feature = "screenshot-diff")]
+#[tokio::test]
+async fn a_screenshot_assertions_timeout_bounds_its_capture() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    let _silent = stall_fonts(&page).await;
+    let dir = tempfile::TempDir::new().expect("temp dir");
+    let limit = Duration::from_millis(50);
+    let of_page = playwright_rs::expect_page(&page).with_timeout(limit);
+    let of_locator = playwright_rs::expect(page.locator("body")).with_timeout(limit);
+
+    let (on_page, on_locator) = tokio::join!(
+        tokio::time::timeout(
+            OUTER_LIMIT,
+            of_page.to_have_screenshot(dir.path().join("page.png"), None)
+        ),
+        tokio::time::timeout(
+            OUTER_LIMIT,
+            of_locator.to_have_screenshot(dir.path().join("body.png"), None)
+        ),
+    );
+    browser.close().await.ok();
+
+    assert_timed_out_at(&on_page, 50);
+    assert!(
+        matches!(on_locator, Ok(Err(Error::Timeout(_)))),
+        "{on_locator:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_per_call_timeout_that_is_not_a_duration_gives_way_to_the_default() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_default_timeout(50.0).await;
+    let missing = page.locator("#missing");
+    let click = |ms: f64| call(missing.click(ClickOptions::builder().timeout(ms).build()));
+    let nan_drag = DragToOptions::builder().timeout(f64::NAN).build();
+    let nan_wait = WaitForFunctionOptions::default().timeout(f64::NAN);
+    let nan_aria = AriaSnapshotOptions::default().timeout(f64::NAN);
+
+    let calls: Vec<(&str, LocalBoxFuture<Result<()>>)> = vec![
+        ("click given NaN", click(f64::NAN)),
+        ("click given negative infinity", click(f64::NEG_INFINITY)),
+        ("click given a negative", click(-1.0)),
+        (
+            "drag_and_drop given NaN",
+            call(page.drag_and_drop("#missing", "#gone", nan_drag)),
+        ),
+        (
+            "wait_for_function given NaN",
+            call(page.wait_for_function("() => false", nan_wait)),
+        ),
+        (
+            "aria_snapshot given NaN",
+            call(missing.aria_snapshot(nan_aria)),
+        ),
+    ];
+    let wrong = calls_not_timed_out_at(calls, 50).await;
+    browser.close().await.ok();
+
+    assert_eq!(wrong, Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_timeout_of_positive_infinity_means_no_timeout() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content(
+        "<button id='first' hidden>first</button><button id='second' hidden>second</button>",
+        None,
+    )
+    .await
+    .expect("set content");
+    let show_later =
+        "(id) => { setTimeout(() => document.getElementById(id).hidden = false, 300); }";
+    page.set_default_timeout(50.0).await;
+
+    page.evaluate::<()>(show_later, "first")
+        .await
+        .expect("schedule");
+    let forever = ClickOptions::builder().timeout(f64::INFINITY).build();
+    let per_call = tokio::time::timeout(OUTER_LIMIT, page.locator("#first").click(forever)).await;
+
+    page.set_default_timeout(f64::INFINITY).await;
+    page.evaluate::<()>(show_later, "second")
+        .await
+        .expect("schedule");
+    let by_default = tokio::time::timeout(OUTER_LIMIT, page.locator("#second").click(None)).await;
+    browser.close().await.ok();
+
+    assert!(matches!(per_call, Ok(Ok(()))), "per call: {per_call:?}");
+    assert!(matches!(by_default, Ok(Ok(()))), "default: {by_default:?}");
+}
+
+/// Runs the calls together, each under [`OUTER_LIMIT`], and names each one
+/// that did not end with the driver's timeout at `ms`.
+async fn calls_not_timed_out_at(
+    calls: Vec<(&str, LocalBoxFuture<'_, Result<()>>)>,
+    ms: u32,
+) -> Vec<String> {
+    let (names, pending): (Vec<_>, Vec<_>) = calls.into_iter().unzip();
+    let outcomes = join_all(
+        pending
+            .into_iter()
+            .map(|call| tokio::time::timeout(OUTER_LIMIT, call)),
+    )
+    .await;
+    names
+        .iter()
+        .zip(&outcomes)
+        .filter(|(_, outcome)| !timed_out_at(outcome, ms))
+        .map(|(name, outcome)| format!("{name}: {outcome:?}"))
+        .collect()
 }
 
 fn call<'a, T>(f: impl Future<Output = Result<T>> + 'a) -> LocalBoxFuture<'a, Result<()>> {

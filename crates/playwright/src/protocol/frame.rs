@@ -10,6 +10,7 @@ use crate::protocol::expect_options::{
 };
 use crate::protocol::page::{GotoOptions, Response, WaitUntil};
 use crate::protocol::serialize_argument;
+use crate::protocol::timeout_settings::{timeout_or, with_timeout_or};
 use crate::server::channel::Channel;
 use crate::server::channel_owner::{ChannelOwner, ChannelOwnerImpl, ParentOrConnection};
 use crate::server::connection::ConnectionExt;
@@ -157,7 +158,7 @@ impl Frame {
 
     /// The timeout sent for an action given none: the page's default, which
     /// `set_default_timeout` on the page or its context sets.
-    fn default_timeout_ms(&self) -> f64 {
+    pub(crate) fn default_timeout_ms(&self) -> f64 {
         self.page()
             .map_or(crate::DEFAULT_TIMEOUT_MS, |page| page.default_timeout_ms())
     }
@@ -366,7 +367,7 @@ impl Frame {
         // Always send a timeout: the driver treats an absent one as "no
         // deadline at all", not as its own default. An unset option falls
         // back to the page's configured default, like every other wait.
-        let timeout = options.timeout.unwrap_or_else(|| self.default_timeout_ms());
+        let timeout = timeout_or(options.timeout, || self.default_timeout_ms());
 
         let mut params = serde_json::json!({
             "expression": expression,
@@ -1566,8 +1567,7 @@ impl Frame {
         target_selector: &str,
         options: Option<crate::protocol::DragToOptions>,
     ) -> Result<()> {
-        let mut options = options.unwrap_or_default();
-        options.timeout = options.timeout.or_else(|| Some(self.default_timeout_ms()));
+        let options = with_timeout_or(options, || self.default_timeout_ms());
         let mut params = serde_json::json!({
             "source": source_selector,
             "target": target_selector,
@@ -2101,9 +2101,9 @@ impl Frame {
         selector: &str,
         options: Option<&crate::protocol::AriaSnapshotOptions>,
     ) -> Result<String> {
-        let timeout = options
-            .and_then(|o| o.timeout)
-            .unwrap_or_else(|| self.default_timeout_ms());
+        let timeout = timeout_or(options.and_then(|o| o.timeout), || {
+            self.default_timeout_ms()
+        });
         self.aria_snapshot_raw(selector, timeout, options).await
     }
 
@@ -2143,9 +2143,9 @@ impl Frame {
         selector: &str,
         options: Option<&crate::protocol::AriaSnapshotOptions>,
     ) -> Result<serde_json::Value> {
-        let timeout = options
-            .and_then(|o| o.timeout)
-            .unwrap_or_else(|| self.default_timeout_ms());
+        let timeout = timeout_or(options.and_then(|o| o.timeout), || {
+            self.default_timeout_ms()
+        });
         self.aria_snapshot_json_raw(selector, timeout, options)
             .await
     }

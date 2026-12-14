@@ -303,8 +303,10 @@ impl Page {
     ///
     /// The timeout applies to actions such as `click`, `fill`, `locator.wait_for`, etc.,
     /// and to navigations when no navigation timeout is set. It takes priority
-    /// over the context's default. Pass `0` to disable timeouts. A NaN, infinite, or negative value is ignored and
-    /// the earlier setting stays.
+    /// over the context's default. Pass `0` to disable timeouts. Positive infinity
+    /// means no timeout too. A NaN or a negative value is ignored and the
+    /// earlier setting stays. A call given such a timeout of its own
+    /// uses this default instead.
     ///
     /// The value is kept on the client and applied to every later call that
     /// takes a timeout and is given none, which is how upstream's bindings
@@ -325,8 +327,9 @@ impl Page {
     /// The timeout applies to navigation actions such as `goto`, `reload`,
     /// `go_back`, and `go_forward`, and takes priority over
     /// [`set_default_timeout`](Self::set_default_timeout). Pass `0` to disable
-    /// timeouts. A NaN, infinite, or negative value is ignored and
-    /// the earlier setting stays.
+    /// timeouts. Positive infinity
+    /// means no timeout too. A NaN or a negative value is ignored and the
+    /// earlier setting stays.
     ///
     /// # Arguments
     ///

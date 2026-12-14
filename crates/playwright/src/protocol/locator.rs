@@ -57,38 +57,9 @@
 
 use crate::error::Result;
 use crate::protocol::Frame;
+use crate::protocol::timeout_settings::{HasTimeout, timeout_or, with_timeout_or};
 use serde::Deserialize;
 
-/// Trait for action option structs that have an optional timeout field.
-/// Used by `Locator::with_timeout` to inject the page's default timeout.
-pub(crate) trait HasTimeout {
-    fn timeout_ref(&self) -> &Option<f64>;
-    fn timeout_ref_mut(&mut self) -> &mut Option<f64>;
-}
-
-macro_rules! impl_has_timeout {
-    ($($ty:ty),+ $(,)?) => {
-        $(impl HasTimeout for $ty {
-            fn timeout_ref(&self) -> &Option<f64> { &self.timeout }
-            fn timeout_ref_mut(&mut self) -> &mut Option<f64> { &mut self.timeout }
-        })+
-    };
-}
-
-impl_has_timeout!(
-    crate::protocol::WaitForFunctionOptions,
-    crate::protocol::ClickOptions,
-    crate::protocol::FillOptions,
-    crate::protocol::PressOptions,
-    crate::protocol::CheckOptions,
-    crate::protocol::HoverOptions,
-    crate::protocol::SelectOptions,
-    crate::protocol::ScreenshotOptions,
-    crate::protocol::TapOptions,
-    crate::protocol::DragToOptions,
-    crate::protocol::DropOptions,
-    crate::protocol::WaitForOptions,
-);
 use std::sync::Arc;
 
 /// The bounding box of an element in pixels.
@@ -1319,13 +1290,10 @@ impl Locator {
             .map_err(|e| self.wrap_error_with_selector(e))
     }
 
-    /// Ensures an options struct has the page's default timeout when none is explicitly set.
+    /// Ensures an options struct has a timeout: its own when that is a
+    /// duration, else the page's default.
     fn with_timeout<T: HasTimeout + Default>(&self, options: Option<T>) -> T {
-        let mut opts = options.unwrap_or_default();
-        if opts.timeout_ref().is_none() {
-            *opts.timeout_ref_mut() = Some(self.page.default_timeout_ms());
-        }
-        opts
+        with_timeout_or(options, || self.page.default_timeout_ms())
     }
 
     /// Wraps an error with selector context for better error messages.
@@ -1708,10 +1676,13 @@ impl Locator {
     /// Returns `None` when the element has `display: none` or is otherwise not part of
     /// the layout.
     ///
+    /// It takes no timeout: on a page that cannot answer, such as one blocked
+    /// by an open dialog, it returns when the page does.
+    ///
     /// # Errors
     ///
     /// Returns an error if:
-    /// - The element is not found within the timeout
+    /// - The element is not found
     /// - The protocol call fails
     ///
     /// See: <https://playwright.dev/docs/api/class-locator#locator-bounding-box>
@@ -1753,8 +1724,8 @@ impl Locator {
         &self,
         options: impl Into<Option<crate::protocol::ScreenshotOptions>>,
     ) -> Result<Vec<u8>> {
-        let mut options = self.with_timeout(options.into());
-        let timeout = options.timeout.unwrap_or(crate::DEFAULT_TIMEOUT_MS);
+        let mut options = options.into().unwrap_or_default();
+        let timeout = timeout_or(options.timeout, || self.page.default_timeout_ms());
         let started = std::time::Instant::now();
         // Wait for the element as every locator action does, then take the
         // screenshot within what is left of the same deadline.

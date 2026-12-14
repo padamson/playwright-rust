@@ -13,7 +13,8 @@
 
 /// Serializes an option-struct `timeout` field, emitting the crate default
 /// when unset. Playwright 1.56.1+ requires the field to be present on action
-/// calls, so unlike other option fields `timeout` is never skipped. Used via
+/// calls, so unlike other option fields `timeout` is never skipped. The
+/// callers fill in the page's default first, so the crate's is a backstop. Used via
 /// `#[serde(serialize_with = "crate::protocol::serialize_timeout_or_default")]`.
 pub(crate) fn serialize_timeout_or_default<S>(
     timeout: &Option<f64>,
@@ -84,7 +85,7 @@ pub mod screenshot;
 pub mod select_option;
 pub mod selectors;
 pub mod tap;
-mod timeout_settings;
+pub(crate) mod timeout_settings;
 pub mod touchscreen;
 pub mod tracing;
 pub mod video;

@@ -1,5 +1,6 @@
 use super::{Page, ScreencastFrameHandler, ScreencastFrameHandlerFuture};
 use crate::error::Result;
+use crate::protocol::timeout_settings::with_timeout_or;
 use crate::server::channel_owner::ChannelOwner;
 use crate::server::connection::ConnectionExt;
 use base64::Engine;
@@ -17,16 +18,8 @@ impl Page {
         &self,
         options: impl Into<Option<crate::protocol::ScreenshotOptions>>,
     ) -> Result<Vec<u8>> {
-        let options = options.into();
-        let params = if let Some(opts) = options {
-            opts.to_json()
-        } else {
-            // Default to PNG with required timeout
-            serde_json::json!({
-                "type": "png",
-                "timeout": crate::DEFAULT_TIMEOUT_MS
-            })
-        };
+        let options = with_timeout_or(options.into(), || self.default_timeout_ms());
+        let params = options.to_json();
 
         #[derive(Deserialize)]
         struct ScreenshotResponse {
@@ -206,14 +199,9 @@ impl Page {
         &self,
         options: impl Into<Option<crate::protocol::AriaSnapshotOptions>>,
     ) -> Result<String> {
-        let options = options.into();
-        let frame = self.main_frame().await?;
-        let timeout = options
-            .as_ref()
-            .and_then(|o| o.timeout)
-            .unwrap_or_else(|| self.default_timeout_ms());
-        frame
-            .aria_snapshot_raw("body", timeout, options.as_ref())
+        self.main_frame()
+            .await?
+            .locator_aria_snapshot("body", options.into().as_ref())
             .await
     }
 
@@ -231,14 +219,9 @@ impl Page {
         &self,
         options: impl Into<Option<crate::protocol::AriaSnapshotOptions>>,
     ) -> Result<serde_json::Value> {
-        let options = options.into();
-        let frame = self.main_frame().await?;
-        let timeout = options
-            .as_ref()
-            .and_then(|o| o.timeout)
-            .unwrap_or_else(|| self.default_timeout_ms());
-        frame
-            .aria_snapshot_json_raw("body", timeout, options.as_ref())
+        self.main_frame()
+            .await?
+            .locator_aria_snapshot_json("body", options.into().as_ref())
             .await
     }
 

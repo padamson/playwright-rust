@@ -22,13 +22,11 @@ fn departures() -> Vec<Departure> {
     vec![
         Departure {
             case: "bounding_box",
-            why: "queries without waiting or strict mode, with a hard-coded 30 s, and \
-                  never disposes the handle",
+            why: "queries without waiting or strict mode, and never disposes the handle",
             rust: vec![
                 json!({"guid": "frame#1", "method": "querySelector",
                        "params": {"selector": "#box"}}),
-                json!({"guid": "handle#1", "method": "boundingBox", "params": {},
-                       "timeout": 30000}),
+                json!({"guid": "handle#1", "method": "boundingBox", "params": {}}),
             ],
         },
         Departure {

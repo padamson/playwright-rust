@@ -721,15 +721,12 @@ impl Expectation {
             let _ = self.locator.evaluate_js(DISABLE_ANIMATIONS_JS).await;
         }
 
-        // Build screenshot options with mask support
-        let screenshot_opts = if let Some(ref mask_locators) = opts.mask {
-            // Inject mask overlays before capturing
+        // Inject mask overlays if specified
+        if let Some(ref mask_locators) = opts.mask {
             let mask_js = build_mask_js(mask_locators);
             let _ = self.locator.evaluate_js(&mask_js).await;
-            None
-        } else {
-            None
-        };
+        }
+        let capture = capture_options(self.timeout);
 
         compare_screenshot(
             &opts,
@@ -737,7 +734,7 @@ impl Expectation {
             self.timeout,
             self.poll_interval,
             self.negate,
-            || async { self.locator.screenshot(screenshot_opts.clone()).await },
+            || async { self.locator.screenshot(capture.clone()).await },
         )
         .await
     }
@@ -1095,16 +1092,30 @@ impl PageExpectation {
             let _ = self.page.evaluate_expression(&mask_js).await;
         }
 
+        let capture = capture_options(self.timeout);
+
         compare_screenshot(
             &opts,
             baseline_path,
             self.timeout,
             DEFAULT_POLL_INTERVAL,
             self.negate,
-            || async { self.page.screenshot(None).await },
+            || async { self.page.screenshot(capture.clone()).await },
         )
         .await
     }
+}
+
+/// What each capture of a screenshot assertion is taken with: the assertion's
+/// timeout, so a capture that stalls ends when the assertion would.
+#[cfg(feature = "screenshot-diff")]
+fn capture_options(timeout: Duration) -> Option<crate::protocol::ScreenshotOptions> {
+    let ms = crate::protocol::timeout_settings::capture_timeout(timeout)?;
+    Some(
+        crate::protocol::ScreenshotOptions::builder()
+            .timeout(ms)
+            .build(),
+    )
 }
 
 /// Core screenshot comparison logic shared by Locator and Page assertions.

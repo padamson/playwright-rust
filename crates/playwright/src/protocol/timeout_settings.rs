@@ -51,6 +51,81 @@ impl TimeoutSettings {
     }
 }
 
+/// The timeout a call sends: its own, else `default`. One that is not a
+/// duration (see [`as_timeout`]) gives way to `default`.
+pub(crate) fn timeout_or(per_call: Option<f64>, default: impl FnOnce() -> f64) -> f64 {
+    match per_call {
+        Some(ms) => as_timeout(ms).unwrap_or_else(|| {
+            tracing::warn!(ms, "ignoring a timeout that is not a duration");
+            default()
+        }),
+        None => default(),
+    }
+}
+
+/// `options`, or their defaults, with the timeout [`timeout_or`] gives.
+pub(crate) fn with_timeout_or<T: HasTimeout + Default>(
+    options: Option<T>,
+    default: impl FnOnce() -> f64,
+) -> T {
+    let mut options = options.unwrap_or_default();
+    let timeout = timeout_or(*options.timeout_ref(), default);
+    *options.timeout_ref_mut() = Some(timeout);
+    options
+}
+
+/// `ms` as the driver takes a timeout, or `None` when it is not a duration.
+/// Positive infinity is 0, Playwright's spelling of no timeout. Sent as
+/// they are, an infinity or a NaN becomes `null`, which the driver reads as
+/// no deadline at all, and a NaN is never asked for on purpose.
+fn as_timeout(ms: f64) -> Option<f64> {
+    if ms == f64::INFINITY {
+        Some(0.0)
+    } else {
+        (ms.is_finite() && ms >= 0.0).then_some(ms)
+    }
+}
+
+/// The timeout each capture of a screenshot assertion takes: the
+/// assertion's own. A zero one compares once and gives `None`, which leaves
+/// the capture the page's default, since zero sent to the driver means no
+/// deadline at all.
+#[cfg_attr(not(feature = "screenshot-diff"), allow(dead_code))]
+pub(crate) fn capture_timeout(assertion: Duration) -> Option<f64> {
+    (!assertion.is_zero()).then_some(assertion.as_secs_f64() * 1000.0)
+}
+
+/// An options struct with an optional timeout, which [`with_timeout_or`]
+/// fills in.
+pub(crate) trait HasTimeout {
+    fn timeout_ref(&self) -> &Option<f64>;
+    fn timeout_ref_mut(&mut self) -> &mut Option<f64>;
+}
+
+macro_rules! impl_has_timeout {
+    ($($ty:ty),+ $(,)?) => {
+        $(impl HasTimeout for $ty {
+            fn timeout_ref(&self) -> &Option<f64> { &self.timeout }
+            fn timeout_ref_mut(&mut self) -> &mut Option<f64> { &mut self.timeout }
+        })+
+    };
+}
+
+impl_has_timeout!(
+    crate::protocol::WaitForFunctionOptions,
+    crate::protocol::ClickOptions,
+    crate::protocol::FillOptions,
+    crate::protocol::PressOptions,
+    crate::protocol::CheckOptions,
+    crate::protocol::HoverOptions,
+    crate::protocol::SelectOptions,
+    crate::protocol::ScreenshotOptions,
+    crate::protocol::TapOptions,
+    crate::protocol::DragToOptions,
+    crate::protocol::DropOptions,
+    crate::protocol::WaitForOptions,
+);
+
 /// `ms` as whole milliseconds, for an option that carries a [`Duration`].
 /// A positive fraction rounds up: rounded down to 0 it would mean no
 /// timeout at all.
@@ -67,14 +142,12 @@ impl Slot {
         Self(AtomicU64::new(f64::NAN.to_bits()))
     }
 
-    /// Keeps the value it has when `ms` could not be a timeout. Sent to the
-    /// driver, a NaN or an infinity becomes `null`, which the driver reads
-    /// as no deadline at all.
+    /// Keeps the value it has when `ms` is not a duration (see
+    /// [`as_timeout`]).
     fn set(&self, ms: f64) {
-        if ms.is_finite() && ms >= 0.0 {
-            self.0.store(ms.to_bits(), Ordering::Relaxed);
-        } else {
-            tracing::warn!(ms, "ignoring a default timeout that is not a duration");
+        match as_timeout(ms) {
+            Some(ms) => self.0.store(ms.to_bits(), Ordering::Relaxed),
+            None => tracing::warn!(ms, "ignoring a default timeout that is not a duration"),
         }
     }
 
@@ -183,8 +256,20 @@ mod tests {
     }
 
     #[test]
+    fn positive_infinity_is_kept_as_no_timeout() {
+        let parent = settings(None, Some(2.0), Some(4.0));
+        let own = settings(Some(&parent), Some(1.0), Some(3.0));
+
+        own.set_default(f64::INFINITY);
+        own.set_navigation(f64::INFINITY);
+
+        assert_eq!(own.timeout(), 0.0);
+        assert_eq!(own.navigation_timeout(), 0.0);
+    }
+
+    #[test]
     fn a_value_that_is_not_a_duration_leaves_the_setting_as_it_was() {
-        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -1.0] {
+        for bad in [f64::NAN, f64::NEG_INFINITY, -1.0] {
             let own = settings(None, Some(1.0), Some(3.0));
             own.set_default(bad);
             own.set_navigation(bad);
@@ -192,6 +277,48 @@ mod tests {
             assert_eq!(own.timeout(), 1.0, "default after {bad}");
             assert_eq!(own.navigation_timeout(), 3.0, "navigation after {bad}");
         }
+    }
+
+    #[test]
+    fn a_call_sends_its_own_timeout_when_it_is_a_duration() {
+        for ms in [0.0, 0.5, 50.0] {
+            assert_eq!(timeout_or(Some(ms), || 7.0), ms, "{ms}");
+        }
+        assert_eq!(timeout_or(None, || 7.0), 7.0);
+    }
+
+    #[test]
+    fn a_call_timeout_of_positive_infinity_is_sent_as_no_timeout() {
+        assert_eq!(timeout_or(Some(f64::INFINITY), || 7.0), 0.0);
+    }
+
+    #[test]
+    fn a_call_timeout_that_is_not_a_duration_gives_way_to_the_default() {
+        for bad in [f64::NAN, f64::NEG_INFINITY, -1.0] {
+            assert_eq!(timeout_or(Some(bad), || 7.0), 7.0, "{bad}");
+        }
+    }
+
+    #[test]
+    fn options_get_the_timeout_timeout_or_gives_and_keep_the_rest() {
+        use crate::protocol::ClickOptions;
+
+        let given = ClickOptions::builder()
+            .force(true)
+            .timeout(f64::NAN)
+            .build();
+        let filled = with_timeout_or(Some(given), || 7.0);
+        assert_eq!((filled.timeout, filled.force), (Some(7.0), Some(true)));
+
+        let unset = with_timeout_or(None::<ClickOptions>, || 7.0);
+        assert_eq!(unset.timeout, Some(7.0));
+    }
+
+    #[test]
+    fn a_screenshot_capture_takes_the_assertions_timeout_unless_it_is_zero() {
+        assert_eq!(capture_timeout(Duration::from_millis(250)), Some(250.0));
+        assert_eq!(capture_timeout(Duration::from_micros(500)), Some(0.5));
+        assert_eq!(capture_timeout(Duration::ZERO), None);
     }
 
     #[test]

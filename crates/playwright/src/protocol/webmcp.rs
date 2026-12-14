@@ -9,6 +9,7 @@
 use crate::error::{Error, Result};
 use crate::protocol::Frame;
 use crate::protocol::evaluate_conversion::{parse_result, serialize_argument};
+use crate::protocol::timeout_settings::timeout_or;
 use crate::server::channel_owner::ChannelOwner;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -115,22 +116,15 @@ impl WebMCPOptions {
     }
 }
 
-/// The timeout a call sends: the option, else the page's default, else the
-/// crate's. The driver treats an absent timeout as no deadline at all.
-fn timeout_of(options: Option<WebMCPOptions>, page_default: Option<f64>) -> f64 {
-    options
-        .and_then(|o| o.timeout)
-        .or(page_default)
-        .unwrap_or(crate::DEFAULT_TIMEOUT_MS)
-}
-
 impl WebMCP {
     pub(crate) fn new(frame: Frame) -> Self {
         Self { frame }
     }
 
     fn timeout(&self, options: Option<WebMCPOptions>) -> f64 {
-        timeout_of(options, self.frame.page().map(|p| p.default_timeout_ms()))
+        timeout_or(options.and_then(|o| o.timeout), || {
+            self.frame.default_timeout_ms()
+        })
     }
 
     /// Lists the tools the frame's page has registered, in the browser's
@@ -246,13 +240,5 @@ mod tests {
             (tools[1].input_schema.clone(), tools[1].annotations.clone()),
             (None, None)
         );
-    }
-
-    #[test]
-    fn the_timeout_is_the_option_else_the_page_default_else_the_crate_default() {
-        let given = Some(WebMCPOptions::default().timeout(5.0));
-        assert_eq!(timeout_of(given, Some(2.0)), 5.0);
-        assert_eq!(timeout_of(Some(WebMCPOptions::default()), Some(2.0)), 2.0);
-        assert_eq!(timeout_of(None, None), crate::DEFAULT_TIMEOUT_MS);
     }
 }

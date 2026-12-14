@@ -429,8 +429,9 @@ impl BrowserContext {
     ///
     /// It applies to every page of the context, open now or opened later
     /// (popups included), that has no default of its own from
-    /// [`Page::set_default_timeout`]. Pass `0` to disable timeouts. A NaN, infinite, or negative value is ignored and
-    /// the earlier setting stays.
+    /// [`Page::set_default_timeout`]. Pass `0` to disable timeouts. Positive infinity
+    /// means no timeout too. A NaN or a negative value is ignored and the
+    /// earlier setting stays.
     ///
     /// # Arguments
     ///
@@ -446,8 +447,9 @@ impl BrowserContext {
     ///
     /// It applies to every page of the context, open now or opened later
     /// (popups included), that has neither a navigation timeout nor a
-    /// default timeout of its own. Pass `0` to disable timeouts. A NaN, infinite, or negative value is ignored and
-    /// the earlier setting stays.
+    /// default timeout of its own. Pass `0` to disable timeouts. Positive infinity
+    /// means no timeout too. A NaN or a negative value is ignored and the
+    /// earlier setting stays.
     ///
     /// # Arguments
     ///

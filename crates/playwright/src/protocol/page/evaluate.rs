@@ -18,7 +18,8 @@ impl Page {
     /// # Errors
     ///
     /// Returns an error if the expression does not become truthy within the
-    /// timeout (default 30s), or if the page closes first. The timeout is
+    /// timeout (default: the page's, which is 30 s unless set), or if the
+    /// page closes first. The timeout is
     /// enforced by the driver, so it surfaces as a protocol error carrying
     /// the driver's "Timeout ...ms exceeded" message.
     ///
@@ -28,12 +29,6 @@ impl Page {
         expression: &str,
         options: impl Into<Option<crate::protocol::WaitForFunctionOptions>>,
     ) -> Result<std::sync::Arc<crate::protocol::JSHandle>> {
-        // Resolve the page's configured default here: the frame only knows
-        // it through a back-reference that a bare Frame may not have.
-        let mut options = options.into().unwrap_or_default();
-        if options.timeout.is_none() {
-            options.timeout = Some(self.default_timeout_ms());
-        }
         self.main_frame()
             .await?
             .wait_for_function(expression, options)

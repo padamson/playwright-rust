@@ -5,7 +5,9 @@
 
 use crate::error::Result;
 use crate::protocol::locator::BoundingBox;
+use crate::protocol::timeout_settings::{timeout_or, with_timeout_or};
 use crate::server::channel_owner::{ChannelOwner, ChannelOwnerImpl, ParentOrConnection};
+use crate::server::connection::downcast_parent;
 use base64::Engine;
 use serde::Deserialize;
 use serde_json::Value;
@@ -44,6 +46,14 @@ impl ElementHandle {
         Ok(Self { base })
     }
 
+    /// The timeout an action sends given none: the default of the page that
+    /// owns the frame the driver created this handle in.
+    fn default_timeout_ms(&self) -> f64 {
+        downcast_parent::<crate::protocol::Frame>(self).map_or(crate::DEFAULT_TIMEOUT_MS, |frame| {
+            frame.default_timeout_ms()
+        })
+    }
+
     /// Views a handle whose wire type is `ElementHandle` as one.
     pub(crate) fn from_base(base: ChannelOwnerImpl) -> Self {
         Self { base }
@@ -76,16 +86,8 @@ impl ElementHandle {
         &self,
         options: impl Into<Option<crate::protocol::ScreenshotOptions>>,
     ) -> Result<Vec<u8>> {
-        let options = options.into();
-        let params = if let Some(opts) = options {
-            opts.to_json()
-        } else {
-            // Default to PNG with required timeout
-            serde_json::json!({
-                "type": "png",
-                "timeout": crate::DEFAULT_TIMEOUT_MS
-            })
-        };
+        let options = with_timeout_or(options.into(), || self.default_timeout_ms());
+        let params = options.to_json();
 
         #[derive(Deserialize)]
         struct ScreenshotResponse {
@@ -112,6 +114,9 @@ impl ElementHandle {
     ///
     /// The bounding box is in pixels, relative to the top-left corner of the page.
     ///
+    /// It takes no timeout, as in Playwright: on a page that cannot answer,
+    /// such as one blocked by an open dialog, it returns when the page does.
+    ///
     /// See: <https://playwright.dev/docs/api/class-elementhandle#element-handle-bounding-box>
     #[tracing::instrument(level = "debug", skip_all, fields(guid = %self.guid()))]
     pub async fn bounding_box(&self) -> Result<Option<BoundingBox>> {
@@ -125,9 +130,8 @@ impl ElementHandle {
             .channel()
             .send(
                 "boundingBox",
-                serde_json::json!({
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
-                }),
+                // It answers at once, so it takes no deadline, as in Playwright.
+                serde_json::json!({}),
             )
             .await?;
 
@@ -174,7 +178,7 @@ impl ElementHandle {
                 "setInputFiles",
                 serde_json::json!({
                     "payloads": payloads,
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "timeout": self.default_timeout_ms()
                 }),
             )
             .await
@@ -190,7 +194,7 @@ impl ElementHandle {
             .send_no_result(
                 "scrollIntoViewIfNeeded",
                 serde_json::json!({
-                    "timeout": crate::DEFAULT_TIMEOUT_MS
+                    "timeout": self.default_timeout_ms()
                 }),
             )
             .await
@@ -274,12 +278,14 @@ impl ElementHandle {
     /// # Arguments
     ///
     /// * `state` — the element state to wait for
-    /// * `timeout` — optional timeout in milliseconds (defaults to [`DEFAULT_TIMEOUT_MS`](crate::DEFAULT_TIMEOUT_MS))
+    /// * `timeout` — optional timeout in milliseconds (defaults to the page's
+    ///   default timeout, which `set_default_timeout` on the page or its
+    ///   context sets)
     ///
     /// See: <https://playwright.dev/docs/api/class-elementhandle#element-handle-wait-for-element-state>
     #[tracing::instrument(level = "debug", skip_all, fields(guid = %self.guid()))]
     pub async fn wait_for_element_state(&self, state: &str, timeout: Option<f64>) -> Result<()> {
-        let timeout_ms = timeout.unwrap_or(crate::DEFAULT_TIMEOUT_MS);
+        let timeout_ms = timeout_or(timeout, || self.default_timeout_ms());
         self.base
             .channel()
             .send_no_result(
