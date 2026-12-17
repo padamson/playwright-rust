@@ -87,8 +87,12 @@ impl Page {
     }
 
     async fn on_console_event(&self, msg: crate::protocol::ConsoleMessage) {
-        // Accumulate message for console_messages() accessor
-        self.console_messages_log.lock().unwrap().push(msg.clone());
+        // Accumulate message for console_messages() accessor, which puts
+        // the page back on each message it returns.
+        self.console_messages_log
+            .lock()
+            .unwrap()
+            .push(msg.detached());
         self.console.dispatch(msg).await;
     }
 
@@ -117,11 +121,23 @@ impl Page {
         self.on_framenavigated_event(frame).await;
     }
 
+    /// Hands this page the context's `load` and `close` handlers. They run
+    /// before the page's own, as when the context registered them first.
+    pub(crate) fn set_context_lifecycle(&self, lifecycle: super::ContextLifecycle) {
+        _ = self.context_lifecycle.set(lifecycle);
+    }
+
     async fn on_close_event(&self) {
+        if let Some(context) = self.context_lifecycle.get() {
+            _ = (context.close)(self.clone()).await;
+        }
         self.close.dispatch_all(()).await;
     }
 
     async fn on_load_event(&self) {
+        if let Some(context) = self.context_lifecycle.get() {
+            _ = (context.load)(self.clone()).await;
+        }
         self.load.dispatch_all(()).await;
     }
 

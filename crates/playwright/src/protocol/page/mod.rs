@@ -11,9 +11,9 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
-use crate::protocol::event_registry::EventRegistry;
+use crate::protocol::event_registry::{EventRegistry, Handler};
 use crate::protocol::timeout_settings::TimeoutSettings;
 
 /// Page represents a web page within a browser context.
@@ -116,6 +116,9 @@ pub struct Page {
     worker_waiters: Arc<Mutex<Vec<tokio::sync::oneshot::Sender<crate::protocol::Worker>>>>,
     /// Accumulated console messages received so far (appended by trigger_console_event)
     console_messages_log: Arc<Mutex<Vec<crate::protocol::ConsoleMessage>>>,
+    /// The context's handlers for this page's `load` and `close`, set when
+    /// the context learns of the page.
+    context_lifecycle: Arc<OnceLock<ContextLifecycle>>,
     /// Accumulated uncaught JS error messages received so far (appended by trigger_pageerror_event)
     page_errors_log: Arc<Mutex<Vec<String>>>,
     /// Active web workers tracked via "worker" events (appended on creation)
@@ -130,6 +133,15 @@ pub struct Page {
 }
 
 /// Type alias for boxed websocket handler future
+/// What a context runs on a page's `load` and `close`. Both take the page,
+/// so they are kept apart from the page's own `load` and `close` handlers:
+/// registered there they would have to capture the page, an Arc cycle that
+/// leaks every page after it closes.
+pub(crate) struct ContextLifecycle {
+    pub(crate) load: Handler<Page>,
+    pub(crate) close: Handler<Page>,
+}
+
 type WebSocketHandlerFuture = Pin<Box<dyn Future<Output = Result<()>> + Send>>;
 
 /// WebSocket event handler

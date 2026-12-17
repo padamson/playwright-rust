@@ -99,6 +99,11 @@ impl Request {
     /// This is the inverse of `redirected_from()`: if request A redirected to
     /// request B, then `A.redirected_to()` returns B.
     ///
+    /// Returns `None` once this request has been disposed, which the driver
+    /// does when its page or context closes: the two requests of a redirect
+    /// would otherwise hold each other, and neither would ever be freed.
+    /// `redirected_from()` keeps its answer.
+    ///
     /// See: <https://playwright.dev/docs/api/class-request#request-redirected-to>
     pub fn redirected_to(&self) -> Option<Request> {
         self.redirected_to.lock().unwrap().clone()
@@ -607,6 +612,10 @@ impl ChannelOwner for Request {
     }
 
     fn dispose(&self, reason: crate::server::channel_owner::DisposeReason) {
+        // A redirect links its two requests both ways. Drop the forward
+        // link: with both held strongly the pair is an Arc cycle, and both
+        // requests leak with their responses after disposal.
+        *self.redirected_to.lock().unwrap() = None;
         self.base.dispose(reason)
     }
 

@@ -48,7 +48,10 @@ impl Page {
     ///
     /// See: <https://playwright.dev/docs/api/class-page#page-console-messages>
     pub fn console_messages(&self) -> Vec<crate::protocol::ConsoleMessage> {
-        self.console_messages_log.lock().unwrap().clone()
+        let log = self.console_messages_log.lock().unwrap().clone();
+        log.into_iter()
+            .map(|message| message.attached_to(self.clone()))
+            .collect()
     }
 
     /// Drops every console message accumulated so far. New messages arriving

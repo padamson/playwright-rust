@@ -556,7 +556,20 @@ impl Connection {
         }
 
         tracing::debug!("Message loop ended (transport closed)");
+        self.dispose_all_objects();
         let _ = transport_handle.await;
+    }
+
+    /// Disposes every object the driver left registered. Each object holds
+    /// this connection and the registry holds each object, an Arc cycle
+    /// that nothing else breaks once the driver is gone: without this the
+    /// objects of every driver a process starts stay for the life of the
+    /// process.
+    fn dispose_all_objects(&self) {
+        let objects: Vec<_> = self.objects.lock().drain().map(|(_, o)| o).collect();
+        for object in objects {
+            object.dispose(crate::server::channel_owner::DisposeReason::Closed);
+        }
     }
 
     #[cfg(test)]
@@ -873,6 +886,105 @@ mod tests {
         ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + '_>> {
             Box::pin(std::future::pending())
         }
+    }
+
+    struct FinishedReceiver;
+
+    impl TransportReceiver for FinishedReceiver {
+        fn run(
+            &mut self,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + '_>> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    fn create(parent: &str, type_name: &str, guid: &str, initializer: Value) -> Value {
+        serde_json::json!({
+            "guid": parent,
+            "method": "__create__",
+            "params": { "type": type_name, "guid": guid, "initializer": initializer },
+        })
+    }
+
+    fn dispose(guid: &str) -> Value {
+        serde_json::json!({ "guid": guid, "method": "__dispose__", "params": {} })
+    }
+
+    fn message(value: Value) -> Message {
+        serde_json::from_value(value).expect("a protocol message")
+    }
+
+    /// Every object holds its connection, so the number of strong references
+    /// to the connection tells whether objects are still alive.
+    #[tokio::test]
+    async fn the_objects_of_a_connection_are_released_when_its_transport_closes() {
+        let (wire_tx, _wire_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (server_tx, message_rx) = mpsc::channel(8);
+        let connection = Arc::new(Connection::new(
+            CapturingSender(wire_tx),
+            FinishedReceiver,
+            message_rx,
+        ));
+        for value in [
+            create("", "LocalUtils", "utils", serde_json::json!({})),
+            create("utils", "Request", "request", serde_json::json!({})),
+        ] {
+            server_tx.send(value).await.expect("the connection reads");
+        }
+        drop(server_tx);
+
+        tokio::time::timeout(Duration::from_secs(5), connection.run())
+            .await
+            .expect("the message loop ends with the transport");
+
+        assert!(connection.all_objects_sync().is_empty());
+        assert_eq!(Arc::strong_count(&connection), 1);
+    }
+
+    #[tokio::test]
+    async fn the_requests_of_a_redirect_are_freed_once_both_are_disposed() {
+        let (wire_tx, _wire_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (_server_tx, message_rx) = mpsc::channel(1);
+        let connection = Arc::new(Connection::new(
+            CapturingSender(wire_tx),
+            IdleReceiver,
+            message_rx,
+        ));
+        let utils = create("", "LocalUtils", "utils", serde_json::json!({}));
+        connection.dispatch(message(utils)).await.unwrap();
+        let held_before = Arc::strong_count(&connection);
+
+        let first = create("utils", "Request", "first", serde_json::json!({}));
+        let second = create(
+            "utils",
+            "Request",
+            "second",
+            serde_json::json!({ "redirectedFrom": { "guid": "first" } }),
+        );
+        connection.dispatch(message(first)).await.unwrap();
+        connection.dispatch(message(second)).await.unwrap();
+        let first: crate::protocol::Request = connection.get_typed("first").await.unwrap();
+        let second: crate::protocol::Request = connection.get_typed("second").await.unwrap();
+        let guid_of = |request: Option<crate::protocol::Request>| {
+            request.map(|request| request.guid().to_owned())
+        };
+        assert_eq!(guid_of(first.redirected_to()).as_deref(), Some("second"));
+        assert_eq!(guid_of(second.redirected_from()).as_deref(), Some("first"));
+
+        connection
+            .dispatch(message(dispose("first")))
+            .await
+            .unwrap();
+        connection
+            .dispatch(message(dispose("second")))
+            .await
+            .unwrap();
+
+        // The link back survives disposal; the link forward is what is cut.
+        assert_eq!(guid_of(second.redirected_from()).as_deref(), Some("first"));
+        assert_eq!(guid_of(first.redirected_to()), None);
+        drop((first, second));
+        assert_eq!(Arc::strong_count(&connection), held_before);
     }
 
     #[tokio::test]
