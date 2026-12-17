@@ -71,6 +71,27 @@ impl ConsoleMessage {
         }
     }
 
+    /// This message without its page, as a page keeps it in its own log. A
+    /// logged message that held the page would form an Arc cycle with it and
+    /// leak both, with everything the page holds, after the page closes.
+    pub(crate) fn detached(&self) -> Self {
+        Self {
+            type_: self.type_.clone(),
+            text: self.text.clone(),
+            location: self.location.clone(),
+            page: None,
+            args: self.args.clone(),
+            timestamp: self.timestamp,
+        }
+    }
+
+    /// This message as coming from `page`, the inverse of
+    /// [`detached`](Self::detached).
+    pub(crate) fn attached_to(mut self, page: crate::protocol::Page) -> Self {
+        self.page = Some(page);
+        self
+    }
+
     /// Returns the console message type.
     ///
     /// Possible values: `"log"`, `"debug"`, `"info"`, `"error"`, `"warning"`,

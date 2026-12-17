@@ -570,10 +570,10 @@ impl Forwarders {
         _ = page
             .on_framenavigated(forward_to(&self.frame_navigated))
             .await;
-        let (load, p) = (forward_to(&self.page_load), page.clone());
-        _ = page.on_load(move || load(p.clone())).await;
-        let (close, p) = (forward_to(&self.page_close), page.clone());
-        _ = page.on_close(move || close(p.clone())).await;
+        page.set_context_lifecycle(crate::protocol::page::ContextLifecycle {
+            load: Arc::new(forward_to(&self.page_load)),
+            close: Arc::new(forward_to(&self.page_close)),
+        });
     }
 }
 

@@ -141,6 +141,7 @@ impl Page {
             worker_handlers: Arc::new(Mutex::new(Vec::new())),
             worker_waiters: Arc::new(Mutex::new(Vec::new())),
             console_messages_log: Arc::new(Mutex::new(Vec::new())),
+            context_lifecycle: Arc::default(),
             page_errors_log: Arc::new(Mutex::new(Vec::new())),
             workers_list: Arc::new(Mutex::new(Vec::new())),
             video,

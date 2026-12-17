@@ -64,6 +64,7 @@ mod page_new_methods;
 mod page_properties;
 mod pause;
 mod playwright_launch;
+mod released_after_close;
 mod request;
 mod request_response_complete;
 mod response;
