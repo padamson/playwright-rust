@@ -222,7 +222,7 @@ jobs:
   # audits when this job runs, so a re-run reads them again.
   supply-chain-gates:
     name: Supply-chain gates
-    uses: padamson/rust-ci-workflows/.github/workflows/supply-chain.yml@07d9be408f21f565a66488d6931b1a39b3f872e0 # v0.2.0
+    uses: padamson/rust-ci-workflows/.github/workflows/supply-chain.yml@24a2aca927ababce852738a1264d41c685d1e876 # v0.3.0
     with:
       deny-manifests: |
         crates/site
