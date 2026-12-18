@@ -195,6 +195,14 @@ async def run_cases(page, html):
     await page.locator("#box").text_content()
     await end()
 
+    await case("wait_for_load_state")
+    await page.wait_for_load_state()
+    await end()
+
+    await case("wait_for_url")
+    await page.wait_for_url("about:blank")
+    await end()
+
     # Last, since it leaves about:blank.
     await case("goto")
     await page.goto("data:text/html,<p>x</p>")

@@ -10,14 +10,14 @@ use crate::protocol::expect_options::{
 };
 use crate::protocol::page::{GotoOptions, Response, WaitUntil};
 use crate::protocol::serialize_argument;
-use crate::protocol::timeout_settings::{timeout_or, with_timeout_or};
+use crate::protocol::timeout_settings::{timeout_or, whole_millis, with_timeout_or};
 use crate::server::channel::Channel;
 use crate::server::channel_owner::{ChannelOwner, ChannelOwnerImpl, ParentOrConnection};
 use crate::server::connection::ConnectionExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::any::Any;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex};
 
 /// Options for [`Frame::content_with_options`] and
 /// [`Page::content_with_options`](crate::protocol::Page::content_with_options).
@@ -53,23 +53,58 @@ impl ContentOptions {
 #[derive(Clone)]
 pub struct Frame {
     base: ChannelOwnerImpl,
-    /// Current URL of the frame.
-    /// Wrapped in RwLock to allow updates from events.
-    url: Arc<RwLock<String>>,
     /// The name attribute of the frame element (empty string for the main frame).
     /// Extracted from the protocol initializer.
     name: Arc<str>,
     /// GUID of the parent frame, if any (None for the main/top-level frame).
     /// Extracted from the protocol initializer.
     parent_frame_guid: Option<Arc<str>>,
-    /// Whether this frame has been detached from the page.
-    /// Set to true when a "detached" event is received.
-    is_detached: Arc<RwLock<bool>>,
     /// The owning Page, set after the Page is created and the frame is adopted.
     ///
     /// This is `None` until `set_page()` is called by the owning Page.
     /// Using `Mutex<Option<...>>` so that `set_page()` can be called on a shared `&Frame`.
     page: Arc<Mutex<Option<crate::protocol::Page>>>,
+    /// What the driver has reported of the frame, which `wait_for_url` and
+    /// `wait_for_load_state` wait on.
+    state: Arc<tokio::sync::watch::Sender<FrameState>>,
+}
+
+/// The frame as the driver reports it: its URL, from `navigated`; the
+/// lifecycle events of its current document, from `loadStates` in its
+/// initializer and `loadstate`; and why it can change no more, which ends
+/// every wait on it.
+#[derive(Debug, Default)]
+struct FrameState {
+    url: String,
+    reached: std::collections::BTreeSet<String>,
+    ended: Option<FrameEnd>,
+    /// Set by the page's `frameDetached`. Kept apart from `ended`, whose
+    /// first reason stands, so that a frame of a crashed page that is then
+    /// detached reports both.
+    detached: bool,
+}
+
+/// Why a frame will reach no further load state.
+#[derive(Debug, Clone, Copy)]
+enum FrameEnd {
+    Detached,
+    PageClosed,
+    PageCrashed,
+}
+
+impl FrameEnd {
+    /// The error a wait for `what` ends with.
+    fn error(self, what: &str) -> Error {
+        let (target_type, reason) = match self {
+            FrameEnd::Detached => ("frame", "the frame was detached"),
+            FrameEnd::PageClosed => ("page", "the page was closed"),
+            FrameEnd::PageCrashed => ("page", "the page crashed"),
+        };
+        Error::TargetClosed {
+            target_type: target_type.to_string(),
+            context: format!("{what} ended because {reason}"),
+        }
+    }
 }
 
 impl Frame {
@@ -90,14 +125,11 @@ impl Frame {
             initializer.clone(),
         );
 
-        // Extract initial URL from initializer if available
-        let initial_url = initializer
+        let url = initializer
             .get("url")
             .and_then(|v| v.as_str())
             .unwrap_or("about:blank")
             .to_string();
-
-        let url = Arc::new(RwLock::new(initial_url));
 
         // Extract the frame's name attribute (empty string for main frame)
         let name: Arc<str> = Arc::from(
@@ -114,13 +146,24 @@ impl Frame {
             .and_then(|v| v.as_str())
             .map(Arc::from);
 
+        let reached = initializer
+            .get("loadStates")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|state| state.as_str().map(str::to_string))
+            .collect();
+
         Ok(Self {
             base,
-            url,
             name,
             parent_frame_guid,
-            is_detached: Arc::new(RwLock::new(false)),
             page: Arc::new(Mutex::new(None)),
+            state: Arc::new(tokio::sync::watch::Sender::new(FrameState {
+                url,
+                reached,
+                ..FrameState::default()
+            })),
         })
     }
 
@@ -163,14 +206,18 @@ impl Frame {
             .map_or(crate::DEFAULT_TIMEOUT_MS, |page| page.default_timeout_ms())
     }
 
+    /// The timeout a navigation given none waits for: the page's default
+    /// navigation timeout, else its default timeout.
+    pub(crate) fn default_navigation_timeout_ms(&self) -> f64 {
+        self.page().map_or(crate::DEFAULT_TIMEOUT_MS, |page| {
+            page.default_navigation_timeout_ms()
+        })
+    }
+
     /// The page that owns this frame's tree: walk up to the root frame, then
     /// find the page whose main frame it is.
     fn resolve_page(&self) -> Option<crate::protocol::Page> {
-        let mut root = self.clone();
-        while let Some(parent) = root.parent_frame() {
-            root = parent;
-        }
-        let root_guid = root.guid().to_string();
+        let root_guid = self.root().guid().to_string();
 
         self.base
             .connection()
@@ -207,7 +254,7 @@ impl Frame {
     }
 
     /// The registered `Frame` with this guid, from the registry snapshot.
-    fn frame_by_guid(&self, guid: &str) -> Option<crate::protocol::Frame> {
+    pub(crate) fn frame_by_guid(&self, guid: &str) -> Option<crate::protocol::Frame> {
         self.base
             .connection()
             .all_objects_sync()
@@ -225,7 +272,7 @@ impl Frame {
     ///
     /// See: <https://playwright.dev/docs/api/class-frame#frame-is-detached>
     pub fn is_detached(&self) -> bool {
-        self.is_detached.read().map(|v| *v).unwrap_or(false)
+        self.state.borrow().detached
     }
 
     /// Returns all child frames embedded in this frame.
@@ -578,7 +625,7 @@ impl Frame {
     ///
     /// See: <https://playwright.dev/docs/api/class-frame#frame-url>
     pub fn url(&self) -> String {
-        self.url.read().unwrap().clone()
+        self.state.borrow().url.clone()
     }
 
     /// Navigates the frame to the specified URL.
@@ -763,76 +810,95 @@ impl Frame {
         self.channel().send_no_result("setContent", params).await
     }
 
-    /// Waits for the required load state to be reached.
+    /// Waits for the frame to reach `state`, `load` if none is given, and
+    /// returns at once if it already has. The timeout is the page's default
+    /// navigation timeout, where `0` means none.
     ///
-    /// Playwright's protocol doesn't expose `waitForLoadState` as a server-side command —
-    /// it's implemented client-side using lifecycle events. We implement it by polling
-    /// `document.readyState` via JavaScript evaluation.
+    /// # Errors
+    ///
+    /// Returns [`Error::Timeout`] if the state is not reached in time, and
+    /// [`Error::TargetClosed`] if the frame is detached or its page closes
+    /// first.
     ///
     /// See: <https://playwright.dev/docs/api/class-frame#frame-wait-for-load-state>
     #[tracing::instrument(level = "debug", skip_all, fields(guid = %self.guid()))]
     pub async fn wait_for_load_state(&self, state: Option<WaitUntil>) -> Result<()> {
-        let target_state = state.unwrap_or(WaitUntil::Load);
-
-        let js_check = match target_state {
-            // "load" means the full page has loaded (readyState === "complete")
-            WaitUntil::Load => "document.readyState === 'complete'",
-            // "domcontentloaded" means DOM is ready (readyState !== "loading")
-            WaitUntil::DomContentLoaded => "document.readyState !== 'loading'",
-            // "networkidle" has no direct readyState equivalent; we approximate
-            // by checking "complete" (same as Load)
-            WaitUntil::NetworkIdle => "document.readyState === 'complete'",
-            // "commit" means any response has been received (readyState !== "loading" at minimum)
-            WaitUntil::Commit => "document.readyState !== 'loading'",
-        };
-
-        let timeout_ms = crate::DEFAULT_TIMEOUT_MS as u64;
-        let poll_interval = std::time::Duration::from_millis(50);
-        let start = std::time::Instant::now();
-
-        loop {
-            #[derive(Deserialize)]
-            struct EvalResponse {
-                value: serde_json::Value,
-            }
-
-            let result: EvalResponse = self
-                .channel()
-                .send(
-                    "evaluateExpression",
-                    serde_json::json!({
-                        "expression": js_check,
-                        "isFunction": false,
-                        "arg": crate::protocol::serialize_null(),
-                    }),
-                )
-                .await?;
-
-            // Playwright protocol returns booleans as {"b": true/false}
-            let is_ready = result
-                .value
-                .as_object()
-                .and_then(|m| m.get("b"))
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
-
-            if is_ready {
-                return Ok(());
-            }
-
-            if start.elapsed().as_millis() as u64 >= timeout_ms {
-                return Err(crate::error::Error::Timeout(format!(
-                    "wait_for_load_state({}) timed out after {}ms",
-                    target_state.as_str(),
-                    timeout_ms
-                )));
-            }
-
-            tokio::time::sleep(poll_interval).await;
+        let state = state.unwrap_or(WaitUntil::Load);
+        let timeout = whole_millis(self.default_navigation_timeout_ms());
+        if self
+            .reach_load_state(state, deadline(timeout), "wait_for_load_state")
+            .await?
+        {
+            Ok(())
+        } else {
+            Err(Error::Timeout(format!(
+                "wait_for_load_state({}) timed out after {}ms",
+                state.as_str(),
+                timeout.as_millis()
+            )))
         }
     }
 
-    /// Waits for the frame to navigate to a URL matching the given glob pattern.
+    /// Whether the frame reaches `state` before `deadline`, waiting on the
+    /// load states the driver reports, as Playwright's clients do.
+    async fn reach_load_state(
+        &self,
+        state: WaitUntil,
+        deadline: Option<tokio::time::Instant>,
+        caller: &str,
+    ) -> Result<bool> {
+        let wanted = state.as_str();
+        let mut states = self.state.subscribe();
+        let settled = async {
+            states
+                .wait_for(|s| s.ended.is_some() || s.reached.contains(wanted))
+                .await
+                .map(|s| s.ended.filter(|_| !s.reached.contains(wanted)))
+        };
+        match until(deadline, settled).await {
+            None => Ok(false),
+            Some(Ok(None)) => Ok(true),
+            Some(Ok(Some(end))) => Err(end.error(&format!("{caller}({wanted})"))),
+            // The frame holds the sender, so the channel outlives the frame.
+            Some(Err(_)) => Err(FrameEnd::PageClosed.error(&format!("{caller}({wanted})"))),
+        }
+    }
+
+    /// Marks the frame detached, ending every wait on it. The driver says so
+    /// with the page's `frameDetached` event; a frame has no event of its own.
+    pub(crate) fn mark_detached(&self) {
+        self.state.send_modify(|state| {
+            state.detached = true;
+            state.ended.get_or_insert(FrameEnd::Detached);
+        });
+    }
+
+    /// Ends every wait on the frame because its page crashed.
+    pub(crate) fn mark_page_crashed(&self) {
+        self.end(FrameEnd::PageCrashed);
+    }
+
+    /// Records why the frame can change no more. The first reason stands: a
+    /// detached frame is disposed later, and is still detached.
+    fn end(&self, why: FrameEnd) {
+        self.state.send_modify(|state| {
+            state.ended.get_or_insert(why);
+        });
+    }
+
+    /// The top frame of this frame's tree, the page's main frame.
+    fn root(&self) -> Frame {
+        let mut root = self.clone();
+        while let Some(parent) = root.parent_frame() {
+            root = parent;
+        }
+        root
+    }
+
+    /// Waits for the frame to navigate to a URL matching the given glob pattern,
+    /// then for the load state in `options.wait_until`, `load` if none is given.
+    /// The timeout, unless `options` gives one, is the page's default
+    /// navigation timeout.
     ///
     /// The pattern is matched as Playwright matches it: resolved against the
     /// context's `base_url` first, so `"/done"` names a page on the base URL's
@@ -845,11 +911,12 @@ impl Frame {
     ///
     /// Returns [`Error::InvalidArgument`]
     /// at once for a malformed pattern (an unmatched or nested brace), and
-    /// [`Error::Timeout`] if no matching URL is
-    /// reached in time.
+    /// [`Error::Timeout`] if no matching URL, or
+    /// its load state, is reached in time.
     ///
-    /// Playwright's protocol doesn't expose `waitForURL` as a server-side command —
-    /// it's implemented client-side. We implement it by polling `window.location.href`.
+    /// The protocol has no `waitForURL`, so this runs in the client, as in
+    /// Playwright's other clients: it watches the URL the frame's `navigated`
+    /// events report, then waits on the load states the driver reports.
     ///
     /// See: <https://playwright.dev/docs/api/class-frame#frame-wait-for-url>
     #[tracing::instrument(level = "debug", skip_all, fields(guid = %self.guid(), url = %url))]
@@ -859,16 +926,20 @@ impl Frame {
         options: impl Into<Option<GotoOptions>>,
     ) -> Result<()> {
         let options = options.into();
-        let timeout_ms = options
+        let timeout = options
             .as_ref()
             .and_then(|o| o.timeout)
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(crate::DEFAULT_TIMEOUT_MS as u64);
+            .unwrap_or_else(|| whole_millis(self.default_navigation_timeout_ms()));
+        let deadline = deadline(timeout);
+        let wait_until = options
+            .as_ref()
+            .and_then(|o| o.wait_until)
+            .unwrap_or(WaitUntil::Load);
 
         // Playwright reads every string as a glob; regex patterns are not
-        // supported here. Compile it once rather than on every poll: a 30s
-        // wait polls ~600 times. The driver throws on a malformed glob, so
-        // this refuses one rather than waiting out the timeout.
+        // supported here. Compiled once, since it is tried on every URL the
+        // frame reports. The driver throws on a malformed glob, so this
+        // refuses one rather than waiting out the timeout.
         let base_url = self
             .page()
             .and_then(|page| page.context().ok()?.base_url().map(str::to_string));
@@ -879,32 +950,33 @@ impl Frame {
             )));
         };
 
-        let poll_interval = std::time::Duration::from_millis(50);
-        let start = std::time::Instant::now();
+        let timed_out = || {
+            Error::Timeout(format!(
+                "wait_for_url({url}) timed out after {}ms, current URL: {}",
+                timeout.as_millis(),
+                self.url()
+            ))
+        };
 
-        loop {
-            let current_url = self.url();
-
-            let matches = matcher.matches(&current_url);
-
-            if matches {
-                // URL matches — optionally wait for load state
-                if let Some(ref opts) = options
-                    && let Some(wait_until) = opts.wait_until
-                {
-                    self.wait_for_load_state(Some(wait_until)).await?;
-                }
-                return Ok(());
-            }
-
-            if start.elapsed().as_millis() as u64 >= timeout_ms {
-                return Err(crate::error::Error::Timeout(format!(
-                    "wait_for_url({}) timed out after {}ms, current URL: {}",
-                    url, timeout_ms, current_url
-                )));
-            }
-
-            tokio::time::sleep(poll_interval).await;
+        let mut state = self.state.subscribe();
+        let matched = async {
+            state
+                .wait_for(|s| s.ended.is_some() || matcher.matches(&s.url))
+                .await
+                .map(|s| s.ended.filter(|_| !matcher.matches(&s.url)))
+        };
+        match until(deadline, matched).await {
+            None => return Err(timed_out()),
+            Some(Ok(None)) => {}
+            Some(Ok(Some(end))) => return Err(end.error(&format!("wait_for_url({url})"))),
+            Some(Err(_)) => return Err(FrameEnd::PageClosed.error(&format!("wait_for_url({url})"))),
+        }
+        match self
+            .reach_load_state(wait_until, deadline, "wait_for_url")
+            .await?
+        {
+            true => Ok(()),
+            false => Err(timed_out()),
         }
     }
 
@@ -2663,6 +2735,7 @@ impl ChannelOwner for Frame {
         if let Ok(mut guard) = self.page.lock() {
             *guard = None;
         }
+        self.end(FrameEnd::PageClosed);
         self.base.dispose(reason)
     }
 
@@ -2685,10 +2758,8 @@ impl ChannelOwner for Frame {
                 if let Some(url_value) = params.get("url")
                     && let Some(url_str) = url_value.as_str()
                 {
-                    // Update frame's URL
-                    if let Ok(mut url) = self.url.write() {
-                        *url = url_str.to_string();
-                    }
+                    self.state
+                        .send_modify(|state| state.url = url_str.to_string());
                 }
                 // Forward frameNavigated event to page-level handlers
                 let self_clone = self.clone();
@@ -2699,6 +2770,15 @@ impl ChannelOwner for Frame {
                 });
             }
             "loadstate" => {
+                let add = params.get("add").and_then(Value::as_str);
+                let remove = params.get("remove").and_then(Value::as_str);
+                self.state.send_modify(|state| {
+                    if let Some(add) = add {
+                        state.reached.insert(add.to_string());
+                    } else if let Some(remove) = remove {
+                        state.reached.remove(remove);
+                    }
+                });
                 // `loadstate` is per frame, but `page.on_load` is the
                 // document's own load, so only the main frame may raise it.
                 // Every iframe would otherwise fire it too, and a waiter
@@ -2715,12 +2795,6 @@ impl ChannelOwner for Frame {
                     });
                 }
             }
-            "detached" => {
-                // Mark this frame as detached
-                if let Ok(mut flag) = self.is_detached.write() {
-                    *flag = true;
-                }
-            }
             _ => {
                 // Other frame events not yet handled
             }
@@ -2734,6 +2808,26 @@ impl ChannelOwner for Frame {
     fn as_any(&self) -> &dyn Any {
         self
     }
+}
+
+/// `wait`'s output, or `None` if `deadline` passes first.
+async fn until<T>(
+    deadline: Option<tokio::time::Instant>,
+    wait: impl std::future::Future<Output = T>,
+) -> Option<T> {
+    match deadline {
+        Some(deadline) => tokio::time::timeout_at(deadline, wait).await.ok(),
+        None => Some(wait.await),
+    }
+}
+
+/// When a wait given `timeout` gives up: never, for a zero timeout, which
+/// Playwright reads as none, or for one too long to count to.
+fn deadline(timeout: std::time::Duration) -> Option<tokio::time::Instant> {
+    if timeout.is_zero() {
+        return None;
+    }
+    tokio::time::Instant::now().checked_add(timeout)
 }
 
 impl std::fmt::Debug for Frame {
@@ -2757,5 +2851,29 @@ mod content_options_tests {
         let sent = serde_json::to_value(ContentOptions::default().include_shadow(true)).unwrap();
         assert_eq!(sent, json!({"includeShadow": true}));
         assert!(keys(&sent).is_subset(&command_parameters(FRAME, "content")));
+    }
+}
+
+#[cfg(test)]
+mod deadline_tests {
+    use super::deadline;
+    use std::time::Duration;
+
+    #[test]
+    fn a_zero_timeout_has_no_deadline() {
+        assert_eq!(deadline(Duration::ZERO), None);
+    }
+
+    #[test]
+    fn a_timeout_too_long_to_add_has_no_deadline() {
+        assert_eq!(deadline(Duration::MAX), None);
+    }
+
+    #[test]
+    fn a_timeout_ends_that_long_from_now() {
+        let before = tokio::time::Instant::now();
+        let end = deadline(Duration::from_secs(5)).expect("a deadline");
+        assert!(end >= before + Duration::from_secs(5));
+        assert!(end <= tokio::time::Instant::now() + Duration::from_secs(5));
     }
 }

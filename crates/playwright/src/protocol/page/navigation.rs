@@ -77,6 +77,8 @@ impl Page {
     /// This resolves when the page reaches a required load state, `load` by default.
     /// The navigation must have been committed when this method is called. If the current
     /// document has already reached the required state, resolves immediately.
+    /// The timeout is the page's default navigation timeout; see
+    /// [`Frame::wait_for_load_state`](crate::protocol::Frame::wait_for_load_state).
     ///
     /// See: <https://playwright.dev/docs/api/class-page#page-wait-for-load-state>
     #[tracing::instrument(level = "debug", skip_all, fields(guid = %self.guid()))]

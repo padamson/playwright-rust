@@ -594,20 +594,22 @@ impl Connection {
                 "__create__" => self.handle_create(&event).await,
                 "__dispose__" => self.handle_dispose(&event).await,
                 "__adopt__" => self.handle_adopt(&event).await,
-                _ => match self.objects.lock().get(&event.guid).cloned() {
-                    Some(object) => {
+                _ => {
+                    // Released before the handler runs, which may read the
+                    // registry itself: a lock in the `match` below would be
+                    // held to its end.
+                    let object = self.objects.lock().get(&event.guid).cloned();
+                    if let Some(object) = object {
                         object.on_event(&event.method, event.params);
-                        Ok(())
-                    }
-                    None => {
+                    } else {
                         tracing::warn!(
                             "Event for unknown object: guid={}, method={}",
                             event.guid,
                             event.method
                         );
-                        Ok(())
                     }
-                },
+                    Ok(())
+                }
             },
         }
     }

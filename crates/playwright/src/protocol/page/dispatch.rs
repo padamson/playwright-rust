@@ -143,6 +143,19 @@ impl Page {
         self.frameattached.dispatch(frame).await;
     }
 
+    /// Every frame of this page's tree, found without waiting, for event
+    /// handlers that must act before anything else runs.
+    fn frames_sync(&self) -> Vec<crate::protocol::Frame> {
+        let mut frames = vec![self.main_frame.clone()];
+        let mut next = 0;
+        while let Some(frame) = frames.get(next) {
+            let children = frame.child_frames();
+            frames.extend(children);
+            next += 1;
+        }
+        frames
+    }
+
     async fn on_framedetached_event(&self, frame: crate::protocol::Frame) {
         self.framedetached.dispatch(frame).await;
     }
@@ -485,6 +498,9 @@ impl ChannelOwner for Page {
                 });
             }
             "crash" => {
+                for frame in self.frames_sync() {
+                    frame.mark_page_crashed();
+                }
                 let self_clone = self.clone();
                 crate::task::spawn(async move {
                     self_clone.on_crash_event().await;
@@ -583,6 +599,12 @@ impl ChannelOwner for Page {
                     .and_then(|v| v.get("guid"))
                     .and_then(|v| v.as_str())
                 {
+                    // Marked here, before anything else runs, so that a wait
+                    // on the frame ends and `is_detached` holds even if the
+                    // frame is disposed before the handlers below get it.
+                    if let Some(frame) = self.main_frame.frame_by_guid(frame_guid) {
+                        frame.mark_detached();
+                    }
                     let connection = self.connection();
                     let frame_guid_owned = frame_guid.to_string();
                     let self_clone = self.clone();

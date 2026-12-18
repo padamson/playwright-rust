@@ -356,6 +356,14 @@ async fn run_cases(page: &Page) -> playwright_rs::Result<()> {
     page.locator("#box").text_content().await?;
     end(page).await?;
 
+    case(page, "wait_for_load_state").await?;
+    page.wait_for_load_state(None).await?;
+    end(page).await?;
+
+    case(page, "wait_for_url").await?;
+    page.wait_for_url("about:blank", None).await?;
+    end(page).await?;
+
     // Last, since it leaves about:blank.
     case(page, "goto").await?;
     page.goto("data:text/html,<p>x</p>", None).await?;

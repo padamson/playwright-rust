@@ -679,7 +679,9 @@
         },
         "timeout": 5000
       }
-    ]
+    ],
+    "wait_for_load_state": [],
+    "wait_for_url": []
   },
   "driver": "1.65.2",
   "playwright-python": "1.65.2"

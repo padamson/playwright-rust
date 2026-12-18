@@ -1,5 +1,5 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::{GotoOptions, Playwright, WaitUntil};
+use playwright_rs::protocol::{Frame, FulfillOptions, GotoOptions, Page, Playwright, WaitUntil};
 use std::time::Duration;
 
 // ============================================================================
@@ -751,6 +751,349 @@ async fn wait_for_url_does_not_resolve_a_glob_that_starts_with_a_wildcard() {
     context.close().await.unwrap();
     browser.close().await.unwrap();
     server.shutdown();
+}
+
+const STALLED_PAGE: &str = "http://load-state.test/page.html";
+const STYLED: &str = r#"<link rel="stylesheet" href="/slow.css"><p>styled</p>"#;
+/// Long enough to be over before a test checks the page.
+const BRIEF: Duration = Duration::from_millis(1500);
+/// Long enough that no test sees it end.
+const FOREVER: Duration = Duration::from_secs(30);
+
+async fn route_html(page: &Page, path: &str, html: &'static str) {
+    page.route(&format!("**/{path}"), move |route| async move {
+        let body = FulfillOptions::builder()
+            .content_type("text/html")
+            .body_string(html)
+            .build();
+        route.fulfill(body).await
+    })
+    .await
+    .unwrap();
+}
+
+/// Serves `html` at [`STALLED_PAGE`], and `late` after `stall`.
+async fn route_stalled_page(page: &Page, html: &'static str, late: &str, stall: Duration) {
+    route_html(page, "page.html", html).await;
+    page.route(&format!("**/{late}"), move |route| async move {
+        tokio::time::sleep(stall).await;
+        route
+            .fulfill(FulfillOptions::builder().body_string("").build())
+            .await
+    })
+    .await
+    .unwrap();
+}
+
+async fn goto_committed(page: &Page) {
+    page.goto(
+        STALLED_PAGE,
+        GotoOptions::new().wait_until(WaitUntil::Commit),
+    )
+    .await
+    .unwrap();
+}
+
+async fn ready_state(page: &Page) -> String {
+    page.evaluate_value("document.readyState").await.unwrap()
+}
+
+async fn within_ten_seconds<T>(why: &str, wait: impl std::future::Future<Output = T>) -> T {
+    tokio::time::timeout(Duration::from_secs(10), wait)
+        .await
+        .unwrap_or_else(|_| panic!("{why}"))
+}
+
+/// The message of the `Timeout` a wait ended with.
+fn timeout_message(outcome: playwright_rs::Result<()>) -> String {
+    match outcome {
+        Err(playwright_rs::Error::Timeout(message)) => message,
+        other => panic!("expected Timeout, got {other:?}"),
+    }
+}
+
+/// Asserts that the spawned wait ends, and with `TargetClosed`.
+async fn assert_ends_target_closed(
+    why: &str,
+    wait: tokio::task::JoinHandle<playwright_rs::Result<()>>,
+) {
+    let outcome = within_ten_seconds(why, wait).await.unwrap();
+    assert!(
+        matches!(outcome, Err(playwright_rs::Error::TargetClosed { .. })),
+        "{why}: {outcome:?}"
+    );
+}
+
+/// The iframe of a page whose iframe has committed but never loads.
+async fn stalled_iframe(page: &Page) -> Frame {
+    route_stalled_page(
+        page,
+        r#"<iframe src="/child.html"></iframe>"#,
+        "slow.css",
+        FOREVER,
+    )
+    .await;
+    route_html(page, "child.html", STYLED).await;
+    goto_committed(page).await;
+    child_frame(page).await
+}
+
+/// The frame at `/child.html`, once the page's iframe has committed to it.
+async fn child_frame(page: &Page) -> Frame {
+    let main = page.main_frame().await.unwrap();
+    let child = || {
+        main.child_frames()
+            .into_iter()
+            .find(|frame| frame.url().ends_with("/child.html"))
+    };
+    let committed = crate::common::poll_until(Duration::from_secs(5), || child().is_some()).await;
+    assert!(committed, "the iframe reaches /child.html");
+    child().unwrap()
+}
+
+#[tokio::test]
+async fn wait_for_url_waits_for_the_load_event_by_default() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    route_stalled_page(&page, STYLED, "slow.css", BRIEF).await;
+
+    goto_committed(&page).await;
+    page.wait_for_url(STALLED_PAGE, five_seconds())
+        .await
+        .unwrap();
+
+    assert_eq!(ready_state(&page).await, "complete");
+    browser.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn wait_for_url_waits_for_the_load_state_it_is_given() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    route_stalled_page(&page, STYLED, "slow.css", FOREVER).await;
+
+    goto_committed(&page).await;
+    page.wait_for_url(
+        STALLED_PAGE,
+        five_seconds().wait_until(WaitUntil::DomContentLoaded),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(ready_state(&page).await, "interactive");
+    browser.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn wait_for_url_times_out_on_the_default_navigation_timeout() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_default_navigation_timeout(500.0).await;
+
+    let outcome = within_ten_seconds(
+        "gives up on the navigation timeout, not the 30 s default",
+        page.wait_for_url("**/never.html", None),
+    )
+    .await;
+    let message = timeout_message(outcome);
+    assert!(message.contains("500ms"), "names the timeout: {message}");
+
+    browser.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn wait_for_url_times_out_while_the_page_is_still_loading() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    route_stalled_page(&page, STYLED, "slow.css", FOREVER).await;
+    page.set_default_navigation_timeout(500.0).await;
+
+    goto_committed(&page).await;
+    let outcome = within_ten_seconds(
+        "the load wait shares the navigation timeout",
+        page.wait_for_url(STALLED_PAGE, None),
+    )
+    .await;
+    let message = timeout_message(outcome);
+    assert!(
+        message.contains("wait_for_url")
+            && message.contains(STALLED_PAGE)
+            && message.contains("500ms"),
+        "names the call, its URL, and the timeout it was given: {message}"
+    );
+
+    browser.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn wait_for_url_with_a_zero_navigation_timeout_waits_without_a_deadline() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    route_stalled_page(&page, STYLED, "slow.css", BRIEF).await;
+    page.set_default_navigation_timeout(0.0).await;
+
+    goto_committed(&page).await;
+    within_ten_seconds(
+        "the page loads once its stylesheet arrives",
+        page.wait_for_url(STALLED_PAGE, None),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(ready_state(&page).await, "complete");
+    browser.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn wait_for_url_ends_when_the_page_closes() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_default_navigation_timeout(0.0).await;
+
+    let waiting = tokio::spawn({
+        let page = page.clone();
+        async move { page.wait_for_url("**/never.html", None).await }
+    });
+    page.close().await.unwrap();
+
+    assert_ends_target_closed("a closed page ends the wait", waiting).await;
+    browser.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn wait_for_load_state_returns_at_once_for_a_page_that_has_loaded() {
+    let (_pw, browser, page) = crate::common::setup().await;
+
+    tokio::time::timeout(Duration::from_secs(2), page.wait_for_load_state(None))
+        .await
+        .expect("a new page has already loaded")
+        .unwrap();
+
+    browser.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn wait_for_load_state_waits_for_the_network_to_go_idle() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    let html = r#"<script>
+        addEventListener("load", () => fetch("/slow.json").then(() => window.fetched = true));
+    </script>"#;
+    route_stalled_page(&page, html, "slow.json", BRIEF).await;
+
+    page.goto(STALLED_PAGE, None).await.unwrap();
+    within_ten_seconds(
+        "the network goes idle once the fetch answers",
+        page.wait_for_load_state(Some(WaitUntil::NetworkIdle)),
+    )
+    .await
+    .unwrap();
+
+    let fetched = page
+        .evaluate_value("window.fetched === true")
+        .await
+        .unwrap();
+    assert_eq!(fetched, "true");
+    browser.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn wait_for_load_state_commit_returns_before_the_document_is_parsed() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    let html = r#"<script src="/slow.js"></script><p>parsed</p>"#;
+    route_stalled_page(&page, html, "slow.js", FOREVER).await;
+
+    goto_committed(&page).await;
+    within_ten_seconds(
+        "a committed page has reached commit",
+        page.wait_for_load_state(Some(WaitUntil::Commit)),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(ready_state(&page).await, "loading");
+    browser.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn wait_for_load_state_times_out_on_the_default_navigation_timeout() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    route_stalled_page(&page, STYLED, "slow.css", FOREVER).await;
+    page.set_default_navigation_timeout(500.0).await;
+
+    goto_committed(&page).await;
+    let outcome = within_ten_seconds(
+        "gives up on the navigation timeout, not the 30 s default",
+        page.wait_for_load_state(None),
+    )
+    .await;
+    let message = timeout_message(outcome);
+    assert!(message.contains("500ms"), "names the timeout: {message}");
+
+    browser.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn wait_for_load_state_ends_when_the_page_closes() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    route_stalled_page(&page, STYLED, "slow.css", FOREVER).await;
+    page.set_default_navigation_timeout(0.0).await;
+
+    goto_committed(&page).await;
+    let waiting = tokio::spawn({
+        let page = page.clone();
+        async move { page.wait_for_load_state(None).await }
+    });
+    page.close().await.unwrap();
+
+    assert_ends_target_closed("a closed page ends the wait", waiting).await;
+    browser.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn wait_for_load_state_ends_when_the_frame_is_detached() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_default_navigation_timeout(0.0).await;
+    let child = stalled_iframe(&page).await;
+
+    let waiting = tokio::spawn(async move { child.wait_for_load_state(None).await });
+    page.evaluate_expression("document.querySelector('iframe').remove()")
+        .await
+        .unwrap();
+
+    assert_ends_target_closed("a detached frame ends the wait", waiting).await;
+    browser.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_removed_iframe_is_detached() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    let child = stalled_iframe(&page).await;
+
+    page.evaluate_expression("document.querySelector('iframe').remove()")
+        .await
+        .unwrap();
+
+    let detached = crate::common::poll_until(Duration::from_secs(5), || child.is_detached()).await;
+    assert!(detached, "is_detached holds once the iframe is removed");
+    browser.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn wait_for_url_returns_for_a_loaded_frame_at_the_url_after_it_is_detached() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    route_html(&page, "page.html", r#"<iframe src="/child.html"></iframe>"#).await;
+    route_html(&page, "child.html", "<p>child</p>").await;
+    page.goto(STALLED_PAGE, None).await.unwrap();
+    let child = child_frame(&page).await;
+    child.wait_for_load_state(None).await.unwrap();
+
+    page.evaluate_expression("document.querySelector('iframe').remove()")
+        .await
+        .unwrap();
+    let detached = crate::common::poll_until(Duration::from_secs(5), || child.is_detached()).await;
+    assert!(detached, "the iframe is detached");
+
+    let outcome = within_ten_seconds(
+        "the wait returns",
+        child.wait_for_url("**/child.html", None),
+    )
+    .await;
+    assert!(outcome.is_ok(), "{outcome:?}");
+    browser.close().await.unwrap();
 }
 
 #[tokio::test]
