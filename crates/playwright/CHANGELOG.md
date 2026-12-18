@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Deprecated
 
 - **`Expectation::with_poll_interval`.** The Playwright server retries every assertion but `to_have_screenshot`, which is all it still affects, and Playwright has no poll interval. It goes in 1.0, and `to_have_screenshot` then compares again every 100 ms.
+- **`Error::ElementNotFound`.** No call returns it: `Locator::scroll_into_view_if_needed` was the last, and it now waits for its element and fails with `Timeout` when none is attached. A `match` arm for it can go. It goes in 1.0.
 
 ### Fixed
 

@@ -122,10 +122,12 @@ pub enum Error {
     #[error("Invalid argument: {0}")]
     InvalidArgument(String),
 
-    /// Element not found by selector
-    ///
-    /// Includes the selector that was used to locate the element.
-    /// This error typically occurs when waiting for an element times out.
+    /// Element not found by selector. No call returns it: one that waits for an
+    /// element and never sees it fails with [`Error::Timeout`].
+    #[deprecated(
+        since = "0.23.0",
+        note = "no call returns it; a wait for an element that never appears fails with `Error::Timeout`"
+    )]
     #[error("Element not found: selector '{0}'")]
     ElementNotFound(String),
 
