@@ -589,18 +589,18 @@
 <!-- lifecycle&#45;&gt;debugger -->
 <g id="edge39" class="edge">
 <title>lifecycle&#45;&gt;debugger</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M2899.69,-1040.59C2936.4,-1029.08 2975.65,-1018.72 3013.02,-1012.5 3240.37,-974.69 6959.54,-1064.4 7161.02,-952.5 7202.76,-929.32 7233.15,-886.47 7254.01,-846.17"/>
-<ellipse fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" cx="7255.72" cy="-842.77" rx="3" ry="3"/>
-<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="7218.74,-915 7218.74,-936.75 7283.99,-936.75 7283.99,-915 7218.74,-915"/>
-<text xml:space="preserve" text-anchor="start" x="7221.74" y="-921" font-family="Arial" font-size="14.00" fill="#c9c9c9">Debugger</text>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M2899.69,-1040.59C2936.4,-1029.08 2975.65,-1018.71 3013.02,-1012.5 3127.13,-993.53 7077.56,-1011.57 7177.02,-952.5 7216.58,-929 7243.52,-886.25 7261.24,-846.09"/>
+<ellipse fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" cx="7262.64" cy="-842.82" rx="3" ry="3"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="7230.46,-915 7230.46,-936.75 7295.71,-936.75 7295.71,-915 7230.46,-915"/>
+<text xml:space="preserve" text-anchor="start" x="7233.46" y="-921" font-family="Arial" font-size="14.00" fill="#c9c9c9">Debugger</text>
 </g>
 <!-- lifecycle&#45;&gt;route_handlers -->
 <g id="edge40" class="edge">
 <title>lifecycle&#45;&gt;route_handlers</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M2899.69,-1040.58C2936.4,-1029.07 2975.65,-1018.71 3013.02,-1012.5 3484.17,-934.26 6845.51,-1059.27 7311.02,-952.5 7406.41,-930.62 7505.82,-885.97 7585.3,-844.17"/>
-<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="7585.34,-844.14 7587.92,-839.39 7593.3,-839.93 7590.73,-844.69 7585.34,-844.14"/>
-<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="7459.97,-915 7459.97,-936.75 7722.47,-936.75 7722.47,-915 7459.97,-915"/>
-<text xml:space="preserve" text-anchor="start" x="7462.97" y="-921" font-family="Arial" font-size="14.00" fill="#c9c9c9">RouteHandlers, WebSocketRouteHandlers</text>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M2899.69,-1040.58C2936.4,-1029.07 2975.64,-1018.71 3013.02,-1012.5 3485.49,-934.06 6856.79,-1062.1 7323.02,-952.5 7416.13,-930.61 7512.81,-885.96 7590.01,-844.16"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="7589.85,-844.25 7592.36,-839.46 7597.75,-839.94 7595.23,-844.73 7589.85,-844.25"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="7468.17,-915 7468.17,-936.75 7730.67,-936.75 7730.67,-915 7468.17,-915"/>
+<text xml:space="preserve" text-anchor="start" x="7471.17" y="-921" font-family="Arial" font-size="14.00" fill="#c9c9c9">RouteHandlers, WebSocketRouteHandlers</text>
 </g>
 <!-- lifecycle&#45;&gt;timeout_settings -->
 <g id="edge41" class="edge">
@@ -621,7 +621,7 @@
 <!-- lifecycle&#45;&gt;error -->
 <g id="edge45" class="edge">
 <title>lifecycle&#45;&gt;error</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M2899.69,-1040.54C2936.4,-1029.04 2975.64,-1018.68 3013.02,-1012.5 3532.23,-926.63 7236.92,-1073.78 7749.02,-952.5 7861.06,-925.97 7884.89,-901.08 7982.02,-839.25 8089.18,-771.04 8084.5,-702.27 8204.02,-659.25 8364.14,-601.61 14179.3,-678.26 14330.02,-599.25 14495.71,-512.4 14601.51,-310.49 14652.63,-188.92"/>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M2899.68,-1040.54C2936.4,-1029.04 2975.64,-1018.68 3013.02,-1012.5 3533.22,-926.47 7245.91,-1078.02 7758.02,-952.5 7866.37,-925.94 7888.38,-899.89 7982.02,-839.25 8088.64,-770.2 8084.5,-702.27 8204.02,-659.25 8364.14,-601.61 14179.3,-678.26 14330.02,-599.25 14495.71,-512.4 14601.51,-310.49 14652.63,-188.92"/>
 <polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="14655.42,-182.2 14655.66,-190.42 14655.38,-183.6 14653,-189.31 14652.54,-189.12 14652.08,-188.93 14654.46,-183.22 14649.43,-187.83 14655.42,-182.2"/>
 <polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="14384.23,-569.62 14384.23,-591.38 14465.23,-591.38 14465.23,-569.62 14384.23,-569.62"/>
 <text xml:space="preserve" text-anchor="start" x="14387.23" y="-575.62" font-family="Arial" font-size="14.00" fill="#c9c9c9">Error, Result</text>
@@ -725,10 +725,10 @@
 <!-- events&#45;&gt;page -->
 <g id="edge59" class="edge">
 <title>events&#45;&gt;page</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M3388.03,-766.13C3592.88,-787.02 3958.93,-821.95 4273.02,-839.25 4273.02,-839.25 10174.02,-839.25 10174.02,-839.25 10198.96,-834.49 10224.71,-827.46 10249.7,-819.38"/>
-<ellipse fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" cx="10253.28" cy="-818.21" rx="3" ry="3"/>
-<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="7096.27,-915 7096.27,-936.75 7133.77,-936.75 7133.77,-915 7096.27,-915"/>
-<text xml:space="preserve" text-anchor="start" x="7099.27" y="-921" font-family="Arial" font-size="14.00" fill="#c9c9c9">Page</text>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M3388.03,-766.09C3592.89,-786.95 3958.93,-821.84 4273.02,-839.25 4273.02,-839.25 10174.02,-839.25 10174.02,-839.25 10197.99,-834.67 10222.72,-827.99 10246.8,-820.31"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="10246.81,-820.31 10250.16,-816.06 10255.36,-817.52 10252.02,-821.77 10246.81,-820.31"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="7016.02,-915 7016.02,-936.75 7160.02,-936.75 7160.02,-915 7016.02,-915"/>
+<text xml:space="preserve" text-anchor="start" x="7019.02" y="-921" font-family="Arial" font-size="14.00" fill="#c9c9c9">ContextLifecycle, Page</text>
 </g>
 <!-- events&#45;&gt;console_message -->
 <g id="edge60" class="edge">
@@ -997,10 +997,10 @@
 <!-- page&#45;&gt;options -->
 <g id="edge11" class="edge">
 <title>page&#45;&gt;options</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M10257.08,-816.98C10229.8,-826.07 10201.42,-834.03 10174.02,-839.25 9482.55,-970.87 7711.11,-899.75 7007.27,-907.31 6119.58,-916.85 3888.28,-987.58 3013.02,-839.25 2978.22,-833.35 2941.82,-823.85 2907.35,-813.17"/>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" stroke-dasharray="1,5" d="M10257.08,-816.99C10229.8,-826.07 10201.42,-834.04 10174.02,-839.25 9476.65,-971.93 7690.11,-899.75 6980.27,-907.31 6098.58,-916.71 3882.36,-986.63 3013.02,-839.25 2978.22,-833.35 2941.82,-823.84 2907.35,-813.17"/>
 <ellipse fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" cx="2903.84" cy="-812.07" rx="3" ry="3"/>
-<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="6948.77,-915 6948.77,-936.75 7007.27,-936.75 7007.27,-915 6948.77,-915"/>
-<text xml:space="preserve" text-anchor="start" x="6951.77" y="-921" font-family="Arial" font-size="14.00" fill="#c9c9c9">Viewport</text>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="6921.77,-915 6921.77,-936.75 6980.27,-936.75 6980.27,-915 6921.77,-915"/>
+<text xml:space="preserve" text-anchor="start" x="6924.77" y="-921" font-family="Arial" font-size="14.00" fill="#c9c9c9">Viewport</text>
 </g>
 <!-- route_service&#45;&gt;state -->
 <g id="edge12" class="edge">
