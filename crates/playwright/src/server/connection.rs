@@ -942,6 +942,80 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_load_state_wait_ends_when_the_transport_closes() {
+        let (wire_tx, _wire_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (server_tx, message_rx) = mpsc::channel(1);
+        let connection = Arc::new(Connection::new(
+            CapturingSender(wire_tx),
+            FinishedReceiver,
+            message_rx,
+        ));
+        for value in [
+            create("", "LocalUtils", "utils", serde_json::json!({})),
+            create(
+                "utils",
+                "Frame",
+                "frame",
+                serde_json::json!({ "url": "about:blank", "loadStates": ["commit"] }),
+            ),
+        ] {
+            connection.dispatch(message(value)).await.unwrap();
+        }
+        let frame: crate::protocol::Frame = connection.get_typed("frame").await.unwrap();
+        let waiting = crate::task::spawn(async move { frame.wait_for_load_state(None).await });
+        drop(server_tx);
+
+        tokio::time::timeout(Duration::from_secs(5), connection.run())
+            .await
+            .expect("the message loop ends with the transport");
+        let outcome = tokio::time::timeout(Duration::from_secs(5), waiting)
+            .await
+            .expect("the wait ends with the transport")
+            .expect("the wait does not panic");
+        assert!(
+            matches!(outcome, Err(crate::error::Error::TargetClosed { .. })),
+            "{outcome:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_browser_names_its_browser_type_after_the_transport_closes() {
+        let (wire_tx, _wire_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (server_tx, message_rx) = mpsc::channel(1);
+        let connection = Arc::new(Connection::new(
+            CapturingSender(wire_tx),
+            FinishedReceiver,
+            message_rx,
+        ));
+        for value in [
+            create(
+                "",
+                "BrowserType",
+                "chromium",
+                serde_json::json!({ "name": "chromium", "executablePath": "/chromium" }),
+            ),
+            create(
+                "chromium",
+                "Browser",
+                "browser",
+                serde_json::json!({ "version": "1.0", "name": "chromium" }),
+            ),
+        ] {
+            connection.dispatch(message(value)).await.unwrap();
+        }
+        let browser: crate::protocol::Browser = connection.get_typed("browser").await.unwrap();
+        drop(server_tx);
+
+        tokio::time::timeout(Duration::from_secs(5), connection.run())
+            .await
+            .expect("the message loop ends with the transport");
+
+        assert_eq!(browser.browser_type().name(), "chromium");
+        drop(browser);
+        assert_eq!(Arc::strong_count(&connection), 1);
+    }
+
+    #[tokio::test]
     async fn the_requests_of_a_redirect_are_freed_once_both_are_disposed() {
         let (wire_tx, _wire_rx) = tokio::sync::mpsc::unbounded_channel();
         let (_server_tx, message_rx) = mpsc::channel(1);
