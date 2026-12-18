@@ -189,13 +189,18 @@ impl ElementHandle {
     /// See: <https://playwright.dev/docs/api/class-elementhandle#element-handle-scroll-into-view-if-needed>
     #[tracing::instrument(level = "debug", skip_all, fields(guid = %self.guid()))]
     pub async fn scroll_into_view_if_needed(&self) -> Result<()> {
+        self.scroll_into_view_if_needed_within(self.default_timeout_ms())
+            .await
+    }
+
+    /// Scrolls this element into view, waiting up to `timeout` for it to be
+    /// stable: what a locator calls with what is left of its own timeout.
+    pub(crate) async fn scroll_into_view_if_needed_within(&self, timeout: f64) -> Result<()> {
         self.base
             .channel()
             .send_no_result(
                 "scrollIntoViewIfNeeded",
-                serde_json::json!({
-                    "timeout": self.default_timeout_ms()
-                }),
+                serde_json::json!({ "timeout": timeout }),
             )
             .await
     }

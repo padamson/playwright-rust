@@ -194,6 +194,17 @@ pub async fn poll_until<F: FnMut() -> bool>(timeout: std::time::Duration, mut co
     }
 }
 
+/// The timeout, in ms, that the driver reports a call timed out at, read from
+/// its "Timeout {ms}ms exceeded" message; `None` for any other error.
+pub fn timeout_ms_in(error: &playwright_rs::Error) -> Option<f64> {
+    let playwright_rs::Error::Timeout(message) = error else {
+        return None;
+    };
+    let (_, rest) = message.split_once("Timeout ")?;
+    let (ms, _) = rest.split_once("ms exceeded")?;
+    ms.parse().ok()
+}
+
 /// Navigates with a navigation timeout of `secs`, for a test that expects the
 /// navigation to fail or wait.
 pub async fn goto_within(

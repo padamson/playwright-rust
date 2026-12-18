@@ -1726,19 +1726,24 @@ impl Locator {
     ///
     /// This is an alias for calling `element.scrollIntoView()` in the browser.
     ///
+    /// It waits up to the page's default timeout for the element to be
+    /// attached, and the scroll gets what is left of it.
+    ///
     /// # Errors
     ///
     /// Returns an error if:
-    /// - The element is not found within the timeout
+    /// - No element is attached before the timeout ([`Error::Timeout`](crate::Error::Timeout))
+    /// - The locator matches more than one element (strict mode)
     /// - The protocol call fails
     ///
     /// See: <https://playwright.dev/docs/api/class-locator#locator-scroll-into-view-if-needed>
     #[tracing::instrument(level = "debug", skip_all, fields(selector = %self.selector))]
     pub async fn scroll_into_view_if_needed(&self) -> Result<()> {
-        self.frame
-            .locator_scroll_into_view_if_needed(&self.selector)
-            .await
-            .map_err(|e| self.wrap_error_with_selector(e))
+        self.with_element(
+            self.page.default_timeout_ms(),
+            async |element, remaining| element.scroll_into_view_if_needed_within(remaining).await,
+        )
+        .await
     }
 
     /// Takes a screenshot of the element and returns the image bytes.

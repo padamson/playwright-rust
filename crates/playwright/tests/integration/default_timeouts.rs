@@ -4,7 +4,7 @@ use playwright_rs::protocol::{
     AriaSnapshotOptions, ClickOptions, DragToOptions, Page, PressSequentiallyOptions,
     ScreenshotOptions, WaitForFunctionOptions,
 };
-use playwright_rs::{Error, FilePayload, Result};
+use playwright_rs::{FilePayload, Result};
 use std::fmt::Debug;
 use std::future::Future;
 use std::path::PathBuf;
@@ -22,8 +22,7 @@ async fn click_missing(page: &Page) -> Outcome<()> {
 }
 
 fn timed_out_at<T>(outcome: &Outcome<T>, ms: u32) -> bool {
-    let limit = format!("Timeout {ms}ms exceeded");
-    matches!(outcome, Ok(Err(Error::Timeout(message))) if message.contains(&limit))
+    matches!(outcome, Ok(Err(e)) if crate::common::timeout_ms_in(e) == Some(f64::from(ms)))
 }
 
 #[track_caller]
@@ -301,7 +300,7 @@ async fn a_screenshot_assertions_timeout_bounds_its_capture() {
 
     assert_timed_out_at(&on_page, 50);
     assert!(
-        matches!(on_locator, Ok(Err(Error::Timeout(_)))),
+        matches!(on_locator, Ok(Err(playwright_rs::Error::Timeout(_)))),
         "{on_locator:?}"
     );
 }

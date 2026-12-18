@@ -2548,23 +2548,6 @@ impl Frame {
         self.channel().send_no_result("dispatchEvent", params).await
     }
 
-    /// Scrolls the element into view if it is not already visible in the viewport.
-    ///
-    /// Implemented via ElementHandle because `scrollIntoViewIfNeeded` is an
-    /// ElementHandle-level protocol method, not a Frame-level method.
-    ///
-    /// See: <https://playwright.dev/docs/api/class-locator#locator-scroll-into-view-if-needed>
-    pub(crate) async fn locator_scroll_into_view_if_needed(&self, selector: &str) -> Result<()> {
-        let element = self.query_selector(selector).await?;
-        match element {
-            Some(handle) => handle.scroll_into_view_if_needed().await,
-            None => Err(crate::error::Error::ElementNotFound(format!(
-                "Element not found: {}",
-                selector
-            ))),
-        }
-    }
-
     /// Calls the Playwright server's `expect` method on the Frame channel,
     /// which retries the assertion until it holds or `timeout` passes.
     ///

@@ -1379,6 +1379,92 @@ async fn test_locator_scroll_into_view_if_needed() {
     browser.close().await.expect("Failed to close browser");
 }
 
+#[tokio::test]
+async fn a_locator_scroll_into_view_waits_for_an_element_attached_later() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_default_timeout(5_000.0).await;
+    page.set_content("<div style='height:2000px'>spacer</div>", None)
+        .await
+        .expect("set_content");
+    let locator = page.locator("#late");
+
+    // The element is attached only after the call has been sent, so a call
+    // that queried once instead of waiting would see nothing.
+    let (scrolled, attached) = tokio::join!(
+        locator.scroll_into_view_if_needed(),
+        page.evaluate_expression(
+            "setTimeout(() => {\
+               const late = document.createElement('div');\
+               late.id = 'late';\
+               late.textContent = 'late';\
+               document.body.append(late);\
+             }, 100)"
+        )
+    );
+    let scroll_y = page.evaluate::<f64>("() => scrollY", ()).await;
+    browser.close().await.expect("close");
+
+    attached.expect("schedule the attach");
+    assert!(scrolled.is_ok(), "{scrolled:?}");
+    assert!(matches!(scroll_y, Ok(y) if y > 0.0), "{scroll_y:?}");
+}
+
+#[tokio::test]
+async fn a_locator_scroll_into_view_gets_what_is_left_of_the_timeout() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_default_timeout(1_000.0).await;
+    page.set_content("<div id='hidden' style='display:none'>x</div>", None)
+        .await
+        .expect("set_content");
+
+    let scrolled = page.locator("#hidden").scroll_into_view_if_needed().await;
+    browser.close().await.expect("close");
+
+    // The element is attached at once but never visible, so the scroll times
+    // out, and the driver reports the timeout it was sent.
+    let sent = scrolled
+        .as_ref()
+        .err()
+        .and_then(crate::common::timeout_ms_in);
+    assert!(
+        matches!(sent, Some(ms) if ms > 0.0 && ms < 1_000.0),
+        "{scrolled:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_locator_scroll_into_view_times_out_when_nothing_matches() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_default_timeout(500.0).await;
+    page.set_content("<div>hello</div>", None)
+        .await
+        .expect("set_content");
+
+    let scrolled = page.locator("#missing").scroll_into_view_if_needed().await;
+    browser.close().await.expect("close");
+
+    assert!(
+        matches!(&scrolled, Err(playwright_rs::Error::Timeout(m)) if m.contains("#missing")),
+        "{scrolled:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_locator_scroll_into_view_refuses_two_matches() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content("<p>one</p><p>two</p>", None)
+        .await
+        .expect("set_content");
+
+    let scrolled = page.locator("p").scroll_into_view_if_needed().await;
+    browser.close().await.expect("close");
+
+    assert!(
+        matches!(&scrolled, Err(playwright_rs::Error::ProtocolError(m)) if m.contains("strict mode violation")),
+        "{scrolled:?}"
+    );
+}
+
 // ============================================================================
 // Locator.tap() Method
 // ============================================================================
