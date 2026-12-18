@@ -142,6 +142,7 @@ exclude_re = [
     "Locator::all_text_contents",
     "Locator::dispatch_event",
     "Locator::bounding_box",
+    "Locator::with_element",
     "Locator::scroll_into_view_if_needed",
     "Locator::tap",
     "Locator::evaluate",

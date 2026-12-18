@@ -2548,26 +2548,6 @@ impl Frame {
         self.channel().send_no_result("dispatchEvent", params).await
     }
 
-    /// Returns the bounding box of the element matching the selector, or None if not visible.
-    ///
-    /// The bounding box is returned in pixels. If the element is not visible (e.g.,
-    /// `display: none`), returns `None`.
-    ///
-    /// Implemented via ElementHandle because `boundingBox` is an ElementHandle-level
-    /// protocol method, not a Frame-level method.
-    ///
-    /// See: <https://playwright.dev/docs/api/class-locator#locator-bounding-box>
-    pub(crate) async fn locator_bounding_box(
-        &self,
-        selector: &str,
-    ) -> Result<Option<crate::protocol::locator::BoundingBox>> {
-        let element = self.query_selector(selector).await?;
-        match element {
-            Some(handle) => handle.bounding_box().await,
-            None => Ok(None),
-        }
-    }
-
     /// Scrolls the element into view if it is not already visible in the viewport.
     ///
     /// Implemented via ElementHandle because `scrollIntoViewIfNeeded` is an

@@ -1269,6 +1269,70 @@ async fn test_locator_bounding_box_hidden() {
     browser.close().await.expect("Failed to close browser");
 }
 
+#[tokio::test]
+async fn a_locator_bounding_box_waits_for_an_element_attached_later() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_default_timeout(5_000.0).await;
+    page.set_content("<p>hello</p>", None)
+        .await
+        .expect("set_content");
+    let locator = page.locator("#late");
+
+    // The element is attached only after the call has been sent, so a call
+    // that queried once instead of waiting would see nothing.
+    let (bbox, attached) = tokio::join!(
+        locator.bounding_box(),
+        page.evaluate_expression(
+            "setTimeout(() => {\
+               const late = document.createElement('div');\
+               late.id = 'late';\
+               late.style = 'width:30px;height:20px';\
+               document.body.append(late);\
+             }, 100)"
+        )
+    );
+    browser.close().await.expect("close");
+
+    attached.expect("schedule the attach");
+    assert!(
+        matches!(&bbox, Ok(Some(b)) if (b.width - 30.0).abs() < 1.0),
+        "{bbox:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_locator_bounding_box_times_out_when_nothing_matches() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_default_timeout(500.0).await;
+    page.set_content("<div>hello</div>", None)
+        .await
+        .expect("set_content");
+
+    let bbox = page.locator("#missing").bounding_box().await;
+    browser.close().await.expect("close");
+
+    assert!(
+        matches!(&bbox, Err(playwright_rs::Error::Timeout(m)) if m.contains("#missing")),
+        "{bbox:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_locator_bounding_box_refuses_two_matches() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content("<p>one</p><p>two</p>", None)
+        .await
+        .expect("set_content");
+
+    let bbox = page.locator("p").bounding_box().await;
+    browser.close().await.expect("close");
+
+    assert!(
+        matches!(&bbox, Err(playwright_rs::Error::ProtocolError(m)) if m.contains("strict mode violation")),
+        "{bbox:?}"
+    );
+}
+
 /// Test that scroll_into_view_if_needed scrolls an off-screen element into view.
 #[tokio::test]
 async fn test_locator_scroll_into_view_if_needed() {

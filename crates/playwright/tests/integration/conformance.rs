@@ -19,25 +19,14 @@ struct Departure {
 /// Where playwright-rust is known to send something other than
 /// playwright-python. Fixing one fails the test until its entry goes.
 fn departures() -> Vec<Departure> {
-    vec![
-        Departure {
-            case: "bounding_box",
-            why: "queries without waiting or strict mode, and never disposes the handle",
-            rust: vec![
-                json!({"guid": "frame#1", "method": "querySelector",
-                       "params": {"selector": "#box"}}),
-                json!({"guid": "handle#1", "method": "boundingBox", "params": {}}),
-            ],
-        },
-        Departure {
-            case: "select_option",
-            why: "a string goes as value, matching only an option's value, not valueOrLabel",
-            rust: vec![json!({"guid": "frame#1", "method": "selectOption",
+    vec![Departure {
+        case: "select_option",
+        why: "a string goes as value, matching only an option's value, not valueOrLabel",
+        rust: vec![json!({"guid": "frame#1", "method": "selectOption",
                               "params": {"options": [{"value": "2"}], "selector": "#pick",
                                          "strict": true},
                               "timeout": 5000})],
-        },
-    ]
+    }]
 }
 
 fn fixture() -> Value {

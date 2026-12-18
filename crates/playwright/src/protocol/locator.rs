@@ -1676,22 +1676,50 @@ impl Locator {
     /// Returns `None` when the element has `display: none` or is otherwise not part of
     /// the layout.
     ///
-    /// It takes no timeout: on a page that cannot answer, such as one blocked
-    /// by an open dialog, it returns when the page does.
+    /// It waits up to the page's default timeout for the element to be
+    /// attached, so on a page that cannot answer, such as one blocked by an
+    /// open dialog, it fails with a timeout.
+    /// [`ElementHandle::bounding_box`](crate::protocol::ElementHandle::bounding_box)
+    /// takes no timeout and returns when the page does.
     ///
     /// # Errors
     ///
     /// Returns an error if:
-    /// - The element is not found
+    /// - No element is attached before the timeout ([`Error::Timeout`](crate::Error::Timeout))
+    /// - The locator matches more than one element (strict mode)
     /// - The protocol call fails
     ///
     /// See: <https://playwright.dev/docs/api/class-locator#locator-bounding-box>
     #[tracing::instrument(level = "debug", skip_all, fields(selector = %self.selector))]
     pub async fn bounding_box(&self) -> Result<Option<BoundingBox>> {
-        self.frame
-            .locator_bounding_box(&self.selector)
+        self.with_element(self.page.default_timeout_ms(), async |element, _| {
+            element.bounding_box().await
+        })
+        .await
+    }
+
+    /// Waits up to `timeout` for the one element this locator matches to be
+    /// attached, runs `task` on its handle with what is left of `timeout`, and
+    /// disposes the handle, as Playwright's other clients do for a locator
+    /// action carried out on an element handle.
+    async fn with_element<T>(
+        &self,
+        timeout: f64,
+        task: impl AsyncFnOnce(&crate::protocol::ElementHandle, f64) -> Result<T>,
+    ) -> Result<T> {
+        let started = std::time::Instant::now();
+        let element = self
+            .frame
+            .locator_wait_for_element(&self.selector, timeout)
             .await
-            .map_err(|e| self.wrap_error_with_selector(e))
+            .map_err(|e| self.wrap_error_with_selector(e))?;
+        let result = task(&element, remaining_ms(timeout, started.elapsed())).await;
+        // The wait created the handle; a failed dispose only leaves it to live
+        // as long as the page.
+        let _ = crate::server::channel_owner::ChannelOwner::channel(element.as_ref())
+            .send_no_result("dispose", serde_json::json!({}))
+            .await;
+        result.map_err(|e| self.wrap_error_with_selector(e))
     }
 
     /// Scrolls the element into view if it is not already visible in the viewport.
@@ -1726,22 +1754,12 @@ impl Locator {
     ) -> Result<Vec<u8>> {
         let mut options = options.into().unwrap_or_default();
         let timeout = timeout_or(options.timeout, || self.page.default_timeout_ms());
-        let started = std::time::Instant::now();
-        // Wait for the element as every locator action does, then take the
-        // screenshot within what is left of the same deadline.
-        let element = self
-            .frame
-            .locator_wait_for_element(&self.selector, timeout)
-            .await
-            .map_err(|e| self.wrap_error_with_selector(e))?;
-        options.timeout = Some(remaining_ms(timeout, started.elapsed()));
-        let captured = element.screenshot(Some(options)).await;
-        // The wait created the handle; a failed dispose only leaves it to live
-        // as long as the page.
-        let _ = crate::server::channel_owner::ChannelOwner::channel(element.as_ref())
-            .send_no_result("dispose", serde_json::json!({}))
-            .await;
-        let bytes = captured.map_err(|e| self.wrap_error_with_selector(e))?;
+        let bytes = self
+            .with_element(timeout, async |element, remaining| {
+                options.timeout = Some(remaining);
+                element.screenshot(Some(options)).await
+            })
+            .await?;
         tracing::Span::current().record("bytes_len", bytes.len());
         Ok(bytes)
     }
