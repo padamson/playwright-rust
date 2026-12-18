@@ -196,6 +196,9 @@ impl StartTracingOptions {
 #[derive(Clone)]
 pub struct Browser {
     base: ChannelOwnerImpl,
+    /// The parent, held here because the parent link is weak and the
+    /// `BrowserType` is released once the connection closes.
+    browser_type: Option<BrowserType>,
     version: String,
     name: String,
     is_connected: Arc<AtomicBool>,
@@ -227,6 +230,7 @@ impl Browser {
         guid: Arc<str>,
         initializer: Value,
     ) -> Result<Self> {
+        let browser_type = parent.as_any().downcast_ref::<BrowserType>().cloned();
         let base = ChannelOwnerImpl::new(
             ParentOrConnection::Parent(parent),
             type_name,
@@ -254,6 +258,7 @@ impl Browser {
 
         Ok(Self {
             base,
+            browser_type,
             version,
             name,
             is_connected: Arc::new(AtomicBool::new(true)),
@@ -478,6 +483,9 @@ impl Browser {
     ///
     /// See: <https://playwright.dev/docs/api/class-browser#browser-browser-type>
     pub fn browser_type(&self) -> BrowserType {
+        if let Some(browser_type) = &self.browser_type {
+            return browser_type.clone();
+        }
         self.base
             .parent()
             .expect("Browser always has a BrowserType parent")
