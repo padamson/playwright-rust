@@ -99,7 +99,7 @@ jobs:
 
           ## How to bump
 
-          Follow the \`driver-bump\` skill, [.claude/skills/driver-bump/SKILL.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/.claude/skills/driver-bump/SKILL.md): establish the delta across the protocol spec, the upstream API docs and source, and playwright-python; port the upstream regression test for any fix that reaches the crate; move the version where \`cargo xtask verify-driver-version\` says; re-record the trace fixture.
+          Follow the \`driver-bump\` skill, [.claude/skills/driver-bump/SKILL.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/.claude/skills/driver-bump/SKILL.md): establish the delta across the protocol spec, the upstream API docs and source, playwright-python, and the upstream code the crate ports; port the upstream regression test for any fix that reaches the crate; move the version where \`cargo xtask verify-driver-version\` says; re-record the trace fixture.
 
           The release notes are not the delta. The driver drops parameters it does not recognize rather than rejecting them, so a rename is silent: **read \`git diff protocol-spec\` after \`cargo xtask sync-protocol-spec\`**. 1.63 renamed every \`tracingStart\` capture parameter and traces came out empty with the suite green; 1.64 changed the trace call ids and format without a mention.
 

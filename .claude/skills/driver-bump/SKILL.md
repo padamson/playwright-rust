@@ -25,7 +25,7 @@ So the job is to establish the delta first, then move the version.
 
 ## 1. Establish the delta
 
-Compare the old and new tags across four sources. Each catches something
+Compare the old and new tags across five sources. Each catches something
 the others miss.
 
 1. **The protocol spec.** Move `PLAYWRIGHT_VERSION`, run
@@ -43,6 +43,15 @@ the others miss.
    matching `release-X.Y` branch (and `main` for a minor). Its new tests are
    the behavior spec for ours. It also pins the Node version the driver
    expects; match it.
+5. **Code the crate ports.** A module whose header says it is a port of
+   upstream code (`grep -rn "is a port of" crates/playwright/src`) keeps
+   its own copy, which does not move with the driver. `protocol/glob.rs`
+   ports `packages/isomorphic/urlMatch.ts`, and the driver and the crate
+   must match a URL the same way: when they disagree, the driver holds a
+   request or socket that no handler answers, and it hangs. So a change to
+   a ported file is fixed in the bump commit, not left for a later slice.
+   1.66 changed how globs match percent-encoded text, and the first plan
+   put that in a slice of its own.
 
 For a patch release, `gh api repos/microsoft/playwright/compare/vA...vB`
 lists the cherry-picks and files in one call, and is usually the whole
