@@ -177,6 +177,27 @@ pub fn har_urls(path: &std::path::Path) -> Result<Vec<String>, Box<dyn std::erro
         .collect())
 }
 
+/// `path` written relative to the current directory, for a test that must
+/// hand the crate a relative path. Both must be on one volume, which a
+/// directory under `CARGO_TARGET_TMPDIR` is unless the target directory is
+/// on another drive.
+pub fn relative_to_cwd(path: &std::path::Path) -> String {
+    let cwd = std::env::current_dir().expect("the current directory");
+    let common = cwd
+        .components()
+        .zip(path.components())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let mut relative: PathBuf = cwd.components().skip(common).map(|_| "..").collect();
+    relative.extend(path.components().skip(common));
+    assert!(
+        relative.is_relative(),
+        "{} is not on the current volume",
+        path.display()
+    );
+    relative.to_str().expect("a UTF-8 path").to_string()
+}
+
 /// Poll `cond` until it returns `true` or `timeout` elapses; returns whether
 /// it became true. Replaces "sleep a fixed N ms, then assert state changed"
 /// patterns, which flake on loaded CI — this waits only as long as needed, up

@@ -118,6 +118,67 @@ async fn test_locator_wait_for_function_receives_the_matched_element() {
 }
 
 #[tokio::test]
+async fn test_locator_wait_for_function_awaits_a_promise_from_the_predicate() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content("<div id='target'>no</div>", None)
+        .await
+        .expect("set_content");
+    let target = page.locator("#target");
+
+    let err = target
+        .wait_for_function(
+            "async el => el.textContent === 'yes'",
+            WaitForFunctionOptions::default().timeout(250.0),
+        )
+        .await
+        .expect_err("a promise resolving to false is not truthy");
+    assert_eq!(
+        crate::common::timeout_ms_in(&err),
+        Some(250.0),
+        "unexpected error: {err}"
+    );
+
+    target
+        .wait_for_function(
+            "async el => { \
+               await new Promise(r => setTimeout(r, 10)); \
+               const result = el.textContent === 'yes'; \
+               el.textContent = 'yes'; \
+               return result; \
+             }",
+            None,
+        )
+        .await
+        .expect("resolves on the poll after the predicate flips the text");
+    assert_eq!(
+        target.text_content().await.expect("text_content"),
+        Some("yes".to_string())
+    );
+
+    browser.close().await.expect("close");
+}
+
+#[tokio::test]
+async fn test_locator_wait_for_function_fails_when_the_predicate_rejects() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    page.set_content("<div id='target'>no</div>", None)
+        .await
+        .expect("set_content");
+
+    let err = page
+        .locator("#target")
+        .wait_for_function("async () => { throw new Error('async oh my'); }", None)
+        .await
+        .expect_err("a rejected promise fails the wait");
+    assert!(
+        err.to_string().contains("async oh my"),
+        "unexpected error: {err}"
+    );
+
+    browser.close().await.expect("close");
+}
+
+#[tokio::test]
 async fn test_wait_for_function_returns_element_results_as_handles() {
     let (_pw, browser, page) = crate::common::setup().await;
 

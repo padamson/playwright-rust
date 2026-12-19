@@ -318,6 +318,35 @@ async fn route_web_socket_matches_a_url_written_without_a_trailing_slash() {
 }
 
 #[tokio::test]
+async fn route_web_socket_matches_a_non_ascii_pattern_against_the_encoded_url() {
+    let (_pw, browser, page) = common::setup().await;
+    let server = TestServer::start().await;
+
+    page.route_web_socket("**/café", mock_echo).await.unwrap();
+    page.goto(&server.url(), None).await.unwrap();
+    page.evaluate_expression(
+        r#"(() => {
+            const log = document.createElement('div');
+            log.id = 'log';
+            document.body.appendChild(log);
+            const ws = new WebSocket('ws://' + location.host + '/café');
+            ws.addEventListener('open', () => ws.send('query'));
+            ws.addEventListener('message', event => { log.textContent += 'received: ' + event.data; });
+        })()"#,
+    )
+    .await
+    .unwrap();
+
+    expect(page.locator("#log"))
+        .to_contain_text("received: mock: query")
+        .await
+        .expect("the handler for **/café answered the socket to /caf%C3%A9");
+
+    browser.close().await.unwrap();
+    server.shutdown();
+}
+
+#[tokio::test]
 async fn context_route_web_socket_resolves_a_relative_pattern_against_the_base_url() {
     let server = TestServer::start().await;
     let (_pw, browser, context, page) = common::setup_with_base_url(server.url()).await;

@@ -171,3 +171,18 @@ async fn evaluate_arguments_reach_firefox_and_webkit() {
         );
     }
 }
+
+#[tokio::test]
+async fn evaluate_passes_a_deeply_nested_argument() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    let mut argument = serde_json::json!(0);
+    for _ in 0..100 {
+        argument = serde_json::json!({ "children": [argument] });
+    }
+    let echoed: String = page
+        .evaluate("value => JSON.stringify(value)", &argument)
+        .await
+        .expect("evaluate with a 100-deep argument");
+    assert_eq!(echoed, argument.to_string());
+    browser.close().await.ok();
+}

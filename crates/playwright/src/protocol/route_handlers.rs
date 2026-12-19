@@ -225,30 +225,42 @@ impl WebSocketRouteHandlers {
             .cloned()
     }
 
+    /// The handler for a socket to `url`: one of these, or else one of
+    /// `fallback`'s (a page's context).
+    fn find_with(&self, fallback: Option<&Self>, url: &str) -> Option<WebSocketRouteHandlerEntry> {
+        self.find(url).or_else(|| fallback?.find(url))
+    }
+
     /// Fetches the `WebSocketRoute` a `webSocketRoute` event announced and
-    /// runs it through these handlers, on a task of its own. `scope` names
-    /// the page or context in the log.
+    /// runs it through these handlers, then `fallback`'s, on a task of its
+    /// own. `scope` names the page or context in the log.
     pub(crate) fn dispatch(
         self: &Arc<Self>,
         connection: Arc<dyn ConnectionLike>,
         guid: &str,
         scope: &'static str,
+        fallback: Option<Arc<Self>>,
     ) {
         let handlers = Arc::clone(self);
         let guid = guid.to_string();
         crate::task::spawn(async move {
             match connection.get_typed::<WebSocketRoute>(&guid).await {
-                Ok(route) => handlers.run(route, scope).await,
+                Ok(route) => handlers.run(fallback.as_deref(), route, scope).await,
                 Err(e) => tracing::warn!("Failed to get WebSocketRoute object: {}", e),
             }
         });
     }
 
     /// Runs the matching handler on `route`, then has the page's socket
-    /// report itself open if the handler neither connected nor closed it. A
-    /// socket no handler matches is left alone.
-    async fn run(&self, route: WebSocketRoute, scope: &str) {
-        let Some(entry) = self.find(route.url()) else {
+    /// report itself open if the handler neither connected nor closed it.
+    /// The driver holds a socket it announced until the client answers, so
+    /// one no handler matches (the driver's URL matching and ours disagree)
+    /// is connected to the server, as upstream does.
+    async fn run(&self, fallback: Option<&Self>, route: WebSocketRoute, scope: &str) {
+        let Some(entry) = self.find_with(fallback, route.url()) else {
+            if let Err(e) = route.connect_to_server().await {
+                tracing::error!(scope, "webSocketRoute connect without a handler: {}", e);
+            }
             return;
         };
         if let Err(e) = (entry.handler)(route.clone()).await {
@@ -378,6 +390,36 @@ mod tests {
     fn a_malformed_pattern_matches_no_socket() {
         let handlers = with_ws_patterns(&["ws://**/{a,{b}}"]);
         assert_eq!(found(&handlers, "ws://example.com/a"), None);
+    }
+
+    fn found_with(
+        page: &WebSocketRouteHandlers,
+        context: &WebSocketRouteHandlers,
+        url: &str,
+    ) -> Option<String> {
+        page.find_with(Some(context), url)
+            .map(|entry| entry.pattern)
+    }
+
+    #[test]
+    fn a_page_handler_takes_a_socket_before_its_context_handler() {
+        let page = with_ws_patterns(&["**/chat"]);
+        let context = with_ws_patterns(&["**"]);
+        assert_eq!(
+            found_with(&page, &context, "ws://example.com/chat").as_deref(),
+            Some("**/chat")
+        );
+    }
+
+    #[test]
+    fn a_socket_no_page_handler_matches_goes_to_the_context() {
+        let page = with_ws_patterns(&["**/chat"]);
+        let context = with_ws_patterns(&["**/feed"]);
+        assert_eq!(
+            found_with(&page, &context, "ws://example.com/feed").as_deref(),
+            Some("**/feed")
+        );
+        assert_eq!(found_with(&page, &context, "ws://example.com/other"), None);
     }
 
     #[test]

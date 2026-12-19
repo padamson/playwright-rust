@@ -253,6 +253,14 @@ impl BrowserContext {
         self.ws_route_handlers.sync(self.channel()).await
     }
 
+    /// The WebSocket route handlers a page falls back to when none of its own
+    /// match a socket.
+    pub(crate) fn web_socket_route_handlers(
+        &self,
+    ) -> std::sync::Arc<crate::protocol::route_handlers::WebSocketRouteHandlers> {
+        std::sync::Arc::clone(&self.ws_route_handlers)
+    }
+
     /// The `base_url` this context was created with, which route patterns
     /// and the URLs given to `wait_for_url` and `to_have_url` resolve
     /// against.

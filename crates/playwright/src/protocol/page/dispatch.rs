@@ -357,8 +357,14 @@ impl ChannelOwner for Page {
                     .and_then(|v| v.get("guid"))
                     .and_then(|v| v.as_str())
                 {
-                    self.ws_route_handlers
-                        .dispatch(self.connection(), wsr_guid, "Page");
+                    let context_handlers = downcast_parent::<crate::protocol::BrowserContext>(self)
+                        .map(|context| context.web_socket_route_handlers());
+                    self.ws_route_handlers.dispatch(
+                        self.connection(),
+                        wsr_guid,
+                        "Page",
+                        context_handlers,
+                    );
                 }
             }
             "worker" => {

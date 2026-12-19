@@ -137,21 +137,47 @@ impl StartHarOptions {
     }
 }
 
-/// A context's `record_har` option, checked before the context is created so
-/// a bad content or mode name fails without launching anything.
-pub(crate) struct OptionHar {
+/// A HAR recording ready to start, checked before anything is created: a
+/// context's `record_har` option fails on a bad name or path without
+/// launching anything.
+pub(crate) struct HarStart {
     pub(crate) path: String,
     pub(crate) options: StartHarOptions,
 }
 
-impl OptionHar {
-    pub(crate) fn new(record: RecordHar) -> Result<Self> {
-        let options = StartHarOptions::from_record_har(&record)?;
+impl HarStart {
+    /// Resolves the path and resources directory against this process's
+    /// current directory, as the Playwright clients do: the driver refuses a
+    /// relative path to a HAR it writes.
+    pub(crate) fn new(path: &str, mut options: StartHarOptions) -> Result<Self> {
+        if let Some(dir) = &options.resources_dir {
+            options.resources_dir = Some(absolute(dir)?);
+        }
         Ok(Self {
-            path: record.path,
+            path: absolute(path)?,
             options,
         })
     }
+
+    pub(crate) fn from_record_har(record: RecordHar) -> Result<Self> {
+        Self::new(&record.path, StartHarOptions::from_record_har(&record)?)
+    }
+}
+
+fn absolute(path: &str) -> Result<String> {
+    let resolved = std::path::absolute(path)
+        .map_err(|e| Error::InvalidPath(format!("HAR path {path:?}: {e}")))?;
+    into_utf8(resolved, path)
+}
+
+/// The driver takes paths as strings, so a resolved path that is not UTF-8
+/// (from the current directory) is refused rather than sent mangled.
+fn into_utf8(resolved: std::path::PathBuf, path: &str) -> Result<String> {
+    resolved.into_os_string().into_string().map_err(|resolved| {
+        Error::InvalidPath(format!(
+            "HAR path {path:?} resolves to {resolved:?}, which is not UTF-8"
+        ))
+    })
 }
 
 fn parse_content(name: &str) -> Result<HarContent> {
@@ -286,5 +312,68 @@ mod tests {
             .resources_dir("/tmp/har-resources")
             .to_record_har_json("run.har");
         assert_eq!(json["resourcesDir"], "/tmp/har-resources");
+    }
+
+    fn in_cwd(name: &str) -> String {
+        std::env::current_dir()
+            .unwrap()
+            .join(name)
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    fn assert_har_path_refused<T: std::fmt::Debug>(result: Result<T>) {
+        match result {
+            Err(Error::InvalidPath(m)) if m.contains("HAR path") => {}
+            other => panic!("expected a refused HAR path, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn har_paths_resolve_against_the_current_directory() {
+        let har = HarStart::new(
+            "run.har",
+            StartHarOptions::default().resources_dir("bodies"),
+        )
+        .unwrap();
+        assert_eq!(har.path, in_cwd("run.har"));
+        assert_eq!(
+            har.options.resources_dir.as_deref(),
+            Some(in_cwd("bodies").as_str())
+        );
+    }
+
+    #[test]
+    fn an_absent_resources_dir_stays_absent() {
+        let har = HarStart::new("run.har", StartHarOptions::default()).unwrap();
+        assert_eq!(har.options.resources_dir, None);
+    }
+
+    #[test]
+    fn an_empty_har_path_or_resources_dir_is_refused() {
+        assert_har_path_refused(HarStart::new("", StartHarOptions::default()).map(|h| h.path));
+        assert_har_path_refused(
+            HarStart::new("run.har", StartHarOptions::default().resources_dir("")).map(|h| h.path),
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_har_path_that_resolves_to_invalid_utf8_is_refused() {
+        use std::os::unix::ffi::OsStringExt;
+        let resolved =
+            std::path::PathBuf::from(std::ffi::OsString::from_vec(b"/caf\xe9/run.har".to_vec()));
+        assert_har_path_refused(into_utf8(resolved, "run.har"));
+        assert_eq!(
+            into_utf8("/café/run.har".into(), "run.har").unwrap(),
+            "/café/run.har"
+        );
+    }
+
+    #[test]
+    fn record_har_paths_are_resolved() {
+        let har = HarStart::from_record_har(RecordHar::new("run.har")).unwrap();
+        assert_eq!(har.path, in_cwd("run.har"));
+        assert_har_path_refused(HarStart::from_record_har(RecordHar::new("")).map(|h| h.path));
     }
 }

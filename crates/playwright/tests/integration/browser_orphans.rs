@@ -69,7 +69,9 @@ fn dropping_playwright_does_not_orphan_a_headed_browser() {
         .expect("spawn child test binary");
     assert!(status.success(), "child failed to launch a browser");
 
-    let deadline = Instant::now() + Duration::from_secs(20);
+    // An orphan never exits, so the window only has to outlast a slow graceful
+    // close: headed Chromium took over 20 s under a full-suite load.
+    let deadline = Instant::now() + Duration::from_secs(60);
     let mut leaked = HashSet::new();
     while Instant::now() < deadline {
         leaked = marked_browser_pids(&marker);

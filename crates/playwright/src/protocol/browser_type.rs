@@ -9,7 +9,7 @@
 
 use crate::api::{ConnectOptions, ConnectOverCdpOptions, LaunchOptions};
 use crate::error::Result;
-use crate::protocol::har_options::OptionHar;
+use crate::protocol::har_options::HarStart;
 use crate::protocol::{Browser, BrowserContext, BrowserContextOptions};
 use crate::server::channel::Channel;
 use crate::server::channel_owner::{ChannelOwner, ChannelOwnerImpl, ParentOrConnection};
@@ -339,7 +339,11 @@ impl BrowserType {
         // `recordHar` is not a driver parameter. As in the other language
         // bindings, the HAR starts once the context exists and is written
         // when it closes.
-        let option_har = options.record_har.take().map(OptionHar::new).transpose()?;
+        let option_har = options
+            .record_har
+            .take()
+            .map(HarStart::from_record_har)
+            .transpose()?;
 
         // Handle storage_state_path: read file and convert to inline storage_state
         if let Some(path) = &options.storage_state_path {

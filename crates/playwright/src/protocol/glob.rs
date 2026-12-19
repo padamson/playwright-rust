@@ -19,11 +19,27 @@ const ESCAPED_CHARS: [char; 14] = [
     '$', '^', '+', '.', '*', '(', ')', '|', '\\', '?', '{', '}', '[', ']',
 ];
 
+/// A URL holds these characters percent-encoded (except in an opaque path
+/// such as `data:`), so the driver matches a literal one either way.
+fn is_encoded_in_urls(c: char) -> bool {
+    matches!(c, ' ' | '"' | '<' | '>') || !c.is_ascii()
+}
+
 fn push_escaped(out: &mut String, c: char) {
     if ESCAPED_CHARS.contains(&c) {
         out.push('\\');
+        out.push(c);
+    } else if is_encoded_in_urls(c) {
+        out.push_str("(?:");
+        out.push(c);
+        out.push('|');
+        for byte in c.encode_utf8(&mut [0; 4]).bytes() {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+        out.push(')');
+    } else {
+        out.push(c);
     }
-    out.push(c);
 }
 
 /// Translates a Playwright URL glob into an anchored regex pattern.
@@ -493,6 +509,49 @@ mod url_matches {
             "http://münchen.de/",
             true,
         ),
+        (
+            None,
+            "http://example.com/caf%C3%A9-noir",
+            "http://example.com/caf\u{e9}-*",
+            true,
+        ),
+        (
+            None,
+            "http://example.com/search?q=caf%C3%A9",
+            "http://example.com/search?q=caf\u{e9}",
+            true,
+        ),
+        (
+            None,
+            "http://example.com/search?q=red%20shoes",
+            "**/search?q=red shoes",
+            true,
+        ),
+        (
+            None,
+            "http://example.com/%D0%BA%D0%BD%D0%B8%D0%B3%D0%B8/1",
+            "**/\u{43a}\u{43d}\u{438}\u{433}\u{438}/*",
+            true,
+        ),
+        (
+            None,
+            "http://example.com/%F0%9F%98%80/1",
+            "**/\u{1f600}/*",
+            true,
+        ),
+        (
+            None,
+            "http://example.com/caf%C3%A9",
+            "**/{caf\u{e9},tea}",
+            true,
+        ),
+        (
+            None,
+            "http://example.com/search?q=cafe",
+            "**/search?q=caf\u{e9}",
+            false,
+        ),
+        (None, "data:text/html,hello world", "**hello world", true),
         (None, "https://localhost:3000/?a=b", "**/?a=b", true),
         (None, "https://localhost:3000/?a=b", "**?a=b", true),
         (None, "https://localhost:3000/?a=b", "**=b", true),

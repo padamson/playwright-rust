@@ -49,7 +49,7 @@
 //! See: <https://playwright.dev/docs/api/class-tracing>
 
 use crate::error::Result;
-use crate::protocol::har_options::StartHarOptions;
+use crate::protocol::har_options::{HarStart, StartHarOptions};
 use crate::server::channel::Channel;
 use crate::server::channel_owner::{
     ChannelOwner, ChannelOwnerImpl, DisposeReason, ParentOrConnection,
@@ -393,20 +393,19 @@ impl Tracing {
         path: impl Into<String>,
         options: impl Into<Option<StartHarOptions>>,
     ) -> Result<()> {
-        let recording = self
-            .begin_har(path.into(), options.into().unwrap_or_default())
-            .await?;
+        let har = HarStart::new(&path.into(), options.into().unwrap_or_default())?;
+        let recording = self.begin_har(har).await?;
         *self.har.lock() = Some(recording);
         Ok(())
     }
 
-    /// Sends `harStart` for a recording to `path` and returns what
+    /// Sends `harStart` for `har` and returns what
     /// [`export_har`](Self::export_har) needs to write it.
-    pub(crate) async fn begin_har(
-        &self,
-        path: String,
-        opts: StartHarOptions,
-    ) -> Result<HarRecording> {
+    pub(crate) async fn begin_har(&self, har: HarStart) -> Result<HarRecording> {
+        let HarStart {
+            path,
+            options: opts,
+        } = har;
         let rec_options = opts.to_record_har_json(&path);
         let result: Value = self
             .channel()

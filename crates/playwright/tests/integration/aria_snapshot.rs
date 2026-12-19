@@ -291,3 +291,47 @@ async fn get_by_ref_finds_what_an_ai_snapshot_names() {
 
     browser.close().await.expect("close");
 }
+
+#[tokio::test]
+async fn test_aria_snapshot_includes_the_required_state() {
+    let (_playwright, browser, page) = crate::common::setup().await;
+
+    page.set_content(
+        r#"<input type="checkbox" title="Check" checked required>
+           <button disabled aria-required="true">Click</button>
+           <input type="email" aria-label="Email" required aria-required="false">
+           <textarea aria-label="Notes" required></textarea>
+           <select aria-label="Country" required></select>
+           <div role="textbox" aria-label="Custom" aria-required="TrUe"></div>
+           <input aria-label="Optional" aria-required="false">"#,
+        None,
+    )
+    .await
+    .expect("Failed to set content");
+
+    let snapshot = page
+        .locator("body")
+        .aria_snapshot(None)
+        .await
+        .expect("aria_snapshot");
+    assert_eq!(
+        snapshot,
+        "- checkbox \"Check\" [checked] [required]\n\
+         - button \"Click\" [disabled]\n\
+         - textbox \"Email\" [required]\n\
+         - textbox \"Notes\" [required]\n\
+         - combobox \"Country\" [required]\n\
+         - textbox \"Custom\" [required]\n\
+         - textbox \"Optional\""
+    );
+    expect_page(&page)
+        .to_match_aria_snapshot(
+            "- textbox \"Email\" [required]\n\
+             - textbox \"Custom\" [required=true]\n\
+             - textbox \"Optional\" [required=false]",
+        )
+        .await
+        .expect("required matches as a flag and as a value");
+
+    browser.close().await.expect("Failed to close browser");
+}

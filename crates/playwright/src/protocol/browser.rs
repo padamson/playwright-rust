@@ -3,7 +3,7 @@
 // Represents a browser instance created by BrowserType.launch()
 
 use crate::error::Result;
-use crate::protocol::har_options::OptionHar;
+use crate::protocol::har_options::HarStart;
 use crate::protocol::{BrowserContext, BrowserType, Page};
 use crate::server::channel::Channel;
 use crate::server::channel_owner::{ChannelOwner, ChannelOwnerImpl, ParentOrConnection};
@@ -403,7 +403,11 @@ impl Browser {
         // `recordHar` is not a driver parameter. As in the other language
         // bindings, the HAR starts once the context exists and is written
         // when it closes.
-        let option_har = options.record_har.take().map(OptionHar::new).transpose()?;
+        let option_har = options
+            .record_har
+            .take()
+            .map(HarStart::from_record_har)
+            .transpose()?;
 
         // Convert options to JSON
         let options_json = serde_json::to_value(options).map_err(|e| {

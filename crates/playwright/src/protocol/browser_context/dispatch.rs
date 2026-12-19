@@ -644,7 +644,7 @@ impl ChannelOwner for BrowserContext {
                     .and_then(|v| v.as_str())
                 {
                     self.ws_route_handlers
-                        .dispatch(self.connection(), wsr_guid, "Context");
+                        .dispatch(self.connection(), wsr_guid, "Context", None);
                 }
             }
             _ => {

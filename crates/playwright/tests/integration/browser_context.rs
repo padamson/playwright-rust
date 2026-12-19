@@ -1150,6 +1150,44 @@ async fn record_har_writes_the_traffic_when_the_context_closes()
 }
 
 #[tokio::test]
+async fn record_har_and_start_har_write_to_a_relative_path()
+-> Result<(), Box<dyn std::error::Error>> {
+    use playwright_rs::protocol::RecordHar;
+
+    let server = crate::test_server::TestServer::start().await;
+    let (_pw, browser, _) = crate::common::setup().await;
+    let dir = tempfile::TempDir::new_in(env!("CARGO_TARGET_TMPDIR"))?;
+    let from_option = dir.path().join("option.har");
+    let from_tracing = dir.path().join("tracing.har");
+    let url = format!("{}/echo-headers", server.url());
+
+    let options = BrowserContextOptions::builder()
+        .record_har(RecordHar::new(crate::common::relative_to_cwd(&from_option)))
+        .build();
+    let context = browser.new_context_with_options(options).await?;
+    let tracing = context.tracing().await?;
+    tracing
+        .start_har(crate::common::relative_to_cwd(&from_tracing), None)
+        .await?;
+    let page = context.new_page().await?;
+    page.goto(&url, None).await?;
+    tracing.stop_har().await?;
+    context.close().await?;
+
+    for har in [&from_option, &from_tracing] {
+        assert!(
+            crate::common::har_urls(har)?.contains(&url),
+            "{url} is not in {}",
+            har.display()
+        );
+    }
+
+    browser.close().await?;
+    server.shutdown();
+    Ok(())
+}
+
+#[tokio::test]
 async fn record_har_and_start_har_record_side_by_side() -> Result<(), Box<dyn std::error::Error>> {
     use playwright_rs::protocol::RecordHar;
 
@@ -1200,6 +1238,30 @@ async fn record_har_with_an_unknown_content_creates_no_context()
     assert!(
         matches!(result, Err(playwright_rs::Error::InvalidArgument(_))),
         "expected InvalidArgument, got {:?}",
+        result.map(|_| ())
+    );
+    assert_eq!(browser.contexts().len(), before);
+
+    browser.close().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn record_har_with_an_empty_path_creates_no_context() -> Result<(), Box<dyn std::error::Error>>
+{
+    use playwright_rs::protocol::RecordHar;
+
+    let (_pw, browser, _) = crate::common::setup().await;
+    let before = browser.contexts().len();
+
+    let options = BrowserContextOptions::builder()
+        .record_har(RecordHar::new(""))
+        .build();
+    let result = browser.new_context_with_options(options).await;
+
+    assert!(
+        matches!(&result, Err(playwright_rs::Error::InvalidPath(m)) if m.contains("HAR path")),
+        "expected a refused HAR path, got {:?}",
         result.map(|_| ())
     );
     assert_eq!(browser.contexts().len(), before);

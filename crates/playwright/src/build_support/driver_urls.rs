@@ -10,43 +10,43 @@
 /// Node.js runtime bundled with the driver. Must match the upstream
 /// Playwright release's own pin for `PLAYWRIGHT_VERSION` (playwright-python
 /// commits it as `NODE_VERSION` at the matching tag).
-const NODE_VERSION: &str = "26.13.1";
+const NODE_VERSION: &str = "26.15.1";
 
 /// npm's `dist.integrity` for the pinned `playwright-core` tarball, with the
 /// version it belongs to: `npm view playwright-core@<version> dist.integrity`.
 const NPM_CORE_INTEGRITY: (&str, &str) = (
-    "1.65.2",
-    "sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==",
+    "1.66.1",
+    "sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==",
 );
 
 /// SHA-256 of each Node dist archive, per Node triple, with the Node version
 /// they belong to, from `https://nodejs.org/dist/v<version>/SHASUMS256.txt`.
 const NODE_ARCHIVE_SHA256: (&str, [(&str, &str); 6]) = (
-    "26.13.1",
+    "26.15.1",
     [
         (
             "darwin-x64",
-            "82bb96078a24ca50b9c9a38f2379e6be6d87171fcd400fc14c8934b3bce96e2f",
+            "e03baed9ebdf74d98987bff133984d3546458ace517fe6669c6e995ff0c61a32",
         ),
         (
             "darwin-arm64",
-            "aec2514ea1ceb2ba52455e9ec65986f6749a06dd759e5db2a72e6889668c9735",
+            "61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515",
         ),
         (
             "linux-x64",
-            "518674de2b621728a5e4486f5fb3b7d2900bb3cc4aa97969edaa463db99f9778",
+            "1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd",
         ),
         (
             "linux-arm64",
-            "80a330b35415382878df18d41afbd106ea89bfb3be0087d6608e289a14c5cc7d",
+            "445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5",
         ),
         (
             "win-x64",
-            "e2edda75bfb089654705cf65a13b58933bfd5f57148e8ebda916f58a2474f1f7",
+            "d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e",
         ),
         (
             "win-arm64",
-            "181ebe431b90787113a9e4fc80d38ce86d37888a353a0386de44d2872e48cb97",
+            "41319cc1ed09ff2ec785fcc23343867d03e9479c5ebed3546a7fa50fb220729a",
         ),
     ],
 );

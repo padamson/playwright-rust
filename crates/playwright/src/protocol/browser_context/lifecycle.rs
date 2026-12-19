@@ -349,13 +349,9 @@ impl BrowserContext {
     /// context exists. [`close`](Self::close) writes it.
     pub(crate) async fn start_option_har(
         &self,
-        har: crate::protocol::har_options::OptionHar,
+        har: crate::protocol::har_options::HarStart,
     ) -> Result<()> {
-        let recording = self
-            .tracing()
-            .await?
-            .begin_har(har.path, har.options)
-            .await?;
+        let recording = self.tracing().await?.begin_har(har).await?;
         *self.option_har.lock().await = Some(recording);
         Ok(())
     }

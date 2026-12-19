@@ -51,15 +51,13 @@ BrowserType:
         isLocal: boolean?
         noDefaults: boolean?
         isWebView: boolean?
+        maxPageAttachTime: float?
         artifactsDir: string?
         transport: binary?
+        selectorEngines:
+          type: array?
+          items: SelectorEngine
+        testIdAttributeName: string?
       returns:
         browser: Browser
         defaultContext: BrowserContext?
-
-    connectToWorker:
-      title: Connect to worker
-      parameters:
-        endpoint: string
-      returns:
-        worker: Worker

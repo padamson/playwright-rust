@@ -574,3 +574,30 @@ async fn test_page_viewport_size_after_set() {
     context.close().await.expect("Failed to close context");
     browser.close().await.expect("Failed to close browser");
 }
+
+#[tokio::test]
+async fn test_add_cookies_with_url_defaults_the_path_to_its_directory() {
+    let (_pw, browser, context) = crate::common::setup_context().await;
+
+    context
+        .add_cookies(&[Cookie::new("default-path", "test").url("https://example.com/foo/bar")])
+        .await
+        .expect("Failed to add cookies");
+
+    let cookies = context.cookies(None).await.expect("Failed to get cookies");
+    let cookie = cookies
+        .iter()
+        .find(|c| c.name == "default-path")
+        .expect("the cookie was added");
+    assert_eq!(cookie.path, "/foo");
+    let under_foo = context
+        .cookies(Some(&["https://example.com/foo"]))
+        .await
+        .expect("Failed to get cookies");
+    assert!(
+        under_foo.iter().any(|c| c.name == "default-path"),
+        "a cookie with path /foo applies to /foo: {under_foo:?}"
+    );
+
+    browser.close().await.expect("Failed to close browser");
+}
