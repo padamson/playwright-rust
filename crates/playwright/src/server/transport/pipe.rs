@@ -127,8 +127,9 @@ where
                 buf
             };
 
-            let message: JsonValue = serde_json::from_slice(&message_buf)
-                .map_err(|e| Error::ProtocolError(format!("Failed to parse JSON: {}", e)))?;
+            let Some(message) = super::parse_message(&message_buf)? else {
+                continue;
+            };
 
             // Bounded send: if the dispatch loop falls behind, this awaits,
             // propagating backpressure to the driver instead of buffering
@@ -199,5 +200,43 @@ where
 {
     fn run(&mut self) -> Pin<Box<dyn Future<Output = Result<()>> + Send + '_>> {
         Box::pin(async move { self.run_loop().await })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame(json: &str) -> Vec<u8> {
+        let mut bytes = (json.len() as u32).to_le_bytes().to_vec();
+        bytes.extend_from_slice(json.as_bytes());
+        bytes
+    }
+
+    #[tokio::test]
+    async fn reading_goes_on_past_a_frame_too_deep_to_parse() {
+        let nested = super::super::tests::nested(10_000);
+        let mut bytes = frame(&format!(
+            r#"{{"guid":"page","method":"console","params":{{"v":{nested}}}}}"#
+        ));
+        bytes.extend(frame(&format!(r#"{{"id":"abcd@1","result":{nested}}}"#)));
+        bytes.extend(frame(r#"{"id":"abcd@2","result":2}"#));
+        let (message_tx, mut message_rx) = mpsc::channel(4);
+        let mut receiver = PipeTransportReceiver {
+            stdout: bytes.as_slice(),
+            message_tx,
+        };
+
+        receiver.run_loop().await.expect("every frame is read");
+        drop(receiver);
+
+        let first = message_rx.recv().await.expect("the deep reply arrives");
+        assert_eq!(
+            (&first["id"], first.get("error").is_some()),
+            (&JsonValue::from("abcd@1"), true)
+        );
+        let second = message_rx.recv().await.expect("the next reply arrives");
+        assert_eq!(second, serde_json::json!({ "id": "abcd@2", "result": 2 }));
+        assert!(message_rx.recv().await.is_none());
     }
 }

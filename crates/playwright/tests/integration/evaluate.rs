@@ -161,3 +161,44 @@ async fn a_lone_surrogate_arrives_as_a_replacement_character() {
     assert_eq!(after, 2);
     browser.close().await.expect("close");
 }
+
+async fn evaluate_nested(
+    page: &playwright_rs::protocol::Page,
+    depth: usize,
+) -> playwright_rs::Result<serde_json::Value> {
+    tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        page.evaluate::<serde_json::Value>(
+            "depth => { let v = 0; for (let i = 0; i < depth; i++) v = { child: v }; return v; }",
+            depth,
+        ),
+    )
+    .await
+    .unwrap_or_else(|_| panic!("evaluate of a {depth}-deep result never returned"))
+}
+
+#[tokio::test]
+async fn a_result_too_deep_to_read_fails_only_its_own_call() {
+    let (_pw, browser, page) = crate::common::setup().await;
+    let mut expected = serde_json::json!(0);
+    for _ in 0..40 {
+        expected = serde_json::json!({ "child": expected });
+    }
+
+    let shallow = evaluate_nested(&page, 40).await.expect("a 40-deep result");
+    let deep = evaluate_nested(&page, 100).await;
+    let after = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        page.evaluate::<i32>("() => 1 + 1", ()),
+    )
+    .await
+    .expect("a later call returns");
+
+    assert_eq!(shallow, expected);
+    assert!(
+        matches!(&deep, Err(playwright_rs::Error::ProtocolError(m)) if m.contains("recursion limit exceeded")),
+        "{deep:?}"
+    );
+    assert_eq!(after.expect("a later call"), 2);
+    browser.close().await.expect("close");
+}

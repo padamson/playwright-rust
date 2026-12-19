@@ -1663,7 +1663,7 @@ contents lazily.'
   playwright_rs.server.transport -[uses]-> node_driver 'exchanges JSON-RPC frames with' {
     technology 'stdio pipe or WebSocket'
   }
-  playwright_rs.server.transport -[names]-> playwright_rs.error 'Result'
+  playwright_rs.server.transport -[calls]-> playwright_rs.error 'Error, Result'
   playwright_rs.server.transport.pipe -[calls]-> playwright_rs.error 'Error, Result'
   playwright_rs.server.transport.websocket -[calls]-> playwright_rs.error 'Error, Result'
   playwright_rs.testing -[calls]-> playwright_rs.error 'Error, Result'

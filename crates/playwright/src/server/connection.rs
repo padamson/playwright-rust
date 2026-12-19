@@ -349,13 +349,21 @@ pub enum Message {
 
 type ObjectRegistry = HashMap<Arc<str>, Arc<dyn ChannelOwner>>;
 
+/// The calls awaiting a reply, and once the transport has stopped reading,
+/// why. One lock covers both, so no call can register after the stop and wait
+/// forever.
+#[derive(Default)]
+struct PendingCalls {
+    waiting: HashMap<String, oneshot::Sender<Result<Value>>>,
+    stopped: Option<String>,
+}
+
 /// JSON-RPC connection to Playwright server
 pub struct Connection {
     next_ordinal: AtomicU32,
     call_id_prefix: String,
-    /// Pending request callbacks. Sync lock: only ever held for an
-    /// insert/remove, never across an await point.
-    callbacks: Arc<ParkingLotMutex<HashMap<String, oneshot::Sender<Result<Value>>>>>,
+    /// Calls awaiting a reply. Sync lock: never held across an await point.
+    calls: ParkingLotMutex<PendingCalls>,
     /// Transport writer. A tokio (async-aware) mutex on purpose: the guard is
     /// held across the `send().await`, which is what serializes whole-message
     /// writes onto the single pipe/socket.
@@ -393,7 +401,7 @@ impl Connection {
         Self {
             next_ordinal: AtomicU32::new(0),
             call_id_prefix: call_id_prefix(),
-            callbacks: Arc::new(ParkingLotMutex::new(HashMap::new())),
+            calls: ParkingLotMutex::new(PendingCalls::default()),
             sender: Arc::new(TokioMutex::new(Some(Box::new(sender)))),
             message_rx: Arc::new(TokioMutex::new(Some(message_rx))),
             transport_receiver: Arc::new(TokioMutex::new(Some(Box::new(receiver)))),
@@ -448,7 +456,13 @@ impl Connection {
         tracing::Span::current().record("id", id.as_str());
 
         let (tx, rx) = oneshot::channel();
-        self.callbacks.lock().insert(id.clone(), tx);
+        {
+            let mut calls = self.calls.lock();
+            if let Some(cause) = &calls.stopped {
+                return Err(Error::TransportError(cause.clone()));
+            }
+            calls.waiting.insert(id.clone(), tx);
+        }
 
         let mut metadata = Metadata::now();
         metadata.timeout = take_timeout(&mut params);
@@ -529,11 +543,8 @@ impl Connection {
             .take()
             .expect("run() can only be called once - transport receiver already taken");
 
-        let transport_handle = crate::task::spawn_detached(async move {
-            if let Err(e) = transport_receiver.run().await {
-                tracing::error!("Transport error: {}", e);
-            }
-        });
+        let transport_handle =
+            crate::task::spawn_detached(async move { transport_receiver.run().await });
 
         let mut message_rx = self
             .message_rx
@@ -556,8 +567,29 @@ impl Connection {
         }
 
         tracing::debug!("Message loop ended (transport closed)");
+        let cause = match transport_handle.await {
+            Ok(Ok(())) => "the driver closed the connection".to_string(),
+            Ok(Err(e)) => {
+                tracing::error!("Transport error: {}", e);
+                format!("the connection to the driver failed: {e}")
+            }
+            Err(e) => format!("the transport task ended: {e}"),
+        };
+        self.fail_calls(cause);
         self.dispose_all_objects();
-        let _ = transport_handle.await;
+    }
+
+    /// Fails every call awaiting a reply, and every later call, once nothing
+    /// is left to read the replies.
+    fn fail_calls(&self, cause: String) {
+        let waiting = {
+            let mut calls = self.calls.lock();
+            calls.stopped = Some(cause.clone());
+            std::mem::take(&mut calls.waiting)
+        };
+        for reply in waiting.into_values() {
+            let _ = reply.send(Err(Error::TransportError(cause.clone())));
+        }
     }
 
     /// Disposes every object the driver left registered. Each object holds
@@ -583,12 +615,17 @@ impl Connection {
         match message {
             Message::Response(response) => {
                 tracing::trace!("Processing response for ID: {}", response.id);
-                let callback = self.callbacks.lock().remove(&response.id).ok_or_else(|| {
-                    Error::ProtocolError(format!(
-                        "Cannot find request to respond: id={}",
-                        response.id
-                    ))
-                })?;
+                let callback = self
+                    .calls
+                    .lock()
+                    .waiting
+                    .remove(&response.id)
+                    .ok_or_else(|| {
+                        Error::ProtocolError(format!(
+                            "Cannot find request to respond: id={}",
+                            response.id
+                        ))
+                    })?;
 
                 let result = if let Some(error_wrapper) = response.error {
                     Err(parse_protocol_error(
@@ -888,14 +925,92 @@ mod tests {
         }
     }
 
-    struct FinishedReceiver;
+    /// Ends at once with its outcome, as a transport does when the driver
+    /// closes its end (`Ok`) or reading fails (`Err`).
+    struct FinishedReceiver(Result<()>);
 
     impl TransportReceiver for FinishedReceiver {
         fn run(
             &mut self,
         ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + '_>> {
-            Box::pin(async { Ok(()) })
+            let outcome = std::mem::replace(&mut self.0, Ok(()));
+            Box::pin(async { outcome })
         }
+    }
+
+    /// Starts a call, stops the transport with `outcome` once the call is on
+    /// the wire, and returns how the call ended and how a later one did.
+    async fn calls_across_a_transport_stop(outcome: Result<()>) -> (Result<Value>, Result<Value>) {
+        let (wire_tx, mut wire_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (server_tx, message_rx) = mpsc::channel(1);
+        let connection = Arc::new(Connection::new(
+            CapturingSender(wire_tx),
+            FinishedReceiver(outcome),
+            message_rx,
+        ));
+        let running = crate::task::spawn({
+            let connection = Arc::clone(&connection);
+            async move { connection.run().await }
+        });
+        let waiting = crate::task::spawn({
+            let connection = Arc::clone(&connection);
+            async move {
+                connection
+                    .send_message("page".into(), "evaluateExpression".into(), Value::Null)
+                    .await
+            }
+        });
+        tokio::time::timeout(Duration::from_secs(5), wire_rx.recv())
+            .await
+            .expect("the call reaches the wire")
+            .expect("the wire is open");
+
+        drop(server_tx);
+        tokio::time::timeout(Duration::from_secs(5), running)
+            .await
+            .expect("the message loop ends with the transport")
+            .expect("the message loop does not panic");
+        let waited = tokio::time::timeout(Duration::from_secs(5), waiting)
+            .await
+            .expect("the waiting call ends with the transport")
+            .expect("the waiting call does not panic");
+        let later = tokio::time::timeout(
+            Duration::from_secs(5),
+            connection.send_message("page".into(), "evaluateExpression".into(), Value::Null),
+        )
+        .await
+        .expect("a call after the transport stops ends at once");
+        (waited, later)
+    }
+
+    /// The cause both calls failed with, which must be the same one.
+    fn shared_cause((waited, later): (Result<Value>, Result<Value>)) -> String {
+        let cause = |outcome: Result<Value>| match outcome {
+            Err(Error::TransportError(cause)) => cause,
+            other => panic!("expected a TransportError, got {other:?}"),
+        };
+        let (waited, later) = (cause(waited), cause(later));
+        assert_eq!(waited, later);
+        waited
+    }
+
+    #[tokio::test]
+    async fn calls_fail_with_the_cause_when_the_transport_fails() {
+        let cause = shared_cause(
+            calls_across_a_transport_stop(Err(Error::ProtocolError(
+                "Failed to parse JSON: recursion limit exceeded".into(),
+            )))
+            .await,
+        );
+
+        assert!(cause.contains("recursion limit exceeded"), "{cause}");
+    }
+
+    #[tokio::test]
+    async fn calls_fail_when_the_transport_closes() {
+        let cause = shared_cause(calls_across_a_transport_stop(Ok(())).await);
+
+        assert!(cause.contains("closed"), "{cause}");
     }
 
     fn create(parent: &str, type_name: &str, guid: &str, initializer: Value) -> Value {
@@ -922,7 +1037,7 @@ mod tests {
         let (server_tx, message_rx) = mpsc::channel(8);
         let connection = Arc::new(Connection::new(
             CapturingSender(wire_tx),
-            FinishedReceiver,
+            FinishedReceiver(Ok(())),
             message_rx,
         ));
         for value in [
@@ -947,7 +1062,7 @@ mod tests {
         let (server_tx, message_rx) = mpsc::channel(1);
         let connection = Arc::new(Connection::new(
             CapturingSender(wire_tx),
-            FinishedReceiver,
+            FinishedReceiver(Ok(())),
             message_rx,
         ));
         for value in [
@@ -984,7 +1099,7 @@ mod tests {
         let (server_tx, message_rx) = mpsc::channel(1);
         let connection = Arc::new(Connection::new(
             CapturingSender(wire_tx),
-            FinishedReceiver,
+            FinishedReceiver(Ok(())),
             message_rx,
         ));
         for value in [

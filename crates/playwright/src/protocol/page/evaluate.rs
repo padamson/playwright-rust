@@ -92,6 +92,9 @@ impl Page {
     /// [`Error::InvalidArgument`](crate::error::Error::InvalidArgument) if
     /// `arg` does not serialize, and [`Error::Json`](crate::error::Error::Json)
     /// if the result does not deserialize into `R`.
+    /// [`Error::ProtocolError`](crate::error::Error::ProtocolError) if the
+    /// result nests objects or arrays more than about 40 levels deep, past
+    /// what the crate reads; the page and later calls are unaffected.
     ///
     /// # Example
     ///

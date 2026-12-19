@@ -125,9 +125,9 @@ impl TransportReceiver for WebSocketTransportReceiver {
                     .map_err(|e| Error::TransportError(format!("WebSocket read error: {}", e)))?;
                 match msg {
                     WsMessage::Text(text) => {
-                        let message: JsonValue = serde_json::from_str(&text).map_err(|e| {
-                            Error::ProtocolError(format!("Failed to parse JSON: {}", e))
-                        })?;
+                        let Some(message) = super::parse_message(text.as_bytes())? else {
+                            continue;
+                        };
                         // Bounded send: a slow dispatch loop backpressures the
                         // socket instead of buffering unboundedly.
                         if self.message_tx.send(message).await.is_err() {
