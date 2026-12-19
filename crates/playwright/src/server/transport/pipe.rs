@@ -127,7 +127,13 @@ where
                 buf
             };
 
-            let message: JsonValue = serde_json::from_slice(&message_buf)
+            // No recursion limit: the wire format spends three JSON levels
+            // per level of value nesting, and a page decides how deep a value
+            // is, so the stack has to be able to grow onto the heap.
+            let mut deserializer = serde_json::Deserializer::from_slice(&message_buf);
+            deserializer.disable_recursion_limit();
+            let deserializer = serde_stacker::Deserializer::new(&mut deserializer);
+            let message: JsonValue = serde::Deserialize::deserialize(deserializer)
                 .map_err(|e| Error::ProtocolError(format!("Failed to parse JSON: {}", e)))?;
 
             // Bounded send: if the dispatch loop falls behind, this awaits,

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use tokio::sync::Mutex as TokioMutex;
 use tokio::sync::{mpsc, oneshot};
 
@@ -352,6 +352,10 @@ type ObjectRegistry = HashMap<Arc<str>, Arc<dyn ChannelOwner>>;
 /// JSON-RPC connection to Playwright server
 pub struct Connection {
     next_ordinal: AtomicU32,
+    /// Set when the message loop has ended. Checked by `send_message` so a
+    /// connection nothing reads anymore fails calls at once instead of
+    /// parking them forever.
+    closed: AtomicBool,
     call_id_prefix: String,
     /// Pending request callbacks. Sync lock: only ever held for an
     /// insert/remove, never across an await point.
@@ -392,6 +396,7 @@ impl Connection {
     ) -> Self {
         Self {
             next_ordinal: AtomicU32::new(0),
+            closed: AtomicBool::new(false),
             call_id_prefix: call_id_prefix(),
             callbacks: Arc::new(ParkingLotMutex::new(HashMap::new())),
             sender: Arc::new(TokioMutex::new(Some(Box::new(sender)))),
@@ -442,6 +447,12 @@ impl Connection {
         mut params: Value,
     ) -> Result<Value> {
         self.assert_same_runtime();
+
+        if self.closed.load(Ordering::SeqCst) {
+            return Err(Error::TransportError(
+                "the transport read loop has ended".to_string(),
+            ));
+        }
 
         let ordinal = self.next_ordinal.fetch_add(1, Ordering::SeqCst);
         let id = format!("{}@{ordinal}", self.call_id_prefix);
@@ -556,6 +567,10 @@ impl Connection {
         }
 
         tracing::debug!("Message loop ended (transport closed)");
+        // Dropping the pending senders wakes every waiting call with
+        // ChannelClosed; the closed flag fails every later call at once.
+        self.closed.store(true, Ordering::SeqCst);
+        self.callbacks.lock().clear();
         self.dispose_all_objects();
         let _ = transport_handle.await;
     }

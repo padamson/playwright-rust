@@ -161,3 +161,50 @@ async fn a_lone_surrogate_arrives_as_a_replacement_character() {
     assert_eq!(after, 2);
     browser.close().await.expect("close");
 }
+
+/// The driver spends three wire-JSON levels per level of value nesting, so a
+/// result 42 or more levels deep crossed the default serde_json parse limit,
+/// and the parse error left every pending and later call on the connection
+/// waiting forever. The timeout turns that wedge into a failure, not a hang.
+#[tokio::test]
+async fn a_deeply_nested_result_round_trips_and_keeps_the_session_usable() {
+    let (_pw, browser, page) = crate::common::setup().await;
+
+    // 30 levels sits inside the old limit, so it must pass before any fix.
+    let control: serde_json::Value = page
+        .evaluate(
+            "() => { let v = 0; for (let i = 0; i < 30; i++) v = { child: v }; return v; }",
+            (),
+        )
+        .await
+        .expect("evaluate a 30-deep result");
+    let mut cursor = &control;
+    for _ in 0..30 {
+        cursor = cursor.get("child").expect("a child at every level");
+    }
+    assert_eq!(cursor, &serde_json::json!(0));
+
+    let deep_future = async {
+        page.evaluate::<serde_json::Value>(
+            "() => { let v = 0; for (let i = 0; i < 100; i++) v = { child: v }; return v; }",
+            (),
+        )
+        .await
+    };
+    let deep = tokio::time::timeout(std::time::Duration::from_secs(30), deep_future)
+        .await
+        .expect("a deep result must not wedge the session")
+        .expect("the deep result round-trips");
+    let mut cursor = &deep;
+    for _ in 0..100 {
+        cursor = cursor.get("child").expect("a child at every level");
+    }
+    assert_eq!(cursor, &serde_json::json!(0));
+
+    let after: i32 = page
+        .evaluate("() => 1 + 1", ())
+        .await
+        .expect("the connection survives");
+    assert_eq!(after, 2);
+    browser.close().await.expect("close");
+}

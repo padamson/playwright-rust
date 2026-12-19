@@ -46,6 +46,7 @@ cli = [
 tokio = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+serde_stacker = { workspace = true }
 thiserror = { workspace = true }
 async-trait = "0.1"
 tracing = "0.1"
