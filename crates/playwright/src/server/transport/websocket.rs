@@ -125,9 +125,15 @@ impl TransportReceiver for WebSocketTransportReceiver {
                     .map_err(|e| Error::TransportError(format!("WebSocket read error: {}", e)))?;
                 match msg {
                     WsMessage::Text(text) => {
-                        let message: JsonValue = serde_json::from_str(&text).map_err(|e| {
-                            Error::ProtocolError(format!("Failed to parse JSON: {}", e))
-                        })?;
+                        // No recursion limit, as in the pipe transport: a
+                        // page-decided nesting depth must not kill the parse.
+                        let mut deserializer = serde_json::Deserializer::from_str(&text);
+                        deserializer.disable_recursion_limit();
+                        let deserializer = serde_stacker::Deserializer::new(&mut deserializer);
+                        let message: JsonValue = serde::Deserialize::deserialize(deserializer)
+                            .map_err(|e| {
+                                Error::ProtocolError(format!("Failed to parse JSON: {}", e))
+                            })?;
                         // Bounded send: a slow dispatch loop backpressures the
                         // socket instead of buffering unboundedly.
                         if self.message_tx.send(message).await.is_err() {
