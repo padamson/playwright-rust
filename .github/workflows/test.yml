@@ -201,45 +201,22 @@ jobs:
       timeout-minutes: 15
       run: cargo run --release -p playwright-rs --example install-browsers -- chromium firefox webkit${{ runner.os == 'Linux' && ' --with-deps' || '' }}
 
-    # `--all-features` because the opt-in ones carry their own tests, and on
-    # default features those never run: `screenshot-diff` alone was a dozen
-    # tests CI had never executed. Deliberately not on the stress steps
-    # below: `cli`'s ignored tests each pull ~50MB from the CDN, which is why
-    # they are ignored, and every push does not need that twice per OS.
-    # Each run is teed so the step after them can name the tests that only
+    # One run for the default set and the ignored lanes (Firefox, WebKit,
+    # stress), so the crate compiles once and the slow tests share the
+    # runner's slots with the rest. `--all-features` because the opt-in
+    # features carry their own tests. `cli_bin` stays out: each of its tests
+    # pulls ~50MB from the CDN, and the weekly CLI installer job runs them.
+    # The run is teed so the step after it can name the tests that only
     # passed on a retry; `profile.ci` retries once, so those exit 0 and are
     # invisible in a green job otherwise. `set -o pipefail` is what keeps a
     # real failure failing: without it the pipe returns tee's status and a
     # failing suite reports success.
-    - name: Run tests (Linux/macOS)
-      if: runner.os != 'Windows'
+    - name: Run tests
+      timeout-minutes: 40
       shell: bash
       run: |
         set -o pipefail
-        cargo nextest run --workspace --all-features --profile ci 2>&1 | tee nextest-main.log
-
-    - name: Run stress tests (Linux/macOS)
-      if: runner.os != 'Windows'
-      shell: bash
-      run: |
-        set -o pipefail
-        cargo nextest run --workspace --profile ci --run-ignored ignored-only 2>&1 | tee nextest-stress.log
-
-    - name: Run tests (Windows)
-      if: runner.os == 'Windows'
-      timeout-minutes: 30
-      shell: bash
-      run: |
-        set -o pipefail
-        cargo nextest run --workspace --all-features --profile ci 2>&1 | tee nextest-main.log
-
-    - name: Run stress tests (Windows)
-      if: runner.os == 'Windows'
-      timeout-minutes: 30
-      shell: bash
-      run: |
-        set -o pipefail
-        cargo nextest run --workspace --profile ci --run-ignored ignored-only 2>&1 | tee nextest-stress.log
+        cargo nextest run --workspace --all-features --profile ci --run-ignored all -E 'not test(/^cli_bin::/)' 2>&1 | tee nextest-main.log
 
     # Runs even when a test failed, so a red job still names whatever else
     # was flaky, and is skipped when the job died before any test ran.
@@ -248,7 +225,7 @@ jobs:
       shell: bash
       env:
         FLAKY_REPORT_LABEL: ${{ matrix.os }}
-      run: scripts/report-flaky-tests.sh nextest-main.log nextest-stress.log
+      run: scripts/report-flaky-tests.sh nextest-main.log
 
     - name: Compile doc-tests (no_run; browser doctests are compile-only)
       run: cargo test --doc --workspace --all-features

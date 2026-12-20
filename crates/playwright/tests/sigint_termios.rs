@@ -36,11 +36,36 @@ fn expect_available() -> bool {
         .unwrap_or(false)
 }
 
+const INJECTED_BY_BUILD_RS: &[&str] = &[
+    "PLAYWRIGHT_DRIVER_DIR",
+    "PLAYWRIGHT_DRIVER_VERSION",
+    "PLAYWRIGHT_DRIVER_PLATFORM",
+    "PLAYWRIGHT_DRIVER_DIR_SOURCE",
+];
+
+const FEATURES: &[(&str, bool)] = &[
+    ("native-tls", cfg!(feature = "native-tls")),
+    (
+        "rustls-tls-native-roots",
+        cfg!(feature = "rustls-tls-native-roots"),
+    ),
+    (
+        "rustls-tls-webpki-roots",
+        cfg!(feature = "rustls-tls-webpki-roots"),
+    ),
+    ("ring", cfg!(feature = "ring")),
+    ("aws-lc", cfg!(feature = "aws-lc")),
+    ("screenshot-diff", cfg!(feature = "screenshot-diff")),
+    ("route-service", cfg!(feature = "route-service")),
+    ("macros", cfg!(feature = "macros")),
+    ("trace", cfg!(feature = "trace")),
+    ("cli", cfg!(feature = "cli")),
+];
+
 // Heavy: drives four chromium-launching scenarios through an expect/pty
 // harness (~25s, dominated by the per-scenario browser launches, not the
-// build). Kept out of the default dev-loop run; CI exercises it in the
-// `--run-ignored` lane (single-threaded, which suits a terminal test).
-// Run locally with:
+// build). Kept out of the default dev-loop run; CI runs it with
+// `--run-ignored all`. Run locally with:
 //   cargo nextest run -p playwright-rs --run-ignored ignored-only -E 'test(sigint)'
 #[test]
 #[ignore = "heavy pty/expect + chromium harness; runs in CI's --run-ignored lane"]
@@ -54,18 +79,53 @@ fn sigint_does_not_break_terminal_termios() {
 
     let root = workspace_root();
 
-    // Build the reproducer example in debug, not release: the integration
-    // suite already compiles playwright-rs in debug, so this reuses that
-    // rlib and only links the small example (seconds) instead of a cold
-    // release build of the whole crate (~30s). The terminal-termios
-    // behavior under SIGINT is independent of optimization level.
-    let build_status = Command::new(env!("CARGO"))
+    // Build the reproducer example with the `test` profile and this test
+    // binary's own features, so cargo reuses what the suite's build already
+    // compiled (CI builds it `--all-features`) instead of recompiling the
+    // crate while other tests compete for the CPU. A feature missing from
+    // `FEATURES` costs only that rebuild. The terminal-termios behavior under
+    // SIGINT is independent of optimization level and of these features.
+    let features = FEATURES
+        .iter()
+        .filter(|(_, on)| *on)
+        .map(|(name, _)| *name)
+        .collect::<Vec<_>>()
+        .join(",");
+    let mut build = Command::new(env!("CARGO"));
+    // Cargo sets these for a test process: its own, and the `rustc-env`
+    // values from build.rs. ring's build script and this crate's
+    // `option_env!` lookups track some of them, so inheriting them would
+    // make this build dirty.
+    for (key, _) in std::env::vars_os() {
+        let key = key.to_string_lossy();
+        if INJECTED_BY_BUILD_RS.contains(&&*key)
+            || key == "OUT_DIR"
+            || [
+                "CARGO_PKG_",
+                "CARGO_MANIFEST_",
+                "CARGO_CRATE_",
+                "CARGO_BIN_",
+                "CARGO_PRIMARY_",
+                "CARGO_TARGET_TMPDIR",
+            ]
+            .iter()
+            .any(|prefix| key.starts_with(prefix))
+        {
+            build.env_remove(&*key);
+        }
+    }
+    let build_status = build
         .args([
             "build",
+            "--profile",
+            "test",
             "--example",
             "sigint_repro",
             "--package",
             "playwright-rs",
+            "--no-default-features",
+            "--features",
+            &features,
         ])
         .current_dir(&root)
         .status()

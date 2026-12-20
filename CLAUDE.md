@@ -248,7 +248,8 @@ Just-in-time philosophy — write the right thing in the right file:
 - **Doctests** — see the **doctest-conventions** skill
 - **CI** runs Linux, macOS, Windows with Chromium + Firefox + WebKit.
   Firefox/WebKit and stress tests are `#[ignore = "..."]` with the lane
-  named in the reason; CI runs them with `--run-ignored ignored-only`
+  named in the reason; CI runs them in the same nextest run as the rest,
+  with `--run-ignored all`
 - **No coverage job**, on purpose. Mutation testing (below) subsumes line
   coverage for tested code; a lint on never-executed lines is not wanted
 

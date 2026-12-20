@@ -92,7 +92,7 @@ fn dropping_playwright_does_not_orphan_a_headed_browser() {
 /// standing in for a test that panics or times out before its cleanup runs.
 ///
 /// Only meaningful when spawned by the parent, which passes the marker. CI
-/// also runs the whole ignored set directly (`--run-ignored ignored-only`);
+/// also runs the whole ignored set directly (`--run-ignored all`);
 /// with no marker to tag the browser with, there is nothing to assert, so
 /// this returns rather than launching an unattributable browser.
 #[tokio::test]
