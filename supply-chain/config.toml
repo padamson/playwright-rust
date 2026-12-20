@@ -41,10 +41,6 @@ audit-as-crates-io = false
 version = "0.5.6"
 criteria = "safe-to-deploy"
 
-[[exemptions.base64]]
-version = "0.23.1"
-criteria = "safe-to-deploy"
-
 [[exemptions.borsh]]
 version = "1.8.1"
 criteria = "safe-to-run"
@@ -217,10 +213,6 @@ criteria = "safe-to-deploy"
 version = "6.0.0"
 criteria = "safe-to-deploy"
 
-[[exemptions.rand_xorshift]]
-version = "0.5.0"
-criteria = "safe-to-run"
-
 [[exemptions.redox_syscall]]
 version = "0.9.5"
 criteria = "safe-to-deploy"
@@ -299,24 +291,12 @@ version = "0.3.2"
 criteria = "safe-to-deploy"
 
 [[exemptions.tracing]]
-version = "0.1.44"
-criteria = "safe-to-deploy"
-
-[[exemptions.tracing]]
 version = "0.1.45"
-criteria = "safe-to-deploy"
-
-[[exemptions.tracing-attributes]]
-version = "0.1.31"
 criteria = "safe-to-deploy"
 
 [[exemptions.tracing-attributes]]
 version = "0.1.32"
 criteria = "safe-to-deploy"
-
-[[exemptions.tracing-subscriber]]
-version = "0.3.23"
-criteria = "safe-to-run"
 
 [[exemptions.tracing-subscriber]]
 version = "0.3.24"
@@ -331,15 +311,7 @@ version = "1.20.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.ureq]]
-version = "3.5.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.ureq]]
 version = "3.6.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.ureq-proto]]
-version = "0.6.0"
 criteria = "safe-to-deploy"
 
 [[exemptions.ureq-proto]]
