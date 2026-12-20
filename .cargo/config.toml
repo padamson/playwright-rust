@@ -1,11 +1,10 @@
 [alias]
-# Run the xtask binary in release mode. Used for build tooling that
-# isn't a library and shouldn't ship to crates.io — currently
-# fixture regeneration for `playwright-rs-trace`. The convention is
-# borrowed from rust-analyzer / wasm-bindgen / parts of cargo itself.
+# Repo tooling that ships to no one (the verify-* gates, fixture and spec
+# regeneration). Debug, so it reuses the dev build instead of compiling
+# playwright-rs a second time in release.
 #
-# Example: `cargo xtask regenerate-trace-fixture`
-xtask = "run --package xtask --release --"
+# Example: `cargo xtask verify-driver-version`
+xtask = "run --package xtask --"
 
 [build]
 # Disabled because this crate builds many permutations — default,

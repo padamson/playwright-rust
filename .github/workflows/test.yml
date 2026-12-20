@@ -199,7 +199,7 @@ jobs:
       # Bounded because a contended apt blocks indefinitely rather than failing:
       # this step once sat 20+ minutes with no output. Fail fast and re-run.
       timeout-minutes: 15
-      run: cargo run --release -p playwright-rs --example install-browsers -- chromium firefox webkit${{ runner.os == 'Linux' && ' --with-deps' || '' }}
+      run: cargo run -p playwright-rs --example install-browsers -- chromium firefox webkit${{ runner.os == 'Linux' && ' --with-deps' || '' }}
 
     # One run for the default set and the ignored lanes (Firefox, WebKit,
     # stress), so the crate compiles once and the slow tests share the

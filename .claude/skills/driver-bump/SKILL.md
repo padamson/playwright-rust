@@ -108,7 +108,7 @@ with `build.rs`, so run it after the edit and fix what it names. As of
   `crates/site-e2e/tests/landing_page.rs`
 - `crates/playwright-rs-trace/src/lib.rs` and `tests/parse_fixture.rs`,
   which name the driver that recorded the fixture. Do not just edit the
-  string: re-record with `cargo run --package xtask --release --
+  string: re-record with `cargo run --package xtask --
   regenerate-trace-fixture` (it drives Chromium, so `cargo run` as the first
   token, outside the sandbox) and check the header's `version` and
   `playwrightVersion`. If the trace format moved, keep the old recording as
