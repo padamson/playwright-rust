@@ -230,8 +230,13 @@ jobs:
     - name: Compile doc-tests (no_run; browser doctests are compile-only)
       run: cargo test --doc --workspace --all-features
 
-    - name: Build all examples
-      run: cargo build --package playwright-rs --examples
+    # This, `cargo doc`, and the two snippet checks below run on Linux only:
+    # they compile examples, docs, and markdown code against an API that is
+    # the same on every OS, and clippy above type-checks the examples on
+    # each one.
+    - name: Check the examples on default features
+      if: runner.os == 'Linux'
+      run: cargo check --package playwright-rs --examples
 
     # fuzz and site-e2e sit outside the workspace, so `--all` and
     # `--workspace` never reach them, and both depend on playwright-rs by
@@ -253,6 +258,7 @@ jobs:
       run: scripts/check-sibling-reqs.sh
 
     - name: Generate documentation
+      if: runner.os == 'Linux'
       env:
         RUSTDOCFLAGS: "-D rustdoc::broken-intra-doc-links"
       run: cargo doc --no-deps --workspace
@@ -274,11 +280,17 @@ jobs:
       run: scripts/check-excluded-trees.sh
 
     - name: Verify agent-integration doc snippets
+      if: runner.os == 'Linux'
       run: cargo xtask verify-agent-docs
 
     - name: Verify landing-page code snippets
+      if: runner.os == 'Linux'
       run: cargo xtask verify-site-snippets
 
+    # The xtask checks from here on read the checkout and take about a
+    # second each, so they stay on every OS. The spec check digests it byte
+    # for byte, which is what notices a Windows checkout rewriting line
+    # endings in protocol-spec/.
     - name: Verify bundled driver version references
       run: cargo xtask verify-driver-version
 
