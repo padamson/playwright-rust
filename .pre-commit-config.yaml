@@ -6,9 +6,11 @@
 fail_fast: true
 
 repos:
-  # Standard pre-commit hooks for common issues
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.6.0
+  # prek's own implementations of the pre-commit/pre-commit-hooks checks,
+  # built into the prek binary, so nothing is cloned and no third party's
+  # code runs on a commit. `builtin` is prek's; plain pre-commit cannot
+  # read this block.
+  - repo: builtin
     hooks:
       - id: check-yaml
         name: Check YAML syntax
@@ -258,7 +260,7 @@ repos:
 
   # `rev` picks the hook definition; the binary is the release asbuilt.toml pins.
   - repo: https://github.com/padamson/asbuilt
-    rev: v0.4.0
+    rev: 490c44ca7324493182f6c907a09315ca768ce416  # frozen: v0.4.0
     hooks:
       - id: asbuilt-check
 
