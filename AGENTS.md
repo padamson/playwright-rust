@@ -252,6 +252,13 @@ Just-in-time philosophy — write the right thing in the right file:
   with `--run-ignored all`
 - **No coverage job**, on purpose. Mutation testing (below) subsumes line
   coverage for tested code; a lint on never-executed lines is not wanted
+- **IDE-hosted agent shells (`NODE_USE_SYSTEM_CA`).** Antigravity's tool
+  shell inherits `NODE_USE_SYSTEM_CA=1` from its IDE host (VS Code's
+  integrated terminal strips it). On macOS, Node's system CA lookup
+  (`tls.getCACertificates("system")`) hangs past
+  `PlaywrightServer::EXIT_GRACE` (5 s) inside a headless tool subprocess,
+  failing tests that await `shutdown()`. Run `unset NODE_USE_SYSTEM_CA`
+  before `cargo nextest run`, `prek`, or `git commit`.
 
 ## Development Commands
 

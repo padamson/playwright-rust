@@ -124,6 +124,11 @@ cargo nextest run -p playwright-rs -E 'test(locator)' # pattern match
 cargo test --doc --workspace                          # doc-tests (compile-checked)
 ```
 
+If you run tests from an IDE-hosted shell on macOS that exports
+`NODE_USE_SYSTEM_CA=1` (such as Antigravity's tool shell), unset it first
+(`unset NODE_USE_SYSTEM_CA`). Node's system CA lookup hangs in a headless
+subprocess and causes driver `shutdown()` calls to time out after 5 s.
+
 ## Mutation testing
 
 `scripts/mutants.sh` runs `cargo mutants --in-diff` over the lines a commit
