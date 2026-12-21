@@ -129,7 +129,7 @@ cargo test --doc --workspace                          # doc-tests (compile-check
 `scripts/mutants.sh` runs `cargo mutants --in-diff` over the lines a commit
 touched. `.cargo/mutants.toml` limits the mutated files to those with
 unit-test coverage and the kill set to the browser-free test binaries;
-[CLAUDE.md](../CLAUDE.md#mutation-testing) has the scope and the CI cadence.
+[AGENTS.md](../AGENTS.md#mutation-testing) has the scope and the CI cadence.
 
 The wrapper files (`protocol/frame.rs`, `protocol/page/navigation.rs`, ...)
 are outside that scope because only the browser suite can kill their mutants. To

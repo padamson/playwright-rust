@@ -16,7 +16,7 @@ This implementation follows **vertical slicing** - each slice delivers end-to-en
 
 *When developing this implementation plan, also consider the following documentation, and note any updates to documentation required by the user story implementation:*
 - [Main README](../../README.md)
-- [CLAUDE](../../CLAUDE.md)
+- [AGENTS](../../AGENTS.md)
 - [Current State Analysis](../current-state.md)
 - [Key Insights](../key-insights.md)
 

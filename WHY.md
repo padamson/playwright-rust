@@ -59,7 +59,7 @@ And if you're doing TDD web development in Rust, **you need solid E2E testing**.
 
 ## Bootstrapping the Future
 
-This project practices what it preaches. playwright-rust is being built *with* AI assistance (primarily [Claude](./CLAUDE.md)), demonstrating that:
+This project practices what it preaches. playwright-rust is being built *with* AI assistance (primarily [Claude](./AGENTS.md)), demonstrating that:
 
 - Complex Rust projects are now tractable with AI coding agents
 - The TDD approach works beautifully for browser automation
