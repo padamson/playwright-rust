@@ -101,6 +101,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     # nextest bounds a hung test; this bounds a hung driver install or runner.
     timeout-minutes: 90
+    # Backtraces keep their file and line numbers; the debugger-only info
+    # that CI never reads goes, which shrinks compiles, links, and the
+    # cargo cache. `test` inherits `dev`, but is named so doctests and
+    # nextest's build cannot miss it.
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
