@@ -145,31 +145,16 @@ fn watch(files: &[&Path]) {
 /// Give freshly assembled files the mtime of cargo's invocation stamp.
 ///
 /// Cargo decides whether a watched file changed by comparing its mtime to
-/// `invoked.timestamp`, which it writes beside `OUT_DIR` before this script
-/// starts. A file written during the run is newer than that stamp, so
-/// without this the very next build reruns the script and recompiles the
-/// crate and everything above it once more. The tar path preserves the
-/// archive's old mtimes, but the zip path (Windows) writes fresh files, so
-/// both are set. The stamp is a cargo internal: if it is not where expected,
-/// nothing is changed and the cost is that one extra rebuild.
+/// `invoked.timestamp`, written before this script starts. A file written
+/// during the run is newer than that stamp, so without this the very next
+/// build reruns the script and recompiles the crate and everything above it
+/// once more. The tar path preserves the archive's old mtimes, but the zip
+/// path (Windows) writes fresh files, so both are set.
 fn predate_invocation(files: &[&Path]) {
     let Ok(out_dir) = env::var("OUT_DIR") else {
         return;
     };
-    let stamp = Path::new(&out_dir)
-        .parent()
-        .map(|dir| dir.join("invoked.timestamp"));
-    let Some(mtime) = stamp
-        .and_then(|stamp| std::fs::metadata(stamp).ok())
-        .and_then(|meta| meta.modified().ok())
-    else {
-        return;
-    };
-    for file in files {
-        if let Ok(handle) = std::fs::File::options().write(true).open(file) {
-            let _ = handle.set_modified(mtime);
-        }
-    }
+    predate_files_to_invocation(Path::new(&out_dir), files);
 }
 
 /// Detect the current platform and return the Playwright platform identifier

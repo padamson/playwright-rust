@@ -228,6 +228,33 @@ fn node_archive_exe_path(node_version: &str, triple: &str) -> String {
     }
 }
 
+/// Give freshly assembled files the mtime of cargo's `invoked.timestamp`
+/// under the build directory containing `out_dir`.
+///
+/// Cargo 1.100+ writes the stamp at `<hash>/run/invoked.timestamp`; earlier
+/// releases wrote it beside `OUT_DIR` at `<hash>/invoked.timestamp`. The stamp
+/// is a cargo internal: if neither path exists, nothing is changed and the
+/// cost is one extra build-script rerun.
+#[allow(dead_code)]
+fn predate_files_to_invocation(out_dir: &std::path::Path, files: &[&std::path::Path]) {
+    let Some(build_dir) = out_dir.parent() else {
+        return;
+    };
+    let Some(mtime) = [
+        build_dir.join("run").join("invoked.timestamp"),
+        build_dir.join("invoked.timestamp"),
+    ]
+    .into_iter()
+    .find_map(|stamp| std::fs::metadata(stamp).ok()?.modified().ok()) else {
+        return;
+    };
+    for file in files {
+        if let Ok(handle) = std::fs::File::options().write(true).open(file) {
+            let _ = handle.set_modified(mtime);
+        }
+    }
+}
+
 #[cfg(test)]
 mod driver_urls_tests {
     use super::*;
@@ -365,5 +392,91 @@ mod driver_urls_tests {
         let parts: Vec<&str> = NODE_VERSION.split('.').collect();
         assert_eq!(parts.len(), 3, "NODE_VERSION must be MAJOR.MINOR.PATCH");
         assert!(parts.iter().all(|p| p.parse::<u32>().is_ok()));
+    }
+
+    fn write_with_mtime(path: &std::path::Path, secs: u64) {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).unwrap();
+        }
+        let file = std::fs::File::create(path).unwrap();
+        file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs))
+            .unwrap();
+    }
+
+    #[test]
+    fn predates_files_from_cargo_1_100_run_subdir_timestamp() {
+        let tmp = tempfile::tempdir().unwrap();
+        let out_dir = tmp.path().join("out");
+        std::fs::create_dir_all(&out_dir).unwrap();
+        let stamp_secs = 1_700_000_000;
+        write_with_mtime(&tmp.path().join("run/invoked.timestamp"), stamp_secs);
+        let assembled = tmp.path().join("driver/node");
+        write_with_mtime(&assembled, stamp_secs + 60);
+
+        predate_files_to_invocation(&out_dir, &[&assembled]);
+
+        let got = std::fs::metadata(&assembled).unwrap().modified().unwrap();
+        assert_eq!(
+            got,
+            std::time::UNIX_EPOCH + std::time::Duration::from_secs(stamp_secs)
+        );
+    }
+
+    #[test]
+    fn predates_files_from_legacy_sibling_timestamp() {
+        let tmp = tempfile::tempdir().unwrap();
+        let out_dir = tmp.path().join("out");
+        std::fs::create_dir_all(&out_dir).unwrap();
+        let stamp_secs = 1_700_000_000;
+        write_with_mtime(&tmp.path().join("invoked.timestamp"), stamp_secs);
+        let assembled = tmp.path().join("driver/cli.js");
+        write_with_mtime(&assembled, stamp_secs + 60);
+
+        predate_files_to_invocation(&out_dir, &[&assembled]);
+
+        let got = std::fs::metadata(&assembled).unwrap().modified().unwrap();
+        assert_eq!(
+            got,
+            std::time::UNIX_EPOCH + std::time::Duration::from_secs(stamp_secs)
+        );
+    }
+
+    #[test]
+    fn prefers_run_subdir_timestamp_over_legacy_sibling() {
+        let tmp = tempfile::tempdir().unwrap();
+        let out_dir = tmp.path().join("out");
+        std::fs::create_dir_all(&out_dir).unwrap();
+        let run_secs = 1_700_000_100;
+        let legacy_secs = 1_700_000_000;
+        write_with_mtime(&tmp.path().join("run/invoked.timestamp"), run_secs);
+        write_with_mtime(&tmp.path().join("invoked.timestamp"), legacy_secs);
+        let assembled = tmp.path().join("driver/node");
+        write_with_mtime(&assembled, run_secs + 60);
+
+        predate_files_to_invocation(&out_dir, &[&assembled]);
+
+        let got = std::fs::metadata(&assembled).unwrap().modified().unwrap();
+        assert_eq!(
+            got,
+            std::time::UNIX_EPOCH + std::time::Duration::from_secs(run_secs)
+        );
+    }
+
+    #[test]
+    fn predate_leaves_mtime_unchanged_when_no_timestamp_exists() {
+        let tmp = tempfile::tempdir().unwrap();
+        let out_dir = tmp.path().join("out");
+        std::fs::create_dir_all(&out_dir).unwrap();
+        let orig_secs = 1_700_000_060;
+        let assembled = tmp.path().join("driver/node");
+        write_with_mtime(&assembled, orig_secs);
+
+        predate_files_to_invocation(&out_dir, &[&assembled]);
+
+        let got = std::fs::metadata(&assembled).unwrap().modified().unwrap();
+        assert_eq!(
+            got,
+            std::time::UNIX_EPOCH + std::time::Duration::from_secs(orig_secs)
+        );
     }
 }
