@@ -55,10 +55,6 @@ notes = "Never compiled: reachable only through bit-vec's unused borsh feature."
 version = "0.1.0"
 criteria = "safe-to-deploy"
 
-[[exemptions.cc]]
-version = "1.2.60"
-criteria = "safe-to-deploy"
-
 [[exemptions.core-foundation]]
 version = "0.10.1"
 criteria = "safe-to-deploy"
@@ -93,10 +89,6 @@ criteria = "safe-to-deploy"
 
 [[exemptions.dirs-sys]]
 version = "0.5.0"
-criteria = "safe-to-deploy"
-
-[[exemptions.find-msvc-tools]]
-version = "0.1.9"
 criteria = "safe-to-deploy"
 
 [[exemptions.fs_extra]]
