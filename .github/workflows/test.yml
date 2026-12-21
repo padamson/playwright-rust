@@ -186,8 +186,12 @@ jobs:
       timeout-minutes: 10
       run: sudo apt-get update && sudo apt-get install -y expect
 
-    - name: Build
-      run: cargo build --verbose
+    # xtask alone, with its own feature resolution, which is what the
+    # `cargo xtask` steps below reuse; a workspace build unifies features
+    # differently and nothing reuses it. The MSRV job checks the workspace
+    # on default features.
+    - name: Build xtask
+      run: cargo build --package xtask --verbose
 
     - name: Install Playwright browsers
       # Deliberately the `install-browsers` example, not the `cli` binary: the
