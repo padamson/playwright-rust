@@ -83,9 +83,10 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # On every tag, not only the crate being released; also a commit-time
-      # check, so this is the backstop.
+      # check, so this is the backstop. The script, in rust-ci-workflows,
+      # says why every publishable crate is checked.
       - name: Check each crate requires its siblings at their current versions
-        run: scripts/check-sibling-reqs.sh
+        uses: padamson/rust-ci-workflows/actions/sibling-reqs@89ca2bda276c0afac57ae84c5354eb3e981c95e8 # v0.5.0
 
   test:
     name: Test ${{ matrix.target }}

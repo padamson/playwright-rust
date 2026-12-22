@@ -180,10 +180,11 @@ Just-in-time philosophy — write the right thing in the right file:
    frontmatter**, written as a double-quoted string. `npx skills add`
    copies the skill and has no version of its own, so that field is the
    only version an installed copy carries, and until it moves a content
-   change reaches nobody. A pre-commit hook
-   (`scripts/check-skill-version-bumped.sh`) enforces it, and the
-   `Skill version guard` job in `test.yml` runs the same script against
-   the PR base or pre-push tip, so a hookless clone cannot slip past.
+   change reaches nobody. A pre-commit hook (`skill-version-bumped`, from
+   `padamson/rust-ci-workflows`) enforces it, and the `Skill version
+   guard` job in `test.yml` runs the same script through that repo's
+   action against the PR base or pre-push tip, so a hookless clone cannot
+   slip past.
    The Claude Code plugin channel (`.claude-plugin/` manifests, `/plugin
    install`) was retired in favor of this one channel; do not re-add a
    manifest.

@@ -73,6 +73,15 @@ updates:
     # runs. Its bump gets a PR of its own, which that workflow holds for a
     # hand merge from its first push; inside the group it would hold every
     # other bump with it, or join a group PR already set to auto-merge.
+    #
+    # The padamson/rust-ci-workflows pins stay in the group and auto-merge,
+    # though their required checks are the shared workflows judging their
+    # own bump. Those workflows, the `skill-version` and `sibling-reqs`
+    # steps in test.yml, and the `sibling-reqs` step in release.yml's
+    # `Release references` job get no secrets and a read-only token, so a
+    # bad release could weaken a gate but not reach the App's key. The
+    # review happens once, in rust-ci-workflows, whose Dependabot PRs merge
+    # by hand and whose release tags only an admin can push.
     groups:
       actions:
         patterns:
@@ -80,8 +89,11 @@ updates:
         exclude-patterns:
           - "actions/create-github-app-token"
 
-  # Only cargo-lockpatrol: every other hook bump would auto-merge code that
-  # runs unsandboxed at the next commit, so those stay hand bumps.
+  # Only cargo-lockpatrol and rust-ci-workflows, whose release tags only an
+  # admin can push: every other hook bump would auto-merge code that runs
+  # unsandboxed at the next commit, so those stay hand bumps. The
+  # rust-ci-workflows rev moves here and its CI pins in the actions PR, so
+  # the two can sit a release apart for a while.
   - package-ecosystem: "pre-commit"
     directory: "/"
     schedule:
@@ -95,3 +107,4 @@ updates:
     # Names are full repo URLs.
     allow:
       - dependency-name: "*padamson/cargo-lockpatrol*"
+      - dependency-name: "*padamson/rust-ci-workflows*"

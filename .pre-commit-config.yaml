@@ -153,19 +153,6 @@ repos:
         pass_filenames: false
         files: (crates/(playwright|playwright-rs-macros|playwright-rs-trace)/CHANGELOG\.md|crates/xtask/src/)
 
-      # The skill's metadata.version is the only version an installed copy
-      # carries: `npx skills add` copies the skill and has no version of its
-      # own, so a content change without a bump is invisible to every
-      # consumer. Pure bookkeeping, so easy to forget; the hook makes it
-      # impossible.
-      - id: skill-version-bumped
-        name: skill version bumped
-        description: Skill edits must bump metadata.version (the consumer update gate)
-        entry: ./scripts/check-skill-version-bumped.sh
-        language: system
-        pass_filenames: false
-        files: ^skills/
-
       # 6. License & dependency check (the trees CI's deny-manifests lists, all --locked)
       - id: cargo-deny
         name: cargo deny
@@ -185,14 +172,6 @@ repos:
         pass_filenames: false
         # Only run when dependency or supply-chain config files change
         files: (Cargo\.toml|Cargo\.lock|^supply-chain/)
-
-      - id: sibling-reqs
-        name: each crate requires its siblings at their current versions
-        description: a stale sibling line otherwise fails only on the release tag
-        entry: scripts/check-sibling-reqs.sh
-        language: system
-        pass_filenames: false
-        files: (Cargo\.toml|^scripts/check-sibling-reqs\.sh)$
 
       - id: mutants-test-targets
         name: mutation kill set names every test binary
@@ -257,6 +236,18 @@ repos:
         language: system
         pass_filenames: false
         files: ^(crates/playwright/(fuzz/.*(\.rs|Cargo\.(toml|lock))$|src/|build\.rs$|Cargo\.toml$)|crates/playwright-rs-macros/(src/|Cargo\.toml$)|Cargo\.toml$)
+
+  # The skill's metadata.version is the only version an installed copy
+  # carries, so a content change without a bump is invisible to every
+  # consumer; the `Skill version guard` job runs the same check against the
+  # PR base. A stale sibling requirement otherwise fails only on the
+  # release tag; test.yml and release.yml run that one too. Dependabot's
+  # pre-commit entry moves this rev and its actions group moves the CI pins.
+  - repo: https://github.com/padamson/rust-ci-workflows
+    rev: 89ca2bda276c0afac57ae84c5354eb3e981c95e8  # frozen: v0.5.0
+    hooks:
+      - id: skill-version-bumped
+      - id: sibling-reqs
 
   # `rev` picks the hook definition; the binary is the release asbuilt.toml pins.
   - repo: https://github.com/padamson/asbuilt

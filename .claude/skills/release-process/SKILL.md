@@ -250,12 +250,13 @@ The workflow handles all three tag prefixes (`v*`, `macros-v*`,
    Then it fails if that crate's `Cargo.toml` is not at the tag's
    version, if its CHANGELOG has no section for that version, or if a
    publishable crate requires a sibling at anything but the sibling's
-   full current version. The last check is a backstop:
-   `scripts/check-sibling-reqs.sh` runs in the pre-commit hook and
-   `test.yml`, so a missed line fails the bump commit. It holds on every
-   commit, so a macros-only release still needs `playwright-rs`'s line on
-   macros moved. It covers only part of step 4 of the bump above: the
-   trace dev-dependency line and `xtask`'s line are not checked.
+   full current version. The last check is a backstop: the same
+   `sibling-reqs` check, from `padamson/rust-ci-workflows`, runs as a
+   pre-commit hook and in `test.yml`, so a missed line fails the bump
+   commit. It holds on every commit, so a macros-only release still needs
+   `playwright-rs`'s line on macros moved. It covers only part of step 4
+   of the bump above: the trace dev-dependency line and `xtask`'s line
+   are not checked.
 2. **Runs the test suite** on linux/macOS/windows as a final pre-publish
    gate (always, regardless of tag prefix).
 3. **Gates the publish** alongside the tests. `on-main` refuses a tag on a
