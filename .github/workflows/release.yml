@@ -159,7 +159,7 @@ jobs:
             ${{ runner.os }}-${{ steps.image.outputs.os }}-playwright-browsers-1.66.1-v5
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-nextest
           fallback: none
@@ -241,7 +241,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Install parse-changelog
-        uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: parse-changelog
           fallback: none
@@ -253,7 +253,7 @@ jobs:
         run: parse-changelog "$CHANGELOG" "$VERSION" > release_notes.md
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
           name: ${{ needs.release-refs.outputs.crate }} ${{ needs.release-refs.outputs.version }}
           body_path: release_notes.md
@@ -290,7 +290,7 @@ jobs:
       # crate), which has no API to compare.
       - name: Install cargo-semver-checks
         if: needs.release-refs.outputs.has-lib == 'true'
-        uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-semver-checks
           fallback: none
