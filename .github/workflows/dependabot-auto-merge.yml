@@ -1,18 +1,21 @@
 name: Dependabot auto-merge
 
 # Dependabot opens PRs but never merges them. This enables auto-merge on
-# every Dependabot PR but one kind (a PR that edits this file, below) so it
-# merges once the required status checks pass. Applies to all update types
-# (major, minor, patch); the status checks are the gate, so a bump that
-# breaks the build simply won't merge.
+# every Dependabot PR so it merges once the required status checks pass,
+# except a PR that edits this file, one that bumps a pre-commit hook from
+# an untrusted publisher, or one whose latest push someone else made (all
+# below). Applies to all update types (major, minor, patch); the status
+# checks are the gate, so a bump that breaks the build simply won't merge.
+# Every job that should block a bump must be a required status check.
 #
 # Auto-merge is enabled with a GitHub App token, not GITHUB_TOKEN. A merge
 # made with GITHUB_TOKEN triggers no workflows, so main would get no push
 # run: the tree that results from two sibling bumps merging would never be
 # tested, and push-only jobs (the Pages deploy) would not run. The App's
-# merge triggers them like any other push. The ruleset keeps "require up to
-# date" off so green PRs merge without rebasing onto each sibling that
-# merged first; the push run on main is what tests the combination.
+# merge triggers them like any other push. The `main` ruleset keeps
+# "require branches to be up to date" off so green PRs merge without
+# rebasing onto each sibling that merged first; the push run on main is
+# what tests the combination.
 #
 # The App needs Contents, Pull requests and Workflows (read and write) on
 # this repo; Workflows because Dependabot's actions bumps edit workflow
@@ -20,15 +23,40 @@ name: Dependabot auto-merge
 # secrets a Dependabot-triggered run can read. It must not be on the
 # ruleset's bypass list, or its merges would skip the required checks.
 #
-# The one exception is a PR that edits this file, which is merged by hand.
+# A pre-commit bump is held too unless every hook it bumps is
+# cargo-lockpatrol's or rust-ci-workflows' (dependabot.yml's `hooks` group
+# says why those two).
+#
+# The other exception is a PR that edits this file, which is merged by hand.
 # A pull_request run takes the workflow and its action pins from the PR's
 # merge ref, so a bump of create-github-app-token would otherwise run the
-# new release with the App's private key before anyone reviewed it.
+# new release with the App's private key before anyone reviewed it, and
+# that key mints tokens for every repo the App is installed on.
 # dependabot.yml keeps that bump out of the actions group, so its PR edits
 # this file from its first push and is never set to auto-merge. The check
 # is a job of its own, and the merge job needs it: the runner downloads
-# every action in a job and runs any `pre:` hook before the job's first
-# step, so a check inside the merge job would come too late.
+# every action in a job and runs any `pre:` hook, with the inputs (the
+# private key among them) already evaluated, before the job's first step,
+# so a check inside the merge job would come too late.
+#
+# GitHub keeps auto-merge on across later pushes by anyone with write
+# access, so a PR armed at one push would otherwise merge after a later
+# push that edits this file, or after a person's push. So a Dependabot PR
+# stays armed only while its latest run is a Dependabot push that passed
+# the hold: the hold runs on every push to a Dependabot PR, whoever made
+# it, and the disarm job turns auto-merge off whenever the hold did not
+# pass or the push was not Dependabot's. The merge job arms only the
+# commit its hold checked, and reads the head again after arming, so a run
+# that finishes after a newer run's disarm cannot leave the PR armed.
+#
+# The hold and the disarm are both required checks in the `main` ruleset,
+# so GitHub waits for them on each new head and a red one blocks the merge
+# until someone with the admin bypass merges by hand. A job skipped by its
+# `if:` reports success, so neither holds any other PR.
+#
+# Any action added anywhere in this file goes in dependabot.yml's
+# exclude-patterns too. Otherwise its bump joins the actions group, edits
+# this file, and holds the whole group.
 
 on: pull_request
 
@@ -39,28 +67,45 @@ jobs:
     name: Hold a PR that edits this workflow
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Only Dependabot's own PRs, never anyone else's: Dependabot wrote the
-    # PR (the actor alone is whoever acted last) and made this push. The
-    # merge job needs this one, so it is skipped whenever this is.
-    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]' }}
+    # Every push to a PR Dependabot wrote, whoever made the push, so that a
+    # person's push still reaches the disarm job. Never anyone else's PR.
+    # The merge job needs this one, so it is skipped whenever this is.
+    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
     permissions:
-      contents: read
+      contents: read # list the PR's files
     steps:
-      # The files come from the base and head SHAs the event recorded, not
-      # from the PR as it stands now, so a force-push after the event
-      # cannot change what is checked. Each value is assigned before it is
-      # tested, since bash -e does not stop on a command inside an `if`: a
-      # failed `gh` or `jq` call fails the step, and the tests hold on
-      # anything but a clean pass. The compare lists at most 300 files, so
-      # a list that long may have left this one out and is held too. A
-      # renamed file counts under its old name as well. The failure is
-      # deliberate and not a required check: a red check of this name on
-      # the PR is what says it waits on a person.
-      - name: Fail when the PR edits dependabot-auto-merge.yml
+      # The files come from the event's own base and head SHAs, the PR's
+      # changes as of this event, not as the PR stands now: a force-push
+      # between the two would otherwise check the wrong commit. (`gh pr diff`
+      # reads the current head, and fails outright past GitHub's diff size
+      # limit.) Each value is assigned before it is tested, since bash -e
+      # does not stop on a command inside an `if`: a failed `gh` or `jq` call
+      # fails the step, and the tests hold on anything but a clean pass, so
+      # an odd value holds the PR rather than arming it. A compare that lists
+      # no files (an empty, null, or missing `files`) is held, since it would
+      # otherwise count none and find no edit. The compare lists at most 300
+      # files, so a list that long may have left this one out and is held
+      # too. A renamed file counts under its old name as well. The failure is
+      # deliberate, and the check is required: a red check of this name on
+      # the PR blocks the merge and says it waits on a person.
+      #
+      # A PR that edits a .pre-commit-config.yaml (or .yml, anywhere in the
+      # tree) bumps hooks, named in the `dependency-name:` lines Dependabot
+      # writes into its commit message (the record dependabot/fetch-metadata
+      # reads). Each line is taken whole, so an odd value is held rather than
+      # dropped, and the PR passes only when every name is one of the two
+      # trusted hooks, so a stray extra line can only hold it. The list
+      # matches dependabot.yml's `hooks` group; change both together.
+      - name: Fail when the PR edits this workflow or bumps an untrusted hook
         run: |
-          files="$(gh api "repos/$REPO/compare/$BASE_SHA...$HEAD_SHA" --jq '{count: (.files | length), names: [.files[] | .filename, (.previous_filename // empty)]}')"
+          files="$(gh api "repos/$REPO/compare/$BASE_SHA...$HEAD_SHA" --jq '{count: (.files | length), names: [(.files // [])[] | .filename, (.previous_filename // empty)]}')"
           count="$(jq '.count' <<<"$files")"
           edits="$(jq 'any(.names[]; . == ".github/workflows/dependabot-auto-merge.yml")' <<<"$files")"
+          hooks="$(jq 'any(.names[]; test("(^|/)\\.pre-commit-config\\.ya?ml$"))' <<<"$files")"
+          if ! [ "$count" -gt 0 ]; then
+            echo "::error::The compare lists no files, so it cannot show whether this PR edits dependabot-auto-merge.yml. Review the PR and merge it by hand."
+            exit 1
+          fi
           if ! [ "$count" -lt 300 ]; then
             echo "::error::The compare lists 300 files, its limit, so it may leave out dependabot-auto-merge.yml. Review the PR and merge it by hand."
             exit 1
@@ -69,21 +114,73 @@ jobs:
             echo "::error::This PR edits dependabot-auto-merge.yml. Review the bump and merge it by hand."
             exit 1
           fi
+          if [ "$hooks" = false ]; then
+            exit 0
+          fi
+          message="$(gh api "repos/$REPO/commits/$HEAD_SHA" --jq '.commit.message')"
+          names="$(sed -n 's/^- dependency-name: //p' <<<"$message")"
+          if [ -z "$names" ]; then
+            echo "::error::The head commit lists no dependency names, so it cannot show which hooks this PR bumps. Review the PR and merge it by hand."
+            exit 1
+          fi
+          held=0
+          while IFS= read -r name; do
+            case "$name" in
+              https://github.com/padamson/cargo-lockpatrol|https://github.com/padamson/rust-ci-workflows) ;;
+              *)
+                echo "::error::This PR bumps the hook $name, whose publisher is not trusted to auto-merge. Review the bump and merge it by hand."
+                held=1
+                ;;
+            esac
+          done <<<"$names"
+          exit "$held"
         env:
           REPO: ${{ github.repository }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
 
+  disarm:
+    name: Turn off auto-merge on a held PR
+    needs: hold
+    # On a Dependabot PR, any hold result but a pass (a failure, a
+    # cancellation, a timeout), and any push that was not Dependabot's.
+    if: ${{ always() && github.event.pull_request.user.login == 'dependabot[bot]' && (needs.hold.result != 'success' || github.actor != 'dependabot[bot]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # GitHub lets only those with write access turn auto-merge off, so the
+    # token gets contents as well as pull requests.
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # GITHUB_TOKEN, never the App's token: minting that would run the
+      # PR's own pin of create-github-app-token, which may be the bump being
+      # held. A PR that is not armed is left alone, and a failed `gh` call
+      # fails the step. A PR this turns off gets a red check of this name,
+      # like the hold's, saying it waits on a person.
+      - name: Turn off auto-merge if an earlier push armed it
+        run: |
+          armed="$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')"
+          if [ "$armed" = true ]; then
+            gh pr merge --disable-auto "$PR_URL"
+            echo "::error::Auto-merge was on from an earlier push and is now off. Review the PR and merge it by hand."
+            exit 1
+          fi
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
+
   auto-merge:
     name: Enable auto-merge
     needs: hold
+    # Only a push Dependabot made (the actor is whoever acted last), and
+    # only once the hold has passed.
+    if: ${{ github.actor == 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # The only action this workflow runs. Any action added here goes in
-      # dependabot.yml's exclude-patterns too, or its bump joins the
-      # actions group and holds the whole group.
+      # The only action this workflow runs (see the header on adding one).
       - name: Mint a token for the merge App
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -94,8 +191,28 @@ jobs:
           permission-pull-requests: write
           permission-workflows: write
 
+      # Arms only the commit the hold checked. A run that starts after a
+      # newer push (a delayed event, say) finds the head moved and arms
+      # nothing, leaving it to the newer push's run. A push that lands
+      # between the first read and the arm may have had its run's disarm go
+      # first, so the head is read again after arming, and a moved head
+      # turns auto-merge back off. --match-head-commit names the expected
+      # head to GitHub as well, but its docs do not say when that is checked.
       - name: Enable auto-merge (squash)
-        run: gh pr merge --auto --squash "$PR_URL"
+        run: |
+          head="$(gh pr view "$PR_URL" --json headRefOid --jq '.headRefOid')"
+          if [ "$head" != "$HEAD_SHA" ]; then
+            echo "::notice::The PR's head has moved past the commit this run's hold checked, so the run for the newer push decides."
+            exit 0
+          fi
+          gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+          head="$(gh pr view "$PR_URL" --json headRefOid --jq '.headRefOid')"
+          if [ "$head" != "$HEAD_SHA" ]; then
+            gh pr merge --disable-auto "$PR_URL"
+            echo "::error::The PR's head moved while this run armed it, so auto-merge is off again. Re-run the newest run of this workflow on the PR, or merge it by hand."
+            exit 1
+          fi
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}

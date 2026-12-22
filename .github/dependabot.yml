@@ -89,11 +89,16 @@ updates:
         exclude-patterns:
           - "actions/create-github-app-token"
 
-  # Only cargo-lockpatrol and rust-ci-workflows, whose release tags only an
-  # admin can push: every other hook bump would auto-merge code that runs
-  # unsandboxed at the next commit, so those stay hand bumps. The
-  # rust-ci-workflows rev moves here and its CI pins in the actions PR, so
-  # the two can sit a release apart for a while.
+  # Hook revs in .pre-commit-config.yaml. A hook runs unsandboxed on a
+  # developer's machine at the next commit, so an auto-merged bump trusts
+  # the publisher further than an actions bump does. The `hooks` group names
+  # only cargo-lockpatrol and rust-ci-workflows, whose release tags only an
+  # admin can push, and those auto-merge. Any other hook (asbuilt's) gets a
+  # PR of its own, which dependabot-auto-merge.yml holds for a hand merge;
+  # in the group it would hold the two with it. The hold step lists the
+  # same two URLs: change both together. The rust-ci-workflows rev moves
+  # here and its CI pins in the actions PR, so the two can sit a release
+  # apart for a while. Names are full repo URLs.
   - package-ecosystem: "pre-commit"
     directory: "/"
     schedule:
@@ -104,7 +109,8 @@ updates:
     open-pull-requests-limit: 10
     cooldown:
       default-days: 7
-    # Names are full repo URLs.
-    allow:
-      - dependency-name: "*padamson/cargo-lockpatrol*"
-      - dependency-name: "*padamson/rust-ci-workflows*"
+    groups:
+      hooks:
+        patterns:
+          - "https://github.com/padamson/cargo-lockpatrol"
+          - "https://github.com/padamson/rust-ci-workflows"
