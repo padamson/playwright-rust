@@ -741,7 +741,7 @@ mod tests {
     }
 
     #[test]
-    fn test_find_node_executable() {
+    fn found_node_executable_exists() {
         // This should succeed on any system with Node.js installed
         let result = find_node_executable();
         match result {
@@ -760,7 +760,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_driver_executable() {
+    fn get_driver_executable() {
         // Passes if any driver source is available; ignores the real process
         // environment so a stale override in a developer's shell cannot fail it
         let result = resolve_driver(|_| None);
@@ -783,7 +783,7 @@ mod tests {
     }
 
     #[test]
-    fn test_bundled_driver_detection() {
+    fn bundled_driver_detection() {
         // Test that we can detect bundled driver if build.rs set env vars
         let result = try_bundled_driver();
         match result {

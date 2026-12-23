@@ -16,7 +16,7 @@ use tokio::sync::Notify;
 
 /// Verify Response field encapsulation plus response.request() and response.frame()
 #[tokio::test]
-async fn test_response_accessors_and_back_references() -> Result<(), Box<dyn std::error::Error>> {
+async fn response_accessors_and_back_references() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -56,7 +56,7 @@ async fn test_response_accessors_and_back_references() -> Result<(), Box<dyn std
 
 /// Verify dialog.page() returns the Page that owns the dialog
 #[tokio::test]
-async fn test_dialog_page_back_reference() -> Result<(), Box<dyn std::error::Error>> {
+async fn dialog_page_back_reference() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let page_url_from_dialog = Arc::new(Mutex::new(None));
@@ -111,7 +111,7 @@ async fn test_dialog_page_back_reference() -> Result<(), Box<dyn std::error::Err
 
 /// Verify download.page() returns the Page that triggered the download
 #[tokio::test]
-async fn test_download_page_back_reference() -> Result<(), Box<dyn std::error::Error>> {
+async fn download_page_back_reference() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let page_url_from_download = Arc::new(Mutex::new(None));
@@ -164,7 +164,7 @@ async fn test_download_page_back_reference() -> Result<(), Box<dyn std::error::E
 
 /// Verify request.frame() returns the Frame that initiated the request
 #[tokio::test]
-async fn test_request_frame_back_reference() -> Result<(), Box<dyn std::error::Error>> {
+async fn request_frame_back_reference() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 

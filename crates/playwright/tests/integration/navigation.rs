@@ -7,7 +7,7 @@ use std::time::Duration;
 // ============================================================================
 
 #[tokio::test]
-async fn test_page_navigation_methods() {
+async fn page_navigation_methods() {
     let server = TestServer::start().await;
     let button_url = format!("{}/button.html", server.url());
     // localhost is a different site from 127.0.0.1, so moving between the two
@@ -124,7 +124,7 @@ async fn test_page_navigation_methods() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_multiple_pages_independent_urls() {
+async fn multiple_pages_independent_urls() {
     let server = TestServer::start().await;
     let index_url = format!("{}/", server.url());
     let button_url = format!("{}/button.html", server.url());
@@ -163,7 +163,7 @@ async fn test_multiple_pages_independent_urls() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_cross_browser_smoke() {
+async fn cross_browser_smoke() {
     crate::common::init_tracing();
     // Smoke test to verify navigation works in Firefox and WebKit
     // (Rust bindings use the same protocol layer for all browsers,
@@ -245,7 +245,7 @@ async fn test_cross_browser_smoke() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_navigation_error_methods() {
+async fn navigation_error_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -312,7 +312,7 @@ async fn test_navigation_error_methods() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_wait_until_options() {
+async fn wait_until_options() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -407,7 +407,7 @@ async fn test_wait_until_options() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_navigation_errors_cross_browser_smoke() {
+async fn navigation_errors_cross_browser_smoke() {
     crate::common::init_tracing();
     // Smoke test to verify navigation errors work in Firefox and WebKit
     // (Rust bindings use the same protocol layer for all browsers,
@@ -463,7 +463,7 @@ async fn test_navigation_errors_cross_browser_smoke() {
 
 /// Test that page.url() returns URL with hash after anchor navigation
 #[tokio::test]
-async fn test_url_includes_hash_after_anchor_click() {
+async fn url_includes_hash_after_anchor_click() {
     let server = TestServer::start().await;
     let base_url = server.url();
 
@@ -534,7 +534,7 @@ async fn test_url_includes_hash_after_anchor_click() {
 
 /// Test that page.url() reflects JavaScript location.hash changes
 #[tokio::test]
-async fn test_url_includes_hash_after_js_navigation() {
+async fn url_includes_hash_after_js_navigation() {
     let server = TestServer::start().await;
     let base_url = server.url();
 
@@ -580,7 +580,7 @@ async fn test_url_includes_hash_after_js_navigation() {
 /// Test cross-browser: Hash navigation works on Chromium, Firefox, and WebKit
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_url_hash_cross_browser() {
+async fn url_hash_cross_browser() {
     crate::common::init_tracing();
 
     let server = TestServer::start().await;
@@ -645,7 +645,7 @@ async fn test_url_hash_cross_browser() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_page_go_back_no_history() {
+async fn page_go_back_no_history() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // go_back on fresh page should return None
@@ -671,7 +671,7 @@ async fn test_page_go_back_no_history() {
 
 /// Test that workaround using evaluate_value still works
 #[tokio::test]
-async fn test_url_workaround_with_evaluate() {
+async fn url_workaround_with_evaluate() {
     let server = TestServer::start().await;
     let base_url = server.url();
 

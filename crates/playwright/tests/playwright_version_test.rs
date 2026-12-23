@@ -8,13 +8,13 @@
 use playwright_rs::PLAYWRIGHT_VERSION;
 
 #[test]
-fn test_playwright_version_exists() {
+fn playwright_version_exists() {
     // RED: This test should fail because PLAYWRIGHT_VERSION doesn't exist yet
     assert!(!PLAYWRIGHT_VERSION.is_empty());
 }
 
 #[test]
-fn test_playwright_version_format() {
+fn playwright_version_format() {
     // RED: Verify version follows semver format (X.Y.Z)
     let parts: Vec<&str> = PLAYWRIGHT_VERSION.split('.').collect();
     assert_eq!(
@@ -31,14 +31,14 @@ fn test_playwright_version_format() {
 }
 
 #[test]
-fn test_playwright_version_matches_expected() {
+fn playwright_version_matches_expected() {
     // Verify version matches the current expected version (1.66.1)
     // This ensures the constant is properly synced with build.rs
     assert_eq!(PLAYWRIGHT_VERSION, "1.66.1");
 }
 
 #[test]
-fn test_playwright_version_is_const() {
+fn playwright_version_is_const() {
     // Verify PLAYWRIGHT_VERSION is a compile-time constant (not computed at runtime)
     // If this const declaration compiles, the test passes - PLAYWRIGHT_VERSION is a valid const
     const VERSION_AT_COMPILE_TIME: &str = PLAYWRIGHT_VERSION;

@@ -5,7 +5,7 @@
 // ============================================================================
 
 #[tokio::test]
-async fn test_new_cdp_session_basic() {
+async fn new_cdp_session_basic() {
     crate::common::init_tracing();
 
     let (playwright, browser, context) = crate::common::setup_context().await;
@@ -50,7 +50,7 @@ async fn test_new_cdp_session_basic() {
 }
 
 #[tokio::test]
-async fn test_new_cdp_session_send_no_params() {
+async fn new_cdp_session_send_no_params() {
     crate::common::init_tracing();
 
     let (playwright, browser, context) = crate::common::setup_context().await;
@@ -90,7 +90,7 @@ async fn test_new_cdp_session_send_no_params() {
 }
 
 #[tokio::test]
-async fn test_new_cdp_session_navigate_and_evaluate() {
+async fn new_cdp_session_navigate_and_evaluate() {
     crate::common::init_tracing();
 
     let (playwright, browser, context) = crate::common::setup_context().await;
@@ -140,7 +140,7 @@ async fn test_new_cdp_session_navigate_and_evaluate() {
 }
 
 #[tokio::test]
-async fn test_cdp_session_on_fires_for_network_event() {
+async fn cdp_session_on_fires_for_network_event() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
     crate::common::init_tracing();
@@ -201,7 +201,7 @@ async fn test_cdp_session_on_fires_for_network_event() {
 }
 
 #[tokio::test]
-async fn test_cdp_session_on_close_fires_on_detach() {
+async fn cdp_session_on_close_fires_on_detach() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
     crate::common::init_tracing();
@@ -248,7 +248,7 @@ async fn test_cdp_session_on_close_fires_on_detach() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_tracing_start_stop() {
+async fn tracing_start_stop() {
     crate::common::init_tracing();
 
     let (playwright, browser, context) = crate::common::setup_context().await;
@@ -280,7 +280,7 @@ async fn test_tracing_start_stop() {
 }
 
 #[tokio::test]
-async fn test_tracing_start_with_options() {
+async fn tracing_start_with_options() {
     crate::common::init_tracing();
 
     let (playwright, browser, context) = crate::common::setup_context().await;
@@ -353,7 +353,7 @@ async fn test_tracing_start_with_options() {
 }
 
 #[tokio::test]
-async fn test_tracing_stop_with_path() {
+async fn tracing_stop_with_path() {
     crate::common::init_tracing();
 
     let (playwright, browser, context) = crate::common::setup_context().await;
@@ -413,7 +413,7 @@ async fn test_tracing_stop_with_path() {
 }
 
 #[tokio::test]
-async fn test_tracing_start_with_live_option() {
+async fn tracing_start_with_live_option() {
     crate::common::init_tracing();
 
     let (playwright, browser, context) = crate::common::setup_context().await;
@@ -480,7 +480,7 @@ async fn test_tracing_start_with_live_option() {
 }
 
 #[tokio::test]
-async fn test_tracing_multiple_start_stop_cycles() {
+async fn tracing_multiple_start_stop_cycles() {
     crate::common::init_tracing();
 
     let (playwright, browser, context) = crate::common::setup_context().await;
@@ -527,7 +527,7 @@ async fn test_tracing_multiple_start_stop_cycles() {
 }
 
 #[tokio::test]
-async fn test_tracing_har_records_network() {
+async fn tracing_har_records_network() {
     use playwright_rs::protocol::StartHarOptions;
 
     let server = crate::test_server::TestServer::start().await;

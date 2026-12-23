@@ -3,7 +3,7 @@ use playwright_rs::protocol::{AriaSnapshotMode, AriaSnapshotOptions};
 use playwright_rs::{expect, expect_page};
 
 #[tokio::test]
-async fn test_to_match_aria_snapshot_basic() {
+async fn to_match_aria_snapshot_basic() {
     let (_playwright, browser, page) = crate::common::setup().await;
 
     page.set_content("<h1>Hello</h1><button>Click me</button>", None)
@@ -20,7 +20,7 @@ async fn test_to_match_aria_snapshot_basic() {
 }
 
 #[tokio::test]
-async fn test_to_match_aria_snapshot_negation() {
+async fn to_match_aria_snapshot_negation() {
     let (_playwright, browser, page) = crate::common::setup().await;
 
     page.set_content("<h1>Hello</h1><button>Click me</button>", None)
@@ -39,7 +39,7 @@ async fn test_to_match_aria_snapshot_negation() {
 }
 
 #[tokio::test]
-async fn test_to_match_aria_snapshot_mismatch_fails() {
+async fn to_match_aria_snapshot_mismatch_fails() {
     let (_playwright, browser, page) = crate::common::setup().await;
 
     page.set_content("<h1>Hello</h1>", None)
@@ -70,7 +70,7 @@ async fn test_to_match_aria_snapshot_mismatch_fails() {
 }
 
 #[tokio::test]
-async fn test_page_aria_snapshot_matches_body_locator() {
+async fn page_aria_snapshot_matches_body_locator() {
     let (_playwright, browser, page) = crate::common::setup().await;
 
     page.set_content("<h1>Hello</h1><button>Click me</button>", None)
@@ -108,7 +108,7 @@ async fn test_page_aria_snapshot_matches_body_locator() {
 }
 
 #[tokio::test]
-async fn test_aria_snapshot_options_plumb_through() {
+async fn aria_snapshot_options_plumb_through() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content(
@@ -159,7 +159,7 @@ async fn test_aria_snapshot_options_plumb_through() {
 }
 
 #[tokio::test]
-async fn test_page_to_match_aria_snapshot() {
+async fn page_to_match_aria_snapshot() {
     let (_playwright, browser, page) = crate::common::setup().await;
 
     page.set_content("<h1>Hello</h1><button>Click me</button>", None)
@@ -184,7 +184,7 @@ async fn test_page_to_match_aria_snapshot() {
 }
 
 #[tokio::test]
-async fn test_aria_snapshot_boxes() {
+async fn aria_snapshot_boxes() {
     let (_playwright, browser, page) = crate::common::setup().await;
     page.set_content("<h1>Hi</h1>", None)
         .await
@@ -293,7 +293,7 @@ async fn get_by_ref_finds_what_an_ai_snapshot_names() {
 }
 
 #[tokio::test]
-async fn test_aria_snapshot_includes_the_required_state() {
+async fn aria_snapshot_includes_the_required_state() {
     let (_playwright, browser, page) = crate::common::setup().await;
 
     page.set_content(

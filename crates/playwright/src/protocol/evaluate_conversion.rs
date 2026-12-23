@@ -582,7 +582,7 @@ mod tests {
     const PI: f64 = std::f64::consts::PI;
 
     #[test]
-    fn test_serialize_null() {
+    fn serialize_json_null() {
         let result = serialize_argument(&json!(null));
         assert_eq!(
             result,
@@ -594,7 +594,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_boolean() {
+    fn serialize_boolean() {
         let result = serialize_argument(&json!(true));
         assert_eq!(
             result,
@@ -615,7 +615,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_number() {
+    fn serialize_number() {
         let result = serialize_argument(&json!(42));
         let value = &result["value"];
         assert_eq!(value["n"].as_f64().unwrap(), 42.0);
@@ -628,7 +628,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_special_floats() {
+    fn serialize_special_floats() {
         // Note: serde_json serializes special floats as null by default
         // This test documents the behavior - in practice, special floats
         // would need to be handled before serialization or passed as strings
@@ -645,7 +645,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_string() {
+    fn serialize_string() {
         let result = serialize_argument(&json!("hello"));
         assert_eq!(
             result,
@@ -657,7 +657,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_array() {
+    fn serialize_array() {
         let result = serialize_argument(&json!([1, 2, 3]));
 
         assert_eq!(result["handles"], json!([]));
@@ -673,7 +673,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_object() {
+    fn serialize_object() {
         let result = serialize_argument(&json!({
             "name": "test",
             "value": 42
@@ -707,7 +707,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_nested_array() {
+    fn serialize_nested_array() {
         let result = serialize_argument(&json!([1, "test", true, [2, 3]]));
 
         let value = &result["value"];
@@ -728,7 +728,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_nested_object() {
+    fn serialize_nested_object() {
         let result = serialize_argument(&json!({
             "outer": {
                 "inner": "value"
@@ -752,7 +752,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_mixed_types() {
+    fn serialize_mixed_types() {
         let result = serialize_argument(&json!({
             "string": "hello",
             "number": 42,
@@ -770,7 +770,7 @@ mod tests {
     }
 
     #[test]
-    fn test_serialize_null_helper() {
+    fn serialize_null_helper() {
         let result = serialize_null();
         assert_eq!(
             result,
@@ -825,19 +825,19 @@ mod tests {
     // ===== Deserialization Tests =====
 
     #[test]
-    fn test_parse_null() {
+    fn parse_null() {
         let result = parse_value(&json!({"v": "null"}), None);
         assert_eq!(result, Value::Null);
     }
 
     #[test]
-    fn test_parse_undefined() {
+    fn parse_undefined() {
         let result = parse_value(&json!({"v": "undefined"}), None);
         assert_eq!(result, Value::Null);
     }
 
     #[test]
-    fn test_parse_boolean() {
+    fn parse_boolean() {
         let result = parse_value(&json!({"b": true}), None);
         assert_eq!(result, json!(true));
 
@@ -846,7 +846,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_number() {
+    fn parse_number() {
         let result = parse_value(&json!({"n": 42}), None);
         assert_eq!(result.as_f64().unwrap(), 42.0);
 
@@ -855,7 +855,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_special_floats() {
+    fn parse_special_floats() {
         // Note: serde_json cannot represent special float values in JSON
         // They get converted to null. This documents the behavior.
 
@@ -878,7 +878,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_string() {
+    fn parse_string() {
         let result = parse_value(&json!({"s": "hello"}), None);
         assert_eq!(result, json!("hello"));
 
@@ -887,7 +887,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_date() {
+    fn parse_date() {
         let result = parse_value(&json!({"d": "2025-12-25T00:00:00.000Z"}), None);
         assert_eq!(result, json!("2025-12-25T00:00:00.000Z"));
 
@@ -896,7 +896,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_bigint() {
+    fn parse_bigint() {
         let result = parse_value(&json!({"bi": "12345678901234567890"}), None);
         assert_eq!(result, json!("12345678901234567890"));
 
@@ -905,7 +905,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_url() {
+    fn parse_url() {
         let result = parse_value(&json!({"u": "https://example.com"}), None);
         assert_eq!(result, json!("https://example.com"));
 
@@ -914,7 +914,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_error() {
+    fn parse_error() {
         let result = parse_value(
             &json!({
                 "e": {
@@ -939,7 +939,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_typed_array_ui8() {
+    fn parse_typed_array_ui8() {
         // Array [1, 2, 3, 4, 5]
         let values: Vec<u8> = vec![1, 2, 3, 4, 5];
         let base64_encoded = general_purpose::STANDARD.encode(&values);
@@ -953,7 +953,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_typed_array_ui8c() {
+    fn parse_typed_array_ui8c() {
         // ui8c (Uint8ClampedArray) should behave same as ui8
         let values: Vec<u8> = vec![1, 2, 3, 4, 5];
         let base64_encoded = general_purpose::STANDARD.encode(&values);
@@ -965,7 +965,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_typed_array_i8() {
+    fn parse_typed_array_i8() {
         // Array [-1, 127, -128, 0, 1]
         let values: Vec<i8> = vec![-1, 127, -128, 0, 1];
         let bytes: Vec<u8> = values.iter().map(|&v| v as u8).collect();
@@ -980,7 +980,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_typed_array_ui16() {
+    fn parse_typed_array_ui16() {
         // Uint16Array [1, 256, 65535]
         let values: Vec<u16> = vec![1, 256, 65535];
         let mut bytes = Vec::new();
@@ -998,7 +998,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_typed_array_i16() {
+    fn parse_typed_array_i16() {
         // Int16Array [1, -1, 32767, -32768]
         let values: Vec<i16> = vec![1, -1, 32767, -32768];
         let mut bytes = Vec::new();
@@ -1016,7 +1016,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_typed_array_ui32() {
+    fn parse_typed_array_ui32() {
         // Uint32Array [1, 256, 4294967295]
         let values: Vec<u32> = vec![1, 256, 4294967295];
         let mut bytes = Vec::new();
@@ -1034,7 +1034,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_typed_array_i32() {
+    fn parse_typed_array_i32() {
         // Int32Array [1, -1, 2147483647, -2147483648]
         let values: Vec<i32> = vec![1, -1, 2147483647, -2147483648];
         let mut bytes = Vec::new();
@@ -1052,7 +1052,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_typed_array_f32() {
+    fn parse_typed_array_f32() {
         // Float32Array [1.0, -1.0, 3.14]
         let values: Vec<f32> = vec![1.0, -1.0, PI as f32];
         let mut bytes = Vec::new();
@@ -1070,7 +1070,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_typed_array_f64() {
+    fn parse_typed_array_f64() {
         // Float64Array [1.0, -1.0, 3.141592653589793]
         let values: Vec<f64> = vec![1.0, -1.0, PI];
         let mut bytes = Vec::new();
@@ -1088,7 +1088,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_typed_array_empty() {
+    fn parse_typed_array_empty() {
         // Base64 encoded empty array
         let result = parse_value(&json!({"ta": {"b": "", "k": "ui8"}}), None);
         let arr = result.as_array().unwrap();
@@ -1096,14 +1096,14 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_typed_array_invalid_base64() {
+    fn parse_typed_array_invalid_base64() {
         // Invalid base64 should return null
         let result = parse_value(&json!({"ta": {"b": "not-valid-base64!", "k": "ui8"}}), None);
         assert!(result.is_null());
     }
 
     #[test]
-    fn test_parse_typed_array_unknown_kind() {
+    fn parse_typed_array_unknown_kind() {
         // Unknown kind should default to byte array
         let result = parse_value(&json!({"ta": {"b": "AQIDBAU=", "k": "unknown"}}), None);
         let arr = result.as_array().unwrap();
@@ -1112,7 +1112,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_typed_array_missing_fields() {
+    fn parse_typed_array_missing_fields() {
         // Missing "b" field
         let result = parse_value(&json!({"ta": {"k": "ui8"}}), None);
         assert!(result.is_null());
@@ -1123,7 +1123,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_circular_reference() {
+    fn parse_circular_reference() {
         // Test array with circular reference
         let mut refs = HashMap::new();
         refs.insert(5, json!([1, 2, 3]));
@@ -1135,7 +1135,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_array() {
+    fn parse_array() {
         let input = json!({
             "a": [
                 {"n": 1},
@@ -1156,7 +1156,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_object() {
+    fn parse_object() {
         let input = json!({
             "o": [
                 {"k": "name", "v": {"s": "John"}},
@@ -1174,7 +1174,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_nested_array() {
+    fn parse_nested_array() {
         let input = json!({
             "a": [
                 {"n": 1},
@@ -1206,7 +1206,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_nested_object() {
+    fn parse_nested_object() {
         let input = json!({
             "o": [
                 {
@@ -1229,7 +1229,7 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_result() {
+    fn parse_result_unwraps_the_value() {
         // Test the convenience wrapper
         let result = parse_result(&json!({"s": "hello"}));
         assert_eq!(result, json!("hello"));
@@ -1239,7 +1239,7 @@ mod tests {
     }
 
     #[test]
-    fn test_roundtrip_serialization() {
+    fn roundtrip_serialization() {
         // Test that we can serialize and deserialize values
         let original = json!({
             "name": "test",

@@ -6,7 +6,7 @@ use playwright_rs::protocol::Playwright;
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_query_methods() {
+async fn locator_query_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -46,7 +46,7 @@ async fn test_locator_query_methods() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_chaining_methods() {
+async fn locator_chaining_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -102,7 +102,7 @@ async fn test_locator_chaining_methods() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_state_methods() {
+async fn locator_state_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -182,7 +182,7 @@ async fn test_locator_state_methods() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_get_by_text() {
+async fn get_by_text() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -249,7 +249,7 @@ async fn test_get_by_text() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_get_by_locator_methods() {
+async fn get_by_locator_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -346,7 +346,7 @@ async fn test_get_by_locator_methods() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_get_by_role() {
+async fn get_by_role() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -454,7 +454,7 @@ async fn test_get_by_role() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_all_multiple_elements() {
+async fn locator_all_multiple_elements() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -483,7 +483,7 @@ async fn test_locator_all_multiple_elements() {
 }
 
 #[tokio::test]
-async fn test_locator_all_empty_selector() {
+async fn locator_all_empty_selector() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -509,7 +509,7 @@ async fn test_locator_all_empty_selector() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_error_includes_selector() {
+async fn locator_error_includes_selector() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -550,7 +550,7 @@ async fn test_locator_error_includes_selector() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_filter_has_text() {
+async fn locator_filter_has_text() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -581,7 +581,7 @@ async fn test_locator_filter_has_text() {
 }
 
 #[tokio::test]
-async fn test_locator_filter_has_not_text() {
+async fn locator_filter_has_not_text() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -603,7 +603,7 @@ async fn test_locator_filter_has_not_text() {
 }
 
 #[tokio::test]
-async fn test_locator_filter_has_child_locator() {
+async fn locator_filter_has_child_locator() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -625,7 +625,7 @@ async fn test_locator_filter_has_child_locator() {
 }
 
 #[tokio::test]
-async fn test_locator_filter_has_not_child_locator() {
+async fn locator_filter_has_not_child_locator() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -647,7 +647,7 @@ async fn test_locator_filter_has_not_child_locator() {
 }
 
 #[tokio::test]
-async fn test_locator_and() {
+async fn locator_and() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -672,7 +672,7 @@ async fn test_locator_and() {
 }
 
 #[tokio::test]
-async fn test_locator_or() {
+async fn locator_or() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -698,7 +698,7 @@ async fn test_locator_or() {
 }
 
 #[tokio::test]
-async fn test_locator_filter_chain() {
+async fn locator_filter_chain() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -728,7 +728,7 @@ async fn test_locator_filter_chain() {
 }
 
 #[tokio::test]
-async fn test_locator_filter_selector_composition() {
+async fn locator_filter_selector_composition() {
     // Unit-style test: verify the selector strings are composed correctly
     // This tests the internal selector building without a browser launch
     use playwright_rs::FilterOptions;
@@ -751,7 +751,7 @@ async fn test_locator_filter_selector_composition() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_cross_browser_smoke() {
+async fn cross_browser_smoke() {
     crate::common::init_tracing();
     // Smoke test to verify locators work in Firefox and WebKit
     // (Rust bindings use the same protocol layer for all browsers,
@@ -813,7 +813,7 @@ async fn test_cross_browser_smoke() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_focus_and_blur() {
+async fn locator_focus_and_blur() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -873,7 +873,7 @@ async fn test_locator_focus_and_blur() {
 /// plain CSS: a role locator and `nth()` used to fail as an invalid selector,
 /// because the selector went to `document.querySelectorAll`.
 #[tokio::test]
-async fn test_locator_is_focused_with_playwright_selectors() {
+async fn locator_is_focused_with_playwright_selectors() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -963,7 +963,7 @@ async fn is_focused_checks_the_first_of_several_matches() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_press_sequentially() {
+async fn locator_press_sequentially() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -990,7 +990,7 @@ async fn test_locator_press_sequentially() {
 }
 
 #[tokio::test]
-async fn test_locator_press_sequentially_with_delay() {
+async fn locator_press_sequentially_with_delay() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -1024,7 +1024,7 @@ async fn test_locator_press_sequentially_with_delay() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_all_inner_texts() {
+async fn locator_all_inner_texts() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -1055,7 +1055,7 @@ async fn test_locator_all_inner_texts() {
 }
 
 #[tokio::test]
-async fn test_locator_all_text_contents() {
+async fn locator_all_text_contents() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -1086,7 +1086,7 @@ async fn test_locator_all_text_contents() {
 }
 
 #[tokio::test]
-async fn test_locator_all_texts_empty_when_no_match() {
+async fn locator_all_texts_empty_when_no_match() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -1124,7 +1124,7 @@ async fn test_locator_all_texts_empty_when_no_match() {
 
 /// Test that dispatch_event fires a click event on a button and the handler runs.
 #[tokio::test]
-async fn test_locator_dispatch_event() {
+async fn locator_dispatch_event() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Navigate to a page with a button whose text changes on click
@@ -1162,7 +1162,7 @@ async fn test_locator_dispatch_event() {
 /// appropriate event subtype. For simpler verification, we test that eventInit properties
 /// like `bubbles` affect event propagation.
 #[tokio::test]
-async fn test_locator_dispatch_event_with_init() {
+async fn locator_dispatch_event_with_init() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Page listens for a mousemove event and records the clientX from eventInit
@@ -1202,7 +1202,7 @@ async fn test_locator_dispatch_event_with_init() {
 
 /// Test that bounding_box returns reasonable dimensions for a visible element.
 #[tokio::test]
-async fn test_locator_bounding_box() {
+async fn locator_bounding_box() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // A styled, visible div with known dimensions
@@ -1245,7 +1245,7 @@ async fn test_locator_bounding_box() {
 
 /// Test that bounding_box returns None for a hidden (display:none) element.
 #[tokio::test]
-async fn test_locator_bounding_box_hidden() {
+async fn locator_bounding_box_hidden() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.goto(
@@ -1335,7 +1335,7 @@ async fn a_locator_bounding_box_refuses_two_matches() {
 
 /// Test that scroll_into_view_if_needed scrolls an off-screen element into view.
 #[tokio::test]
-async fn test_locator_scroll_into_view_if_needed() {
+async fn locator_scroll_into_view_if_needed() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Create a page taller than the viewport with a target element far below
@@ -1470,7 +1470,7 @@ async fn a_locator_scroll_into_view_refuses_two_matches() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_tap() {
+async fn locator_tap() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await
@@ -1520,7 +1520,7 @@ async fn test_locator_tap() {
 }
 
 #[tokio::test]
-async fn test_locator_tap_with_options() {
+async fn locator_tap_with_options() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await
@@ -1563,7 +1563,7 @@ async fn test_locator_tap_with_options() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_evaluate() {
+async fn locator_evaluate() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -1584,7 +1584,7 @@ async fn test_locator_evaluate() {
 }
 
 #[tokio::test]
-async fn test_locator_evaluate_with_arg() {
+async fn locator_evaluate_with_arg() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -1605,7 +1605,7 @@ async fn test_locator_evaluate_with_arg() {
 }
 
 #[tokio::test]
-async fn test_locator_evaluate_returns_number() {
+async fn locator_evaluate_returns_number() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.goto(
@@ -1632,7 +1632,7 @@ async fn test_locator_evaluate_returns_number() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_evaluate_all() {
+async fn locator_evaluate_all() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -1654,7 +1654,7 @@ async fn test_locator_evaluate_all() {
 }
 
 #[tokio::test]
-async fn test_locator_evaluate_all_with_arg() {
+async fn locator_evaluate_all_with_arg() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.goto(
@@ -1680,7 +1680,7 @@ async fn test_locator_evaluate_all_with_arg() {
 }
 
 #[tokio::test]
-async fn test_locator_evaluate_all_returns_count() {
+async fn locator_evaluate_all_returns_count() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.goto(
@@ -1706,7 +1706,7 @@ async fn test_locator_evaluate_all_returns_count() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_drag_to() {
+async fn locator_drag_to() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -1740,7 +1740,7 @@ async fn test_locator_drag_to() {
 }
 
 #[tokio::test]
-async fn test_locator_drop_data_and_file() {
+async fn locator_drop_data_and_file() {
     use playwright_rs::{DropOptions, FilePayload};
 
     let server = TestServer::start().await;
@@ -1783,7 +1783,7 @@ async fn test_locator_drop_data_and_file() {
 }
 
 #[tokio::test]
-async fn test_locator_drag_to_with_options() {
+async fn locator_drag_to_with_options() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -1827,7 +1827,7 @@ async fn test_locator_drag_to_with_options() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_page_drag_and_drop() {
+async fn page_drag_and_drop() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -1860,7 +1860,7 @@ async fn test_page_drag_and_drop() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_locator_wait_for_visible() {
+async fn locator_wait_for_visible() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -1900,7 +1900,7 @@ async fn test_locator_wait_for_visible() {
 }
 
 #[tokio::test]
-async fn test_locator_wait_for_hidden() {
+async fn locator_wait_for_hidden() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -1940,7 +1940,7 @@ async fn test_locator_wait_for_hidden() {
 }
 
 #[tokio::test]
-async fn test_locator_wait_for_attached() {
+async fn locator_wait_for_attached() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -1978,7 +1978,7 @@ async fn test_locator_wait_for_attached() {
 }
 
 #[tokio::test]
-async fn test_locator_wait_for_detached() {
+async fn locator_wait_for_detached() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -2016,7 +2016,7 @@ async fn test_locator_wait_for_detached() {
 }
 
 #[tokio::test]
-async fn test_locator_wait_for_default_state() {
+async fn locator_wait_for_default_state() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -2047,7 +2047,7 @@ async fn test_locator_wait_for_default_state() {
 ///
 /// See: <https://playwright.dev/docs/api/class-locator#locator-page>
 #[tokio::test]
-async fn test_locator_page_property() {
+async fn locator_page_property() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -2077,7 +2077,7 @@ async fn test_locator_page_property() {
 }
 
 #[tokio::test]
-async fn test_locator_aria_snapshot() {
+async fn locator_aria_snapshot() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content("<h1>Hello</h1><button>Click me</button>", None)
@@ -2101,7 +2101,7 @@ async fn test_locator_aria_snapshot() {
 }
 
 #[tokio::test]
-async fn test_locator_describe() {
+async fn locator_describe() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content("<button>Submit</button>", None)
@@ -2115,7 +2115,7 @@ async fn test_locator_describe() {
 }
 
 #[tokio::test]
-async fn test_locator_highlight() {
+async fn locator_highlight() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content("<h1>Highlight me</h1>", None)
@@ -2131,7 +2131,7 @@ async fn test_locator_highlight() {
 }
 
 #[tokio::test]
-async fn test_locator_content_frame() {
+async fn locator_content_frame() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content(
@@ -2153,7 +2153,7 @@ async fn test_locator_content_frame() {
 }
 
 #[tokio::test]
-async fn test_locator_normalize_returns_robust_selector() {
+async fn locator_normalize_returns_robust_selector() {
     // Locator::normalize() resolves a possibly-fragile selector to a
     // best-practices canonical form. We can't assert the exact resolved
     // selector (the algorithm is server-side and may evolve), but we can

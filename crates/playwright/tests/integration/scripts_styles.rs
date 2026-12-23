@@ -2,7 +2,7 @@ use crate::test_server::TestServer;
 use playwright_rs::protocol::{AddStyleTagOptions, Playwright};
 
 #[tokio::test]
-async fn test_add_init_script_on_context() {
+async fn add_init_script_on_context() {
     let server = TestServer::start().await;
     let (_pw, browser, context) = crate::common::setup_context().await;
 
@@ -53,7 +53,7 @@ async fn test_add_init_script_on_context() {
 }
 
 #[tokio::test]
-async fn test_add_init_script_multiple_pages() {
+async fn add_init_script_multiple_pages() {
     let server = TestServer::start().await;
     let (_pw, browser, context) = crate::common::setup_context().await;
 
@@ -126,7 +126,7 @@ async fn test_add_init_script_multiple_pages() {
 }
 
 #[tokio::test]
-async fn test_add_init_script_on_page() {
+async fn add_init_script_on_page() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -170,7 +170,7 @@ async fn test_add_init_script_on_page() {
 }
 
 #[tokio::test]
-async fn test_add_init_script_chromium() {
+async fn add_init_script_chromium() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -201,7 +201,7 @@ async fn test_add_init_script_chromium() {
 
 #[tokio::test]
 #[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn test_add_init_script_firefox() {
+async fn add_init_script_firefox() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -243,7 +243,7 @@ async fn test_add_init_script_firefox() {
 
 #[tokio::test]
 #[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn test_add_init_script_webkit() {
+async fn add_init_script_webkit() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -284,7 +284,7 @@ async fn test_add_init_script_webkit() {
 }
 
 #[tokio::test]
-async fn test_add_style_tag_with_content() {
+async fn add_style_tag_with_content() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -328,7 +328,7 @@ async fn test_add_style_tag_with_content() {
 }
 
 #[tokio::test]
-async fn test_add_style_tag_multiple_styles() {
+async fn add_style_tag_multiple_styles() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -397,7 +397,7 @@ async fn test_add_style_tag_multiple_styles() {
 }
 
 #[tokio::test]
-async fn test_add_style_tag_after_navigation() {
+async fn add_style_tag_after_navigation() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -452,7 +452,7 @@ async fn test_add_style_tag_after_navigation() {
 }
 
 #[tokio::test]
-async fn test_add_style_tag_error_no_options() {
+async fn add_style_tag_error_no_options() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Try to add style tag with no content, url, or path
@@ -475,7 +475,7 @@ async fn test_add_style_tag_error_no_options() {
 }
 
 #[tokio::test]
-async fn test_add_style_tag_chromium() {
+async fn add_style_tag_chromium() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -510,7 +510,7 @@ async fn test_add_style_tag_chromium() {
 
 #[tokio::test]
 #[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn test_add_style_tag_firefox() {
+async fn add_style_tag_firefox() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -558,7 +558,7 @@ async fn test_add_style_tag_firefox() {
 
 #[tokio::test]
 #[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn test_add_style_tag_webkit() {
+async fn add_style_tag_webkit() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()

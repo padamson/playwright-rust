@@ -18,7 +18,7 @@ async fn notified_or_timeout(notify: &Notify, ms: u64, what: &str) {
 
 /// Verify security_details (None for HTTP), server_addr, and finished on a single response.
 #[tokio::test]
-async fn test_response_server_info() -> Result<(), Box<dyn std::error::Error>> {
+async fn response_server_info() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -56,7 +56,7 @@ async fn test_response_server_info() -> Result<(), Box<dyn std::error::Error>> {
 /// Verify redirect chain: request A redirects to request B.
 /// B.redirected_from should be A, and A.redirected_to should be B.
 #[tokio::test]
-async fn test_request_redirect_chain() -> Result<(), Box<dyn std::error::Error>> {
+async fn request_redirect_chain() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -98,7 +98,7 @@ async fn test_request_redirect_chain() -> Result<(), Box<dyn std::error::Error>>
 
 /// Verify request.response() and request.sizes() on a finished request.
 #[tokio::test]
-async fn test_request_response_and_sizes() -> Result<(), Box<dyn std::error::Error>> {
+async fn request_response_and_sizes() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 

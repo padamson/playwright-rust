@@ -248,7 +248,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_mouse_button_serialization() {
+    fn mouse_button_serialization() {
         assert_eq!(
             serde_json::to_string(&MouseButton::Left).unwrap(),
             "\"left\""
@@ -264,7 +264,7 @@ mod tests {
     }
 
     #[test]
-    fn test_keyboard_modifier_serialization() {
+    fn keyboard_modifier_serialization() {
         assert_eq!(
             serde_json::to_string(&KeyboardModifier::Alt).unwrap(),
             "\"Alt\""
@@ -288,7 +288,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_button() {
+    fn builder_button() {
         let options = ClickOptions::builder().button(MouseButton::Right).build();
 
         let json = options.to_json();
@@ -296,7 +296,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_click_count() {
+    fn builder_click_count() {
         let options = ClickOptions::builder().click_count(2).build();
 
         let json = options.to_json();
@@ -304,7 +304,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_delay() {
+    fn builder_delay() {
         let options = ClickOptions::builder().delay(100.0).build();
 
         let json = options.to_json();
@@ -312,7 +312,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_force() {
+    fn builder_force() {
         let options = ClickOptions::builder().force(true).build();
 
         let json = options.to_json();
@@ -320,7 +320,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_modifiers() {
+    fn builder_modifiers() {
         let options = ClickOptions::builder()
             .modifiers(vec![KeyboardModifier::Shift, KeyboardModifier::Control])
             .build();
@@ -330,7 +330,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_position() {
+    fn builder_position() {
         let position = Position { x: 10.0, y: 20.0 };
         let options = ClickOptions::builder().position(position).build();
 
@@ -340,7 +340,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_timeout() {
+    fn builder_timeout() {
         let options = ClickOptions::builder().timeout(5000.0).build();
 
         let json = options.to_json();
@@ -348,7 +348,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_trial() {
+    fn builder_trial() {
         let options = ClickOptions::builder().trial(true).build();
 
         let json = options.to_json();
@@ -356,7 +356,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_multiple_options() {
+    fn builder_multiple_options() {
         let options = ClickOptions::builder()
             .button(MouseButton::Right)
             .modifiers(vec![KeyboardModifier::Shift])

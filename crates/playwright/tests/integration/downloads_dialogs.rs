@@ -25,7 +25,7 @@ async fn notified_or_timeout(notify: &Notify, ms: u64, what: &str) {
 /// 2. Download object provides URL and suggested filename
 /// 3. Download can be saved to disk
 #[tokio::test]
-async fn test_download_methods() -> Result<(), Box<dyn std::error::Error>> {
+async fn download_methods() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Test 1: Basic download event handling
@@ -143,7 +143,7 @@ async fn test_download_methods() -> Result<(), Box<dyn std::error::Error>> {
 /// 3. Dialog message is captured
 /// 4. Dialog can be accepted
 #[tokio::test]
-async fn test_dialog_alert_methods() -> Result<(), Box<dyn std::error::Error>> {
+async fn dialog_alert_methods() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let dialog_info = Arc::new(Mutex::new(None));
@@ -208,7 +208,7 @@ async fn test_dialog_alert_methods() -> Result<(), Box<dyn std::error::Error>> {
 /// 3. Dialog can be accepted (returns true)
 /// 4. Dialog can be dismissed (returns false)
 #[tokio::test]
-async fn test_dialog_confirm_methods() -> Result<(), Box<dyn std::error::Error>> {
+async fn dialog_confirm_methods() -> Result<(), Box<dyn std::error::Error>> {
     let (pw, browser1, page1) = crate::common::setup().await;
 
     let dialog_info = Arc::new(Mutex::new(None));
@@ -318,7 +318,7 @@ async fn test_dialog_confirm_methods() -> Result<(), Box<dyn std::error::Error>>
 /// 4. Custom input can be provided (returns input text)
 /// 5. Prompt can be dismissed (returns null)
 #[tokio::test]
-async fn test_dialog_prompt_methods() -> Result<(), Box<dyn std::error::Error>> {
+async fn dialog_prompt_methods() -> Result<(), Box<dyn std::error::Error>> {
     let (pw, browser1, page1) = crate::common::setup().await;
 
     let dialog_data = Arc::new(Mutex::new(None));
@@ -433,7 +433,7 @@ async fn test_dialog_prompt_methods() -> Result<(), Box<dyn std::error::Error>> 
 ///  so we don't need exhaustive cross-browser testing for each method)
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_cross_browser_smoke() -> Result<(), Box<dyn std::error::Error>> {
+async fn cross_browser_smoke() -> Result<(), Box<dyn std::error::Error>> {
     crate::common::init_tracing();
     let playwright = Playwright::launch().await?;
 

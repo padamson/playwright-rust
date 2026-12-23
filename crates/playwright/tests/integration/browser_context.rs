@@ -4,7 +4,7 @@ use playwright_rs::protocol::{
 use std::env;
 
 #[tokio::test]
-async fn test_new_context() {
+async fn new_context() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     tracing::info!("✓ Context created");
@@ -14,7 +14,7 @@ async fn test_new_context() {
 }
 
 #[tokio::test]
-async fn test_multiple_contexts() {
+async fn multiple_contexts() {
     let (_pw, browser, context1) = crate::common::setup_context().await;
 
     // Create a second context
@@ -32,7 +32,7 @@ async fn test_multiple_contexts() {
 }
 
 #[tokio::test]
-async fn test_context_with_viewport() {
+async fn context_with_viewport() {
     crate::common::init_tracing();
     // Test creating context with custom viewport
     let playwright = Playwright::launch()
@@ -76,7 +76,7 @@ async fn test_context_with_viewport() {
 }
 
 #[tokio::test]
-async fn test_context_with_user_agent() {
+async fn context_with_user_agent() {
     crate::common::init_tracing();
     // Test creating context with custom user agent
     let playwright = Playwright::launch()
@@ -112,7 +112,7 @@ async fn test_context_with_user_agent() {
 }
 
 #[tokio::test]
-async fn test_context_with_locale() {
+async fn context_with_locale() {
     crate::common::init_tracing();
     // Test creating context with custom locale
     let playwright = Playwright::launch()
@@ -147,7 +147,7 @@ async fn test_context_with_locale() {
 }
 
 #[tokio::test]
-async fn test_context_with_timezone() {
+async fn context_with_timezone() {
     crate::common::init_tracing();
     // Test creating context with custom timezone
     let playwright = Playwright::launch()
@@ -182,7 +182,7 @@ async fn test_context_with_timezone() {
 }
 
 #[tokio::test]
-async fn test_context_with_geolocation() {
+async fn context_with_geolocation() {
     crate::common::init_tracing();
     // Test creating context with geolocation
     let playwright = Playwright::launch()
@@ -224,7 +224,7 @@ async fn test_context_with_geolocation() {
 }
 
 #[tokio::test]
-async fn test_context_offline_mode() {
+async fn context_offline_mode() {
     crate::common::init_tracing();
     // Test creating context in offline mode
     let playwright = Playwright::launch()
@@ -254,7 +254,7 @@ async fn test_context_offline_mode() {
 }
 
 #[tokio::test]
-async fn test_context_combined_options() {
+async fn context_combined_options() {
     crate::common::init_tracing();
     // Test creating context with multiple options combined
     let playwright = Playwright::launch()
@@ -310,7 +310,7 @@ async fn test_context_combined_options() {
 }
 
 #[tokio::test]
-async fn test_context_no_viewport() {
+async fn context_no_viewport() {
     crate::common::init_tracing();
     // Test creating context with no viewport (null viewport)
     let playwright = Playwright::launch()
@@ -348,7 +348,7 @@ async fn test_context_no_viewport() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_context_cross_browser_options() {
+async fn context_cross_browser_options() {
     crate::common::init_tracing();
     // Verify context options work across Chromium, Firefox, and WebKit
     let playwright = Playwright::launch()
@@ -398,7 +398,7 @@ async fn test_context_cross_browser_options() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_context_with_storage_state_inline() {
+async fn context_with_storage_state_inline() {
     use playwright_rs::protocol::{Cookie, LocalStorageItem, Origin, StorageState};
     crate::common::init_tracing();
 
@@ -462,7 +462,7 @@ async fn test_context_with_storage_state_inline() {
 }
 
 #[tokio::test]
-async fn test_context_with_storage_state_from_file() {
+async fn context_with_storage_state_from_file() {
     crate::common::init_tracing();
 
     // Test creating context with storage state from file
@@ -542,7 +542,7 @@ async fn test_context_with_storage_state_from_file() {
 }
 
 #[tokio::test]
-async fn test_context_storage_state_invalid_file() {
+async fn context_storage_state_invalid_file() {
     crate::common::init_tracing();
 
     // Test that invalid storage state file path returns error
@@ -572,7 +572,7 @@ async fn test_context_storage_state_invalid_file() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_context_storage_state_cross_browser() {
+async fn context_storage_state_cross_browser() {
     use playwright_rs::protocol::{Cookie, LocalStorageItem, Origin, StorageState};
     crate::common::init_tracing();
 
@@ -645,7 +645,7 @@ async fn test_context_storage_state_cross_browser() {
 }
 
 #[tokio::test]
-async fn test_context_storage_state_empty() {
+async fn context_storage_state_empty() {
     use playwright_rs::protocol::StorageState;
     crate::common::init_tracing();
 
@@ -692,7 +692,7 @@ async fn test_context_storage_state_empty() {
 // - Cross-browser compatibility
 
 #[tokio::test]
-async fn test_context_pages_empty_initially() {
+async fn context_pages_empty_initially() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Initially, context should have no pages
@@ -704,7 +704,7 @@ async fn test_context_pages_empty_initially() {
 }
 
 #[tokio::test]
-async fn test_context_pages_includes_new_page() {
+async fn context_pages_includes_new_page() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Create a page
@@ -729,7 +729,7 @@ async fn test_context_pages_includes_new_page() {
 }
 
 #[tokio::test]
-async fn test_context_pages_includes_initial_app_mode_page() {
+async fn context_pages_includes_initial_app_mode_page() {
     let playwright = Playwright::launch().await.unwrap();
     let chromium = playwright.chromium();
 
@@ -778,7 +778,7 @@ async fn test_context_pages_includes_initial_app_mode_page() {
 }
 
 #[tokio::test]
-async fn test_context_browser_returns_browser_for_regular_context() {
+async fn context_browser_returns_browser_for_regular_context() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Regular context should return the browser
@@ -798,7 +798,7 @@ async fn test_context_browser_returns_browser_for_regular_context() {
 }
 
 #[tokio::test]
-async fn test_context_browser_returns_browser_for_persistent_context() {
+async fn context_browser_returns_browser_for_persistent_context() {
     let playwright = Playwright::launch().await.unwrap();
     let chromium = playwright.chromium();
 
@@ -845,7 +845,7 @@ async fn test_context_browser_returns_browser_for_persistent_context() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_context_pages_cross_browser() {
+async fn context_pages_cross_browser() {
     let playwright = Playwright::launch().await.unwrap();
 
     // Test on all three browsers
@@ -878,7 +878,7 @@ async fn test_context_pages_cross_browser() {
 }
 
 #[tokio::test]
-async fn test_browser_context_is_closed() {
+async fn browser_context_is_closed() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     assert!(
         !context.is_closed(),
@@ -912,21 +912,21 @@ async fn assert_context_browser(browser_type: &BrowserType, name: &str) {
 }
 
 #[tokio::test]
-async fn test_context_browser_chromium() {
+async fn context_browser_chromium() {
     let pw = Playwright::launch().await.unwrap();
     assert_context_browser(pw.chromium(), "chromium").await;
 }
 
 #[tokio::test]
 #[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn test_context_browser_firefox() {
+async fn context_browser_firefox() {
     let pw = Playwright::launch().await.unwrap();
     assert_context_browser(pw.firefox(), "firefox").await;
 }
 
 #[tokio::test]
 #[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn test_context_browser_webkit() {
+async fn context_browser_webkit() {
     let pw = Playwright::launch().await.unwrap();
     assert_context_browser(pw.webkit(), "webkit").await;
 }

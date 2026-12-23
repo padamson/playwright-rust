@@ -3,7 +3,7 @@ use playwright_rs::protocol::Playwright;
 use playwright_rs::protocol::screenshot::{ScreenshotClip, ScreenshotOptions, ScreenshotType};
 
 #[tokio::test]
-async fn test_page_screenshot_returns_bytes() {
+async fn page_screenshot_returns_bytes() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -26,7 +26,7 @@ async fn test_page_screenshot_returns_bytes() {
 }
 
 #[tokio::test]
-async fn test_page_screenshot_saves_to_file() {
+async fn page_screenshot_saves_to_file() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -59,7 +59,7 @@ async fn test_page_screenshot_saves_to_file() {
 }
 
 #[tokio::test]
-async fn test_page_screenshot_full_page() {
+async fn page_screenshot_full_page() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -83,7 +83,7 @@ async fn test_page_screenshot_full_page() {
 }
 
 #[tokio::test]
-async fn test_locator_screenshot() {
+async fn locator_screenshot() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -110,7 +110,7 @@ async fn test_locator_screenshot() {
 
 #[tokio::test]
 #[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn test_screenshot_firefox() {
+async fn screenshot_firefox() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -141,7 +141,7 @@ async fn test_screenshot_firefox() {
 
 #[tokio::test]
 #[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn test_screenshot_webkit() {
+async fn screenshot_webkit() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -171,7 +171,7 @@ async fn test_screenshot_webkit() {
 }
 
 #[tokio::test]
-async fn test_screenshot_all_page_options() {
+async fn screenshot_all_page_options() {
     // Combined test: All page screenshot options in one browser session
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
@@ -265,7 +265,7 @@ async fn test_screenshot_all_page_options() {
 }
 
 #[tokio::test]
-async fn test_screenshot_element_and_locator_with_options() {
+async fn screenshot_element_and_locator_with_options() {
     // Combined test: Element and locator screenshots with options
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
@@ -311,7 +311,7 @@ async fn test_screenshot_element_and_locator_with_options() {
 
 #[tokio::test]
 #[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn test_screenshot_options_firefox() {
+async fn screenshot_options_firefox() {
     crate::common::init_tracing();
     // Cross-browser test: Firefox
     let server = TestServer::start().await;
@@ -346,7 +346,7 @@ async fn test_screenshot_options_firefox() {
 
 #[tokio::test]
 #[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn test_screenshot_options_webkit() {
+async fn screenshot_options_webkit() {
     crate::common::init_tracing();
     // Cross-browser test: WebKit
     let server = TestServer::start().await;
@@ -380,7 +380,7 @@ async fn test_screenshot_options_webkit() {
 }
 
 #[tokio::test]
-async fn test_screenshot_new_options_accepted() {
+async fn screenshot_new_options_accepted() {
     use playwright_rs::protocol::screenshot::{Animations, Caret, Scale};
 
     let server = TestServer::start().await;
@@ -412,7 +412,7 @@ async fn test_screenshot_new_options_accepted() {
 }
 
 #[tokio::test]
-async fn test_screenshot_mask_accepted() {
+async fn screenshot_mask_accepted() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 

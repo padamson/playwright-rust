@@ -2,7 +2,7 @@ use crate::test_server::TestServer;
 use playwright_rs::{CredentialsCreateOptions, CredentialsGetOptions, StorageStateOptions};
 
 #[tokio::test]
-async fn test_virtual_credentials_crud() {
+async fn virtual_credentials_crud() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     let creds = context.credentials();

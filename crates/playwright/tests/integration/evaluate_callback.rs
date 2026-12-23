@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 #[tokio::test]
-async fn test_evaluate_with_callback_round_trips_through_rust() {
+async fn evaluate_with_callback_round_trips_through_rust() {
     let (_pw, browser, page) = crate::common::setup().await;
     page.set_content("<div>cb</div>", None)
         .await
@@ -24,7 +24,7 @@ async fn test_evaluate_with_callback_round_trips_through_rust() {
 }
 
 #[tokio::test]
-async fn test_evaluate_with_callback_is_not_installed_on_window() {
+async fn evaluate_with_callback_is_not_installed_on_window() {
     let (_pw, browser, page) = crate::common::setup().await;
     page.set_content("<div>cb</div>", None)
         .await
@@ -58,7 +58,7 @@ async fn test_evaluate_with_callback_is_not_installed_on_window() {
 }
 
 #[tokio::test]
-async fn test_evaluate_with_callback_survives_for_later_calls() {
+async fn evaluate_with_callback_survives_for_later_calls() {
     let (_pw, browser, page) = crate::common::setup().await;
     page.set_content("<div>cb</div>", None)
         .await

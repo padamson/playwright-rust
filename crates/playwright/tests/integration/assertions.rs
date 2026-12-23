@@ -62,7 +62,7 @@ fn text_input(id: &str, focus_after_ms: Option<u32>) -> String {
 // ============================================================================
 
 #[tokio::test]
-async fn test_to_be_visible_assertions() {
+async fn to_be_visible_assertions() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -119,7 +119,7 @@ async fn test_to_be_visible_assertions() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_to_be_hidden_assertions() {
+async fn to_be_hidden_assertions() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -171,7 +171,7 @@ async fn test_to_be_hidden_assertions() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_cross_browser_smoke() {
+async fn cross_browser_smoke() {
     crate::common::init_tracing();
     // Smoke test to verify assertions work in Firefox and WebKit
     // (Rust bindings use the same protocol layer for all browsers,
@@ -381,7 +381,7 @@ async fn to_be_checked_retries_until_the_checkbox_is_checked() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_editable_assertions() {
+async fn editable_assertions() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -537,7 +537,7 @@ async fn to_be_focused_is_strict_when_several_elements_match() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_state_assertions_cross_browser_smoke() {
+async fn state_assertions_cross_browser_smoke() {
     // Smoke test to verify assertions work in Firefox and WebKit
     // (Rust bindings use the same protocol layer for all browsers,
     //  so we don't need exhaustive cross-browser testing for each assertion)
@@ -597,7 +597,7 @@ async fn test_state_assertions_cross_browser_smoke() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_to_have_text_assertions() {
+async fn to_have_text_assertions() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -768,7 +768,7 @@ async fn a_negated_text_assertion_fails_on_the_normalized_text() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_to_contain_text_assertions() {
+async fn to_contain_text_assertions() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -805,7 +805,7 @@ async fn test_to_contain_text_assertions() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_to_have_value_assertions() {
+async fn to_have_value_assertions() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -931,7 +931,7 @@ async fn a_state_the_element_cannot_hold_fails_without_waiting() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_to_have_attribute_assertions() {
+async fn to_have_attribute_assertions() {
     let (_pw, browser, page) = link_page().await;
 
     let link = page.locator("#link");
@@ -1056,7 +1056,7 @@ async fn a_page_closed_during_an_assertion_is_no_assertion_failure() {
 }
 
 #[tokio::test]
-async fn test_to_have_class_assertions() {
+async fn to_have_class_assertions() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.goto(
@@ -1119,7 +1119,7 @@ async fn a_missing_class_attribute_reads_as_empty() {
 }
 
 #[tokio::test]
-async fn test_to_have_css_assertions() {
+async fn to_have_css_assertions() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.goto(
@@ -1156,7 +1156,7 @@ async fn test_to_have_css_assertions() {
 }
 
 #[tokio::test]
-async fn test_to_have_count_assertions() {
+async fn to_have_count_assertions() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.goto(
@@ -1210,7 +1210,7 @@ async fn test_to_have_count_assertions() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_text_assertions_cross_browser_smoke() {
+async fn text_assertions_cross_browser_smoke() {
     // Smoke test to verify assertions work in Firefox and WebKit
     // (Rust bindings use the same protocol layer for all browsers,
     //  so we don't need exhaustive cross-browser testing for each assertion)
@@ -1277,7 +1277,7 @@ async fn test_text_assertions_cross_browser_smoke() {
 
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
-async fn test_to_have_screenshot_creates_baseline() {
+async fn to_have_screenshot_creates_baseline() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content(
@@ -1309,7 +1309,7 @@ async fn test_to_have_screenshot_creates_baseline() {
 
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
-async fn test_to_have_screenshot_matches_baseline() {
+async fn to_have_screenshot_matches_baseline() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content(
@@ -1343,7 +1343,7 @@ async fn test_to_have_screenshot_matches_baseline() {
 
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
-async fn test_to_have_screenshot_detects_difference() {
+async fn to_have_screenshot_detects_difference() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Create baseline with blue background
@@ -1391,7 +1391,7 @@ async fn test_to_have_screenshot_detects_difference() {
 
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
-async fn test_to_have_screenshot_max_diff_pixels() {
+async fn to_have_screenshot_max_diff_pixels() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Create baseline
@@ -1432,7 +1432,7 @@ async fn test_to_have_screenshot_max_diff_pixels() {
 
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
-async fn test_to_have_screenshot_update_snapshots() {
+async fn to_have_screenshot_update_snapshots() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Create baseline with blue
@@ -1477,7 +1477,7 @@ async fn test_to_have_screenshot_update_snapshots() {
 
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
-async fn test_to_have_screenshot_animations_disabled() {
+async fn to_have_screenshot_animations_disabled() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Page with CSS animation
@@ -1519,7 +1519,7 @@ async fn test_to_have_screenshot_animations_disabled() {
 
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
-async fn test_expect_page_to_have_screenshot() {
+async fn expect_page_to_have_screenshot() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content(
@@ -1552,7 +1552,7 @@ async fn test_expect_page_to_have_screenshot() {
 }
 
 #[tokio::test]
-async fn test_to_have_css_pseudo() {
+async fn to_have_css_pseudo() {
     let (_pw, browser, page) = crate::common::setup().await;
     page.set_content(
         "<style>#x::before { content: 'x'; color: rgb(1, 2, 3); }</style><div id='x'>d</div>",
@@ -1581,7 +1581,7 @@ async fn test_to_have_css_pseudo() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_to_have_css_pseudo_bare_name_in_firefox_and_webkit() {
+async fn to_have_css_pseudo_bare_name_in_firefox_and_webkit() {
     let playwright = Playwright::launch()
         .await
         .expect("Failed to launch Playwright");

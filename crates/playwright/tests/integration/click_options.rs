@@ -3,7 +3,7 @@ use playwright_rs::protocol::Playwright;
 use playwright_rs::protocol::click::{ClickOptions, KeyboardModifier, MouseButton, Position};
 
 #[tokio::test]
-async fn test_click_with_button_options() {
+async fn click_with_button_options() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -62,7 +62,7 @@ async fn test_click_with_button_options() {
 }
 
 #[tokio::test]
-async fn test_click_with_modifiers() {
+async fn click_with_modifiers() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -92,7 +92,7 @@ async fn test_click_with_modifiers() {
 }
 
 #[tokio::test]
-async fn test_click_with_position() {
+async fn click_with_position() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -122,7 +122,7 @@ async fn test_click_with_position() {
 }
 
 #[tokio::test]
-async fn test_click_with_force() {
+async fn click_with_force() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -148,7 +148,7 @@ async fn test_click_with_force() {
 }
 
 #[tokio::test]
-async fn test_click_with_trial() {
+async fn click_with_trial() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -177,7 +177,7 @@ async fn test_click_with_trial() {
 }
 
 #[tokio::test]
-async fn test_dblclick_with_options() {
+async fn dblclick_with_options() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -202,7 +202,7 @@ async fn test_dblclick_with_options() {
 
 #[tokio::test]
 #[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn test_click_options_firefox() {
+async fn click_options_firefox() {
     crate::common::init_tracing();
     // Cross-browser test: Firefox
     let server = TestServer::start().await;
@@ -240,7 +240,7 @@ async fn test_click_options_firefox() {
 
 #[tokio::test]
 #[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn test_click_options_webkit() {
+async fn click_options_webkit() {
     crate::common::init_tracing();
     // Cross-browser test: WebKit
     let server = TestServer::start().await;

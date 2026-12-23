@@ -5,7 +5,7 @@ use std::sync::Arc;
 use tokio::sync::Notify;
 
 #[tokio::test]
-async fn test_websocket_url() {
+async fn websocket_url() {
     let (_pw, browser, page) = common::setup().await;
     let server = TestServer::start().await;
 
@@ -21,7 +21,7 @@ async fn test_websocket_url() {
 }
 
 #[tokio::test]
-async fn test_websocket_is_closed() {
+async fn websocket_is_closed() {
     let (_pw, browser, page) = common::setup().await;
     let server = TestServer::start().await;
 
@@ -82,7 +82,7 @@ async fn expect_frame_received_resolves_with_the_frame_the_server_sent() {
 }
 
 #[tokio::test]
-async fn test_websocket_expect_close() {
+async fn websocket_expect_close() {
     let (_pw, browser, page) = common::setup().await;
     let server = TestServer::start().await;
 
@@ -114,7 +114,7 @@ async fn test_websocket_expect_close() {
 }
 
 #[tokio::test]
-async fn test_page_route_web_socket() {
+async fn page_route_web_socket() {
     let (_pw, browser, page) = common::setup().await;
     let server = TestServer::start().await;
 
@@ -164,7 +164,7 @@ async fn test_page_route_web_socket() {
 }
 
 #[tokio::test]
-async fn test_page_route_web_socket_mock_replies_without_a_server() {
+async fn page_route_web_socket_mock_replies_without_a_server() {
     let (_pw, browser, page) = common::setup().await;
     let server = TestServer::start().await;
     let ws_url = server.url().replace("http://", "ws://") + "/ws";
@@ -186,7 +186,7 @@ async fn test_page_route_web_socket_mock_replies_without_a_server() {
 }
 
 #[tokio::test]
-async fn test_context_route_web_socket() {
+async fn context_route_web_socket() {
     let (_pw, browser, context) = common::setup_context().await;
     let server = TestServer::start().await;
     let page = context.new_page().await.unwrap();

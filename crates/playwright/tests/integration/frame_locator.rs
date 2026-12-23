@@ -6,7 +6,7 @@ use crate::test_server::TestServer;
 
 /// Basic FrameLocator: click a button inside an iframe
 #[tokio::test]
-async fn test_frame_locator_click_button() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_locator_click_button() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -28,7 +28,7 @@ async fn test_frame_locator_click_button() -> Result<(), Box<dyn std::error::Err
 
 /// FrameLocator reads text from inside iframe
 #[tokio::test]
-async fn test_frame_locator_text_content() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_locator_text_content() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -50,7 +50,7 @@ async fn test_frame_locator_text_content() -> Result<(), Box<dyn std::error::Err
 
 /// get_by_text inside iframe
 #[tokio::test]
-async fn test_frame_locator_get_by_text() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_locator_get_by_text() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -69,7 +69,7 @@ async fn test_frame_locator_get_by_text() -> Result<(), Box<dyn std::error::Erro
 
 /// get_by_label inside iframe
 #[tokio::test]
-async fn test_frame_locator_get_by_label() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_locator_get_by_label() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -89,7 +89,7 @@ async fn test_frame_locator_get_by_label() -> Result<(), Box<dyn std::error::Err
 
 /// get_by_test_id inside iframe
 #[tokio::test]
-async fn test_frame_locator_get_by_test_id() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_locator_get_by_test_id() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -112,7 +112,7 @@ async fn test_frame_locator_get_by_test_id() -> Result<(), Box<dyn std::error::E
 
 /// Nested frame_locator: iframe within iframe
 #[tokio::test]
-async fn test_frame_locator_nested() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_locator_nested() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -135,7 +135,7 @@ async fn test_frame_locator_nested() -> Result<(), Box<dyn std::error::Error>> {
 
 /// owner() returns a Locator for the iframe element itself
 #[tokio::test]
-async fn test_frame_locator_owner() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_locator_owner() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -158,7 +158,7 @@ async fn test_frame_locator_owner() -> Result<(), Box<dyn std::error::Error>> {
 
 /// frame_locator() from a Locator (scoped)
 #[tokio::test]
-async fn test_locator_frame_locator() -> Result<(), Box<dyn std::error::Error>> {
+async fn locator_frame_locator() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 

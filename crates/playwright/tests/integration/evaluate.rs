@@ -15,7 +15,7 @@ struct ObjectResult {
 /// Exercises evaluate_value() in a single browser session:
 /// arithmetic, string, boolean, and fetch result.
 #[tokio::test]
-async fn test_evaluate_value_methods() {
+async fn evaluate_value_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -72,7 +72,7 @@ async fn test_evaluate_value_methods() {
 /// numeric argument, string argument, object argument, no argument,
 /// expression with no return value, array argument, and boolean argument.
 #[tokio::test]
-async fn test_evaluate_with_arguments() {
+async fn evaluate_with_arguments() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 

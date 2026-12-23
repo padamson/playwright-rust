@@ -7,7 +7,7 @@ use playwright_rs::server::channel_owner::ChannelOwner;
 
 /// Main frame locator: create a locator and use it to click a button
 #[tokio::test]
-async fn test_frame_locator() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_locator() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -33,7 +33,7 @@ async fn test_frame_locator() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Main frame get_by_text: find element by text content
 #[tokio::test]
-async fn test_frame_get_by_text() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_get_by_text() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -60,7 +60,7 @@ async fn test_frame_get_by_text() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Main frame name should be an empty string
 #[tokio::test]
-async fn test_frame_name() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_name() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let frame = page.main_frame().await?;
@@ -78,7 +78,7 @@ async fn test_frame_name() -> Result<(), Box<dyn std::error::Error>> {
 
 /// frame.page() returns the owning Page
 #[tokio::test]
-async fn test_frame_page() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_page() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let frame = page.main_frame().await?;
@@ -98,7 +98,7 @@ async fn test_frame_page() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Main frame is_detached() returns false
 #[tokio::test]
-async fn test_frame_is_detached() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_is_detached() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let frame = page.main_frame().await?;
@@ -116,7 +116,7 @@ async fn test_frame_is_detached() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Main frame has no parent frame
 #[tokio::test]
-async fn test_frame_parent_frame() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_parent_frame() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let frame = page.main_frame().await?;
@@ -166,7 +166,7 @@ async fn frame_evaluate_handle_to_an_element_converts_with_as_element() {
 
 /// Main frame has no child frames on a simple page
 #[tokio::test]
-async fn test_frame_child_frames_empty_on_simple_page() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_child_frames_empty_on_simple_page() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.goto(
@@ -191,7 +191,7 @@ async fn test_frame_child_frames_empty_on_simple_page() -> Result<(), Box<dyn st
 
 /// Main frame child_frames() returns child frames when iframes are present
 #[tokio::test]
-async fn test_frame_child_frames_with_iframes() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_child_frames_with_iframes() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -240,7 +240,7 @@ async fn test_frame_child_frames_with_iframes() -> Result<(), Box<dyn std::error
 
 /// Child frames have parent_frame() pointing back to main frame
 #[tokio::test(flavor = "multi_thread")]
-async fn test_frame_child_frames_parent_reference() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_child_frames_parent_reference() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -275,7 +275,7 @@ async fn test_frame_child_frames_parent_reference() -> Result<(), Box<dyn std::e
 
 /// Frame get_by_* methods work on main frame
 #[tokio::test]
-async fn test_frame_get_by_methods() -> Result<(), Box<dyn std::error::Error>> {
+async fn frame_get_by_methods() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 

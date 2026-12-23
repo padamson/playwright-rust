@@ -5,7 +5,7 @@ use playwright_rs::protocol::Playwright;
 /// query_selector (found), query_selector (not found), query_selector_all,
 /// element screenshot, locator screenshot, owner_frame, wait_for_element_state.
 #[tokio::test]
-async fn test_element_handle_methods() {
+async fn element_handle_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -98,7 +98,7 @@ async fn test_element_handle_methods() {
 }
 
 #[tokio::test]
-async fn test_element_handle_content_frame() {
+async fn element_handle_content_frame() {
     let server = TestServer::start().await;
     let (_playwright, browser, page) = crate::common::setup().await;
 
@@ -130,7 +130,7 @@ async fn test_element_handle_content_frame() {
 
 #[tokio::test]
 #[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn test_element_handle_screenshot_firefox() {
+async fn element_handle_screenshot_firefox() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -167,7 +167,7 @@ async fn test_element_handle_screenshot_firefox() {
 
 #[tokio::test]
 #[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn test_element_handle_screenshot_webkit() {
+async fn element_handle_screenshot_webkit() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()

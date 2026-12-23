@@ -46,5 +46,5 @@ slow-timeout = { period = "120s", terminate-after = 5 }
 
 # Stress tests run dozens of launch/close cycles.
 [[profile.default.overrides]]
-filter = "test(/test_no_memory_leak/) | test(test_rapid_browser) | test(test_file_descriptor) | test(test_resource_limit_stress) | test(test_concurrent_browser_cleanup) | test(test_multiple_server_cycles) | test(test_error_recovery_stress)"
+filter = "test(/no_memory_leak/) | test(rapid_browser) | test(file_descriptor) | test(resource_limit_stress) | test(concurrent_browser_cleanup) | test(multiple_server_cycles) | test(error_recovery_stress)"
 slow-timeout = { period = "60s", terminate-after = 2 }

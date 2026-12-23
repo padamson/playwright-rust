@@ -3,7 +3,7 @@
 use playwright_rs::protocol::EventValue;
 
 #[tokio::test]
-async fn test_context_on_weberror() -> Result<(), Box<dyn std::error::Error>> {
+async fn context_on_weberror() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     let page = context.new_page().await.expect("Failed to create page");

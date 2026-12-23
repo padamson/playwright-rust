@@ -109,6 +109,9 @@ winapi = { version = "0.3", features = ["processthreadsapi", "psapi", "minwindef
 # A public type with no public path gets no page on docs.rs.
 unnameable_types = "warn"
 
+[lints.clippy]
+redundant_test_prefix = "warn"
+
 [build-dependencies]
 # The default assembly location is the user cache (ADR 0007); the same
 # crate resolves it at runtime and in the cli, so the three agree.

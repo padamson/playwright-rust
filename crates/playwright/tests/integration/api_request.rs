@@ -7,7 +7,7 @@ use playwright_rs::{APIRequestContextOptions, APIResponse};
 use crate::test_server::TestServer;
 
 #[tokio::test]
-async fn test_api_request_get() {
+async fn api_request_get() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
 
@@ -46,7 +46,7 @@ async fn test_api_request_get() {
 }
 
 #[tokio::test]
-async fn test_api_request_post() {
+async fn api_request_post() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
 
@@ -86,7 +86,7 @@ async fn test_api_request_post() {
 }
 
 #[tokio::test]
-async fn test_api_request_with_base_url() {
+async fn api_request_with_base_url() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
 
@@ -118,7 +118,7 @@ async fn test_api_request_with_base_url() {
 }
 
 #[tokio::test]
-async fn test_api_request_dispose() {
+async fn api_request_dispose() {
     crate::common::init_tracing();
 
     let playwright = Playwright::launch()
@@ -139,7 +139,7 @@ async fn test_api_request_dispose() {
 }
 
 #[tokio::test]
-async fn test_api_response_server_addr_and_security_details() {
+async fn api_response_server_addr_and_security_details() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
 

@@ -9,7 +9,7 @@ use playwright_rs::expect_page;
 // ============================================================================
 
 #[tokio::test]
-async fn test_page_assertion_matches() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_assertion_matches() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -47,7 +47,7 @@ async fn test_page_assertion_matches() -> Result<(), Box<dyn std::error::Error>>
 
 /// Verify to_have_title and to_have_url both time out when the value doesn't match.
 #[tokio::test]
-async fn test_page_assertion_mismatches() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_assertion_mismatches() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 

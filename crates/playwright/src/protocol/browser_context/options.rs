@@ -897,7 +897,7 @@ mod tests {
     }
 
     #[test]
-    fn test_browser_context_options_ignore_default_args_bool_serialization() {
+    fn browser_context_options_ignore_default_args_bool_serialization() {
         let options = BrowserContextOptions::builder()
             .ignore_default_args(IgnoreDefaultArgs::Bool(true))
             .build();
@@ -907,7 +907,7 @@ mod tests {
     }
 
     #[test]
-    fn test_browser_context_options_ignore_default_args_array_serialization() {
+    fn browser_context_options_ignore_default_args_array_serialization() {
         let options = BrowserContextOptions::builder()
             .ignore_default_args(IgnoreDefaultArgs::Array(vec!["--foo".to_string()]))
             .build();
@@ -917,7 +917,7 @@ mod tests {
     }
 
     #[test]
-    fn test_browser_context_options_ignore_default_args_absent() {
+    fn browser_context_options_ignore_default_args_absent() {
         let options = BrowserContextOptions::builder().build();
 
         let value = serde_json::to_value(&options).unwrap();
@@ -1068,7 +1068,7 @@ mod tests {
     }
 
     #[test]
-    fn test_accept_downloads_serializes_as_protocol_string() {
+    fn accept_downloads_serializes_as_protocol_string() {
         for (variant, expected) in [
             (AcceptDownloads::Accept, "accept"),
             (AcceptDownloads::Deny, "deny"),
@@ -1083,7 +1083,7 @@ mod tests {
     }
 
     #[test]
-    fn test_accept_downloads_bool_compatibility() {
+    fn accept_downloads_bool_compatibility() {
         let opts = BrowserContextOptions::builder()
             .accept_downloads(true)
             .build();

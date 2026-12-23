@@ -15,7 +15,7 @@ use std::time::Duration;
 /// 3. All stdio pipes are closed properly
 /// 4. The process terminates within a reasonable timeout
 #[tokio::test]
-async fn test_server_shutdown_no_hang() {
+async fn server_shutdown_no_hang() {
     crate::common::init_tracing();
     // Launch server
     let server = PlaywrightServer::launch()
@@ -38,7 +38,7 @@ async fn test_server_shutdown_no_hang() {
 /// This test verifies that multiple server lifecycles work correctly
 /// and don't accumulate hanging processes or leaked file handles.
 #[tokio::test]
-async fn test_repeated_server_lifecycle() {
+async fn repeated_server_lifecycle() {
     crate::common::init_tracing();
     for i in 0..3 {
         tracing::debug!("Iteration {}", i + 1);
@@ -62,7 +62,7 @@ async fn test_repeated_server_lifecycle() {
 /// Tests the force-kill path which should be even more robust
 /// than graceful shutdown.
 #[tokio::test]
-async fn test_server_kill_no_hang() {
+async fn server_kill_no_hang() {
     crate::common::init_tracing();
     let server = PlaywrightServer::launch()
         .await
@@ -84,7 +84,7 @@ async fn test_server_kill_no_hang() {
 /// This tests the cleanup path when stdin/stdout are taken from the process
 /// and used in a transport layer.
 #[tokio::test]
-async fn test_connection_cleanup_no_hang() {
+async fn connection_cleanup_no_hang() {
     crate::common::init_tracing();
     let mut server = PlaywrightServer::launch()
         .await

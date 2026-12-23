@@ -1,7 +1,7 @@
 use playwright_rs::protocol::WaitForFunctionOptions;
 
 #[tokio::test]
-async fn test_wait_for_function_resolves_when_page_state_becomes_truthy() {
+async fn wait_for_function_resolves_when_page_state_becomes_truthy() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content(
@@ -29,7 +29,7 @@ async fn test_wait_for_function_resolves_when_page_state_becomes_truthy() {
 }
 
 #[tokio::test]
-async fn test_wait_for_function_times_out_when_never_truthy() {
+async fn wait_for_function_times_out_when_never_truthy() {
     let (_pw, browser, page) = crate::common::setup().await;
     page.set_content("<script>window.ready = false;</script>", None)
         .await
@@ -51,7 +51,7 @@ async fn test_wait_for_function_times_out_when_never_truthy() {
 }
 
 #[tokio::test]
-async fn test_wait_for_function_polling_interval_sees_off_frame_state() {
+async fn wait_for_function_polling_interval_sees_off_frame_state() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Exercises the pollingInterval wire path end-to-end on the page-global
@@ -77,7 +77,7 @@ async fn test_wait_for_function_polling_interval_sees_off_frame_state() {
 }
 
 #[tokio::test]
-async fn test_locator_wait_for_function_receives_the_matched_element() {
+async fn locator_wait_for_function_receives_the_matched_element() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // The flag flips in the same synchronous callback as the state, so any
@@ -118,7 +118,7 @@ async fn test_locator_wait_for_function_receives_the_matched_element() {
 }
 
 #[tokio::test]
-async fn test_locator_wait_for_function_awaits_a_promise_from_the_predicate() {
+async fn locator_wait_for_function_awaits_a_promise_from_the_predicate() {
     let (_pw, browser, page) = crate::common::setup().await;
     page.set_content("<div id='target'>no</div>", None)
         .await
@@ -159,7 +159,7 @@ async fn test_locator_wait_for_function_awaits_a_promise_from_the_predicate() {
 }
 
 #[tokio::test]
-async fn test_locator_wait_for_function_fails_when_the_predicate_rejects() {
+async fn locator_wait_for_function_fails_when_the_predicate_rejects() {
     let (_pw, browser, page) = crate::common::setup().await;
     page.set_content("<div id='target'>no</div>", None)
         .await
@@ -179,7 +179,7 @@ async fn test_locator_wait_for_function_fails_when_the_predicate_rejects() {
 }
 
 #[tokio::test]
-async fn test_wait_for_function_returns_element_results_as_handles() {
+async fn wait_for_function_returns_element_results_as_handles() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // The classic wait-until-element-exists form. The driver returns the

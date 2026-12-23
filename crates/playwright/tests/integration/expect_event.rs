@@ -3,7 +3,7 @@
 use crate::test_server::TestServer;
 
 #[tokio::test]
-async fn test_page_expect_event_dispatches_correctly() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_expect_event_dispatches_correctly() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -31,7 +31,7 @@ async fn test_page_expect_event_dispatches_correctly() -> Result<(), Box<dyn std
 }
 
 #[tokio::test]
-async fn test_page_expect_event_invalid_name() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_expect_event_invalid_name() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let result = page.expect_event("nonexistent", None).await;
@@ -42,8 +42,7 @@ async fn test_page_expect_event_invalid_name() -> Result<(), Box<dyn std::error:
 }
 
 #[tokio::test]
-async fn test_context_expect_event_dispatches_correctly() -> Result<(), Box<dyn std::error::Error>>
-{
+async fn context_expect_event_dispatches_correctly() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // "page" event
@@ -60,7 +59,7 @@ async fn test_context_expect_event_dispatches_correctly() -> Result<(), Box<dyn 
 }
 
 #[tokio::test]
-async fn test_context_expect_event_invalid_name() -> Result<(), Box<dyn std::error::Error>> {
+async fn context_expect_event_invalid_name() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     let result = context.expect_event("nonexistent", None).await;

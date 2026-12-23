@@ -21,3 +21,6 @@ syn = { version = "3.0.3", features = ["full"] }
 
 [dev-dependencies]
 trybuild = "1"
+
+[lints.clippy]
+redundant_test_prefix = "warn"

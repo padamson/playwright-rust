@@ -1,7 +1,7 @@
 use playwright_rs::protocol::{Playwright, Viewport};
 
 #[tokio::test]
-async fn test_context_new_page() {
+async fn context_new_page() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Create a new page
@@ -20,7 +20,7 @@ async fn test_context_new_page() {
 }
 
 #[tokio::test]
-async fn test_browser_new_page_convenience() {
+async fn browser_new_page_convenience() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     tracing::info!("✓ Page created via browser.new_page()");
@@ -34,7 +34,7 @@ async fn test_browser_new_page_convenience() {
 }
 
 #[tokio::test]
-async fn test_multiple_pages_in_context() {
+async fn multiple_pages_in_context() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Create multiple pages
@@ -55,7 +55,7 @@ async fn test_multiple_pages_in_context() {
 }
 
 #[tokio::test]
-async fn test_page_close() {
+async fn page_close() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Close page
@@ -73,7 +73,7 @@ async fn test_page_close() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_page_content_basic() {
+async fn page_content_basic() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Navigate to a page with known HTML content
@@ -130,7 +130,7 @@ async fn test_page_content_basic() {
 }
 
 #[tokio::test]
-async fn test_page_content_empty_page() {
+async fn page_content_empty_page() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Get content of about:blank
@@ -149,7 +149,7 @@ async fn test_page_content_empty_page() {
 }
 
 #[tokio::test]
-async fn test_page_content_with_dynamic_changes() {
+async fn page_content_with_dynamic_changes() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Navigate to a simple page
@@ -192,7 +192,7 @@ async fn test_page_content_with_dynamic_changes() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_page_content_cross_browser() {
+async fn page_content_cross_browser() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await
@@ -271,7 +271,7 @@ async fn test_page_content_cross_browser() {
 }
 
 #[tokio::test]
-async fn test_page_set_content() {
+async fn page_set_content() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Set content and verify
@@ -317,7 +317,7 @@ async fn test_page_set_content() {
 }
 
 #[tokio::test]
-async fn test_set_viewport_size_basic() {
+async fn set_viewport_size_basic() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Navigate to a test page
@@ -384,7 +384,7 @@ async fn test_set_viewport_size_basic() {
 }
 
 #[tokio::test]
-async fn test_set_viewport_size_different_dimensions() {
+async fn set_viewport_size_different_dimensions() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.goto(
@@ -440,7 +440,7 @@ async fn test_set_viewport_size_different_dimensions() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_set_viewport_size_cross_browser() {
+async fn set_viewport_size_cross_browser() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await
@@ -500,7 +500,7 @@ async fn test_set_viewport_size_cross_browser() {
 }
 
 #[tokio::test]
-async fn test_set_viewport_size_with_responsive_content() {
+async fn set_viewport_size_with_responsive_content() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Create a simple responsive page that uses JavaScript to detect viewport
@@ -566,7 +566,7 @@ async fn test_set_viewport_size_with_responsive_content() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_page_accessibility_snapshot() {
+async fn page_accessibility_snapshot() {
     let (_playwright, browser, page) = crate::common::setup().await;
 
     let html = "data:text/html,<html><body><h1>Hello</h1></body></html>";
@@ -601,7 +601,7 @@ async fn test_page_accessibility_snapshot() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_page_add_locator_handler() {
+async fn page_add_locator_handler() {
     use std::sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -663,7 +663,7 @@ async fn test_page_add_locator_handler() {
 }
 
 #[tokio::test]
-async fn test_page_coverage_js() {
+async fn page_coverage_js() {
     let (_playwright, browser, page) = crate::common::setup().await;
 
     let coverage = page.coverage();
@@ -694,7 +694,7 @@ async fn test_page_coverage_js() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_page_clock_install_and_fast_forward() {
+async fn page_clock_install_and_fast_forward() {
     use playwright_rs::ClockInstallOptions;
 
     let (_playwright, browser, page) = crate::common::setup().await;
@@ -744,7 +744,7 @@ async fn test_page_clock_install_and_fast_forward() {
 }
 
 #[tokio::test]
-async fn test_context_clock_matches_page_clock() {
+async fn context_clock_matches_page_clock() {
     let (_playwright, browser, page) = crate::common::setup().await;
 
     let context = page.context().expect("Failed to get context");
@@ -780,7 +780,7 @@ async fn test_context_clock_matches_page_clock() {
 }
 
 #[tokio::test]
-async fn test_frame_clears_page_backref_on_close() {
+async fn frame_clears_page_backref_on_close() {
     let (_playwright, browser, page) = crate::common::setup().await;
 
     let frame = page.main_frame().await.expect("main frame");
@@ -846,7 +846,7 @@ async fn counting_overlay_handler(
 }
 
 #[tokio::test]
-async fn test_page_add_locator_handler_times_zero_never_registers() {
+async fn page_add_locator_handler_times_zero_never_registers() {
     use std::sync::atomic::Ordering;
     let (_playwright, browser, page) = crate::common::setup().await;
     let opts = playwright_rs::protocol::AddLocatorHandlerOptions::default().times(0);
@@ -862,7 +862,7 @@ async fn test_page_add_locator_handler_times_zero_never_registers() {
 }
 
 #[tokio::test]
-async fn test_page_add_locator_handler_times_one_runs_once() {
+async fn page_add_locator_handler_times_one_runs_once() {
     use std::sync::atomic::Ordering;
     let (_playwright, browser, page) = crate::common::setup().await;
     // The overlay never goes away, so tell Playwright not to wait for it.
@@ -886,7 +886,7 @@ async fn test_page_add_locator_handler_times_one_runs_once() {
 }
 
 #[tokio::test]
-async fn test_page_locator_handler_that_fails_stays_registered() {
+async fn page_locator_handler_that_fails_stays_registered() {
     use std::sync::atomic::Ordering;
     let (_playwright, browser, page) = crate::common::setup().await;
     let opts = playwright_rs::protocol::AddLocatorHandlerOptions::default()
@@ -909,7 +909,7 @@ async fn test_page_locator_handler_that_fails_stays_registered() {
 }
 
 #[tokio::test]
-async fn test_page_locator_handler_that_panics_still_resumes_the_action() {
+async fn page_locator_handler_that_panics_still_resumes_the_action() {
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},

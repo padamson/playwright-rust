@@ -35,7 +35,7 @@ fn single_chooser_html() -> &'static str {
 // ============================================================================
 
 #[tokio::test]
-async fn test_on_filechooser_single_fires() {
+async fn on_filechooser_single_fires() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content(single_chooser_html(), None)
@@ -67,7 +67,7 @@ async fn test_on_filechooser_single_fires() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_on_filechooser_multiple_flag() {
+async fn on_filechooser_multiple_flag() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content(single_chooser_html(), None)
@@ -99,7 +99,7 @@ async fn test_on_filechooser_multiple_flag() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_filechooser_set_files() {
+async fn filechooser_set_files() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content(single_chooser_html(), None)
@@ -146,7 +146,7 @@ async fn test_filechooser_set_files() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_filechooser_page_back_reference() {
+async fn filechooser_page_back_reference() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content(single_chooser_html(), None)
@@ -176,7 +176,7 @@ async fn test_filechooser_page_back_reference() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_expect_file_chooser() {
+async fn expect_file_chooser() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content(single_chooser_html(), None)
@@ -209,7 +209,7 @@ async fn test_expect_file_chooser() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_expect_file_chooser_set_files() {
+async fn expect_file_chooser_set_files() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content(single_chooser_html(), None)
@@ -260,7 +260,7 @@ async fn test_expect_file_chooser_set_files() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_filechooser_cross_browser_smoke() {
+async fn filechooser_cross_browser_smoke() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await

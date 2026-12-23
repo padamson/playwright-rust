@@ -542,7 +542,7 @@ mod tests {
     use crate::protocol::click::MouseButton;
 
     #[test]
-    fn test_fill_options_builder() {
+    fn fill_options_builder() {
         let options = FillOptions::builder().force(true).timeout(5000.0).build();
 
         let json = options.to_json();
@@ -551,7 +551,7 @@ mod tests {
     }
 
     #[test]
-    fn test_press_options_builder() {
+    fn press_options_builder() {
         let options = PressOptions::builder().delay(100.0).timeout(3000.0).build();
 
         let json = options.to_json();
@@ -560,7 +560,7 @@ mod tests {
     }
 
     #[test]
-    fn test_check_options_builder() {
+    fn check_options_builder() {
         let options = CheckOptions::builder()
             .force(true)
             .position(Position { x: 5.0, y: 10.0 })
@@ -577,7 +577,7 @@ mod tests {
     }
 
     #[test]
-    fn test_hover_options_builder() {
+    fn hover_options_builder() {
         let options = HoverOptions::builder()
             .force(true)
             .modifiers(vec![KeyboardModifier::Shift])
@@ -596,7 +596,7 @@ mod tests {
     }
 
     #[test]
-    fn test_select_options_builder() {
+    fn select_options_builder() {
         let options = SelectOptions::builder().force(true).timeout(6000.0).build();
 
         let json = options.to_json();
@@ -605,7 +605,7 @@ mod tests {
     }
 
     #[test]
-    fn test_keyboard_options_builder() {
+    fn keyboard_options_builder() {
         let options = KeyboardOptions::builder().delay(50.0).build();
 
         let json = options.to_json();
@@ -613,7 +613,7 @@ mod tests {
     }
 
     #[test]
-    fn test_mouse_options_builder() {
+    fn mouse_options_builder() {
         let options = MouseOptions::builder()
             .button(MouseButton::Right)
             .click_count(2)

@@ -301,7 +301,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_screenshot_type_serialization() {
+    fn screenshot_type_serialization() {
         assert_eq!(
             serde_json::to_string(&ScreenshotType::Png).unwrap(),
             "\"png\""
@@ -317,7 +317,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_webp_with_quality() {
+    fn builder_webp_with_quality() {
         let options = ScreenshotOptions::builder()
             .screenshot_type(ScreenshotType::Webp)
             .quality(70)
@@ -329,7 +329,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_jpeg_with_quality() {
+    fn builder_jpeg_with_quality() {
         let options = ScreenshotOptions::builder()
             .screenshot_type(ScreenshotType::Jpeg)
             .quality(80)
@@ -341,7 +341,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_full_page() {
+    fn builder_full_page() {
         let options = ScreenshotOptions::builder().full_page(true).build();
 
         let json = options.to_json();
@@ -349,7 +349,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_clip() {
+    fn builder_clip() {
         let clip = ScreenshotClip {
             x: 10.0,
             y: 20.0,
@@ -366,7 +366,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_omit_background() {
+    fn builder_omit_background() {
         let options = ScreenshotOptions::builder().omit_background(true).build();
 
         let json = options.to_json();
@@ -374,7 +374,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_animations() {
+    fn builder_animations() {
         let json = ScreenshotOptions::builder()
             .animations(Animations::Disabled)
             .build()
@@ -389,7 +389,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_caret() {
+    fn builder_caret() {
         let json = ScreenshotOptions::builder()
             .caret(Caret::Hide)
             .build()
@@ -398,7 +398,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_scale() {
+    fn builder_scale() {
         let json = ScreenshotOptions::builder()
             .scale(Scale::Device)
             .build()
@@ -407,7 +407,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_style() {
+    fn builder_style() {
         let json = ScreenshotOptions::builder()
             .style(".flaky { visibility: hidden; }")
             .build()
@@ -416,7 +416,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_mask_color() {
+    fn builder_mask_color() {
         let json = ScreenshotOptions::builder()
             .mask_color("#FF00FF")
             .build()
@@ -425,7 +425,7 @@ mod tests {
     }
 
     #[test]
-    fn test_mask_serializes_to_array() {
+    fn mask_serializes_to_array() {
         // The builder's `mask` needs a real Locator (browser-only), so construct
         // the pre-serialized form directly to lock the `to_json` mask branch.
         let options = ScreenshotOptions {
@@ -441,7 +441,7 @@ mod tests {
     }
 
     #[test]
-    fn test_unset_options_absent() {
+    fn unset_options_absent() {
         let json = ScreenshotOptions::builder().build().to_json();
         assert!(json.get("animations").is_none());
         assert!(json.get("caret").is_none());
@@ -452,7 +452,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_multiple_options() {
+    fn builder_multiple_options() {
         let options = ScreenshotOptions::builder()
             .screenshot_type(ScreenshotType::Jpeg)
             .quality(90)

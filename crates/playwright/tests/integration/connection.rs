@@ -24,7 +24,7 @@ use tokio_tungstenite::tungstenite::protocol::Message;
 /// the stdout pipe is fully closed by the OS, which can take time. This is
 /// expected behavior - the important thing is that send operations fail fast.
 #[tokio::test]
-async fn test_connection_detects_server_crash_on_send() {
+async fn connection_detects_server_crash_on_send() {
     crate::common::init_tracing();
     let mut server = PlaywrightServer::launch()
         .await
@@ -79,7 +79,7 @@ async fn test_connection_detects_server_crash_on_send() {
 /// This test verifies that concurrent requests to different objects
 /// (Browser, Context, Page) are properly correlated when responses arrive.
 #[tokio::test]
-async fn test_concurrent_requests_with_server() {
+async fn concurrent_requests_with_server() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await
@@ -141,7 +141,7 @@ async fn test_concurrent_requests_with_server() {
 /// This test verifies that protocol errors from the server are properly
 /// converted to Rust errors and propagated correctly.
 #[tokio::test]
-async fn test_error_response_from_server() {
+async fn error_response_from_server() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await
@@ -173,7 +173,7 @@ async fn test_error_response_from_server() {
 
 /// Test that connect_over_cdp fails for Firefox (Chromium-only)
 #[tokio::test]
-async fn test_connect_over_cdp_chromium_only() {
+async fn connect_over_cdp_chromium_only() {
     crate::common::init_tracing();
 
     let playwright = Playwright::launch().await.expect("launch Playwright");
@@ -317,7 +317,7 @@ async fn start_chrome_with_cdp(
 
 /// Test connecting to a real Chrome via CDP
 #[tokio::test]
-async fn test_connect_over_cdp_real_chrome() {
+async fn connect_over_cdp_real_chrome() {
     crate::common::init_tracing();
 
     let (node, package_path) = crate::common::driver_node_and_package();
@@ -336,7 +336,7 @@ async fn test_connect_over_cdp_real_chrome() {
     // Exercise `artifacts_dir` (Playwright 1.61): verify the option is
     // plumbed through to the CDP connect RPC and accepted, following the
     // same "accepted, not exact placement" contract as
-    // `test_launch_with_artifacts_dir` in launch_context.rs.
+    // `launch_with_artifacts_dir` in launch_context.rs.
     let artifacts_dir = std::env::temp_dir().join(format!(
         "pw-rust-cdp-artifacts-{}",
         std::time::SystemTime::now()
@@ -394,7 +394,7 @@ async fn test_connect_over_cdp_real_chrome() {
 }
 
 #[tokio::test]
-async fn test_browser_type_connect() {
+async fn browser_type_connect() {
     eprintln!("Test starting");
 
     // 1. Setup Remote Mock Server (TCP)
@@ -687,7 +687,7 @@ const {{ chromium }} = require({});
 /// 4. Performs browser operations on the remote browser
 /// 5. Verifies everything works end-to-end
 #[tokio::test]
-async fn test_connect_to_real_server() {
+async fn connect_to_real_server() {
     crate::common::init_tracing();
 
     let (node, package_path) = crate::common::driver_node_and_package();
@@ -760,7 +760,7 @@ async fn test_connect_to_real_server() {
 
 /// Test connection timeout when server is not available
 #[tokio::test]
-async fn test_connect_timeout_when_server_unavailable() {
+async fn connect_timeout_when_server_unavailable() {
     crate::common::init_tracing();
 
     // Launch local Playwright
@@ -810,7 +810,7 @@ async fn test_connect_timeout_when_server_unavailable() {
 
 /// Test connecting with custom headers
 #[tokio::test]
-async fn test_connect_with_custom_headers() {
+async fn connect_with_custom_headers() {
     crate::common::init_tracing();
 
     // This test verifies that custom headers are passed through.

@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 /// Test the complete initialization flow with a real Playwright server
 #[tokio::test]
-async fn test_initialize_playwright_with_real_server() {
+async fn initialize_playwright_with_real_server() {
     crate::common::init_tracing();
 
     // 1. Launch server

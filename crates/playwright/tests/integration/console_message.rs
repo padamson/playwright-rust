@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 
 /// Test that page.on_console fires for console.log with type "log" and correct text.
 #[tokio::test]
-async fn test_page_on_console_log() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_console_log() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let captured = Arc::new(Mutex::new(None));
@@ -45,7 +45,7 @@ async fn test_page_on_console_log() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Test that page.on_console fires for console.error with type "error".
 #[tokio::test]
-async fn test_page_on_console_error() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_console_error() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let captured_type = Arc::new(Mutex::new(None));
@@ -82,7 +82,7 @@ async fn test_page_on_console_error() -> Result<(), Box<dyn std::error::Error>> 
 
 /// Test that ConsoleMessageLocation has url and line_number populated.
 #[tokio::test]
-async fn test_page_on_console_location() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_console_location() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let captured_url = Arc::new(Mutex::new(None));
@@ -123,7 +123,7 @@ async fn test_page_on_console_location() -> Result<(), Box<dyn std::error::Error
 
 /// Test that msg.page() returns a back-reference to the originating page.
 #[tokio::test]
-async fn test_console_message_page_back_reference() -> Result<(), Box<dyn std::error::Error>> {
+async fn console_message_page_back_reference() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let page_guid_captured = Arc::new(Mutex::new(None));
@@ -164,7 +164,7 @@ async fn test_console_message_page_back_reference() -> Result<(), Box<dyn std::e
 
 /// Test that context.on_console fires for console events from any page in the context.
 #[tokio::test]
-async fn test_context_on_console() -> Result<(), Box<dyn std::error::Error>> {
+async fn context_on_console() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, _browser, context) = crate::common::setup_context().await;
     let page = context.new_page().await?;
 
@@ -205,7 +205,7 @@ async fn test_context_on_console() -> Result<(), Box<dyn std::error::Error>> {
 /// Evaluates `console.log("hello", 42)` and verifies args has 2 elements
 /// whose json_value() matches the original arguments.
 #[tokio::test]
-async fn test_console_message_args() -> Result<(), Box<dyn std::error::Error>> {
+async fn console_message_args() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let captured_args: Arc<Mutex<Option<Vec<Arc<JSHandle>>>>> = Arc::new(Mutex::new(None));
@@ -273,7 +273,7 @@ async fn a_console_argument_that_is_an_element_keeps_its_place() {
 
 /// Test that page.console_messages() accumulates messages in order.
 #[tokio::test]
-async fn test_page_console_messages() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_console_messages() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let _ = page.goto("about:blank", None).await;
@@ -314,7 +314,7 @@ async fn test_page_console_messages() -> Result<(), Box<dyn std::error::Error>> 
 
 /// Test that page.page_errors() accumulates uncaught JS errors.
 #[tokio::test]
-async fn test_page_page_errors() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_page_errors() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let _ = page.goto("about:blank", None).await;
@@ -345,7 +345,7 @@ async fn test_page_page_errors() -> Result<(), Box<dyn std::error::Error>> {
 /// Test that page.clear_console_messages() empties the accumulator and that
 /// new messages received after clearing are still recorded.
 #[tokio::test]
-async fn test_page_clear_console_messages() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_clear_console_messages() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let _ = page.goto("about:blank", None).await;
@@ -389,7 +389,7 @@ async fn test_page_clear_console_messages() -> Result<(), Box<dyn std::error::Er
 
 /// Test that page.clear_page_errors() empties the page-error accumulator.
 #[tokio::test]
-async fn test_page_clear_page_errors() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_clear_page_errors() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let _ = page.goto("about:blank", None).await;
@@ -419,7 +419,7 @@ async fn test_page_clear_page_errors() -> Result<(), Box<dyn std::error::Error>>
 ///
 /// Asserts that the timestamp is positive and within 60 seconds of the current time.
 #[tokio::test]
-async fn test_console_message_timestamp() -> Result<(), Box<dyn std::error::Error>> {
+async fn console_message_timestamp() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let captured_ts: Arc<Mutex<Option<f64>>> = Arc::new(Mutex::new(None));
@@ -462,7 +462,7 @@ async fn test_console_message_timestamp() -> Result<(), Box<dyn std::error::Erro
 }
 
 #[tokio::test]
-async fn test_context_expect_console_message() -> Result<(), Box<dyn std::error::Error>> {
+async fn context_expect_console_message() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, _browser, context) = crate::common::setup_context().await;
     let page = context.new_page().await?;
 

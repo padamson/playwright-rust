@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 
 /// Test that on_close fires when close() is called.
 #[tokio::test]
-async fn test_page_on_close() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_close() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let fired = Arc::new(Mutex::new(false));
@@ -47,7 +47,7 @@ async fn test_page_on_close() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Test that multiple on_close handlers all fire.
 #[tokio::test]
-async fn test_page_on_close_multiple_handlers() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_close_multiple_handlers() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let count = Arc::new(Mutex::new(0u32));
@@ -86,7 +86,7 @@ async fn test_page_on_close_multiple_handlers() -> Result<(), Box<dyn std::error
 
 /// Test that on_load fires when a page fully loads.
 #[tokio::test]
-async fn test_page_on_load() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_load() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -120,7 +120,7 @@ async fn test_page_on_load() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Test that on_load fires for multiple navigations.
 #[tokio::test]
-async fn test_page_on_load_multiple_navigations() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_load_multiple_navigations() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -165,7 +165,7 @@ async fn test_page_on_load_multiple_navigations() -> Result<(), Box<dyn std::err
 
 /// Test that on_pageerror fires when JS throws an uncaught exception.
 #[tokio::test]
-async fn test_page_on_pageerror() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_pageerror() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let message = Arc::new(Mutex::new(None::<String>));
@@ -211,7 +211,7 @@ async fn test_page_on_pageerror() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Test that on_pageerror receives the error message as a string.
 #[tokio::test]
-async fn test_page_on_pageerror_message_is_string() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_pageerror_message_is_string() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let message = Arc::new(Mutex::new(None::<String>));
@@ -257,7 +257,7 @@ async fn test_page_on_pageerror_message_is_string() -> Result<(), Box<dyn std::e
 
 /// Test that on_popup fires when window.open() creates a popup.
 #[tokio::test]
-async fn test_page_on_popup() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_popup() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, _browser, context) = crate::common::setup_context().await;
     let page = context.new_page().await?;
 
@@ -298,7 +298,7 @@ async fn test_page_on_popup() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Test that on_popup receives a valid Page object.
 #[tokio::test]
-async fn test_page_on_popup_receives_page() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_popup_receives_page() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, _browser, context) = crate::common::setup_context().await;
     let page = context.new_page().await?;
 
@@ -342,7 +342,7 @@ async fn test_page_on_popup_receives_page() -> Result<(), Box<dyn std::error::Er
 
 /// Test that on_frameattached fires when an iframe is added to the page.
 #[tokio::test]
-async fn test_page_on_frameattached() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_frameattached() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -381,7 +381,7 @@ async fn test_page_on_frameattached() -> Result<(), Box<dyn std::error::Error>> 
 
 /// Test that on_framedetached fires when an iframe is removed from the page.
 #[tokio::test]
-async fn test_page_on_framedetached() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_framedetached() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -423,7 +423,7 @@ async fn test_page_on_framedetached() -> Result<(), Box<dyn std::error::Error>> 
 
 /// Test that on_framenavigated fires when a frame navigates.
 #[tokio::test]
-async fn test_page_on_framenavigated() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_framenavigated() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -468,7 +468,7 @@ async fn test_page_on_framenavigated() -> Result<(), Box<dyn std::error::Error>>
 /// Actual crash testing is skipped — crashes are not reliably triggerable
 /// in headless Chromium without OS-level manipulation.
 #[tokio::test]
-async fn test_page_on_crash_can_register() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_on_crash_can_register() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, _browser, page) = crate::common::setup().await;
 
     // Just verify registration doesn't error
@@ -483,7 +483,7 @@ async fn test_page_on_crash_can_register() -> Result<(), Box<dyn std::error::Err
 
 /// Test that expect_popup resolves when window.open() creates a popup.
 #[tokio::test]
-async fn test_page_expect_popup() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_expect_popup() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, _browser, context) = crate::common::setup_context().await;
     let page = context.new_page().await?;
 
@@ -512,7 +512,7 @@ async fn test_page_expect_popup() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Test that expect_popup times out when no popup opens.
 #[tokio::test]
-async fn test_page_expect_popup_timeout() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_expect_popup_timeout() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Set up waiter with a very short timeout
@@ -535,7 +535,7 @@ async fn test_page_expect_popup_timeout() -> Result<(), Box<dyn std::error::Erro
 
 /// Test that expect_download resolves when a download starts.
 #[tokio::test]
-async fn test_page_expect_download() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_expect_download() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let _ = page.goto("about:blank", None).await;
@@ -580,7 +580,7 @@ async fn test_page_expect_download() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Test that expect_download times out when no download starts.
 #[tokio::test]
-async fn test_page_expect_download_timeout() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_expect_download_timeout() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Set up waiter with a very short timeout
@@ -603,7 +603,7 @@ async fn test_page_expect_download_timeout() -> Result<(), Box<dyn std::error::E
 
 /// Test that expect_response resolves when a network response is received.
 #[tokio::test]
-async fn test_page_expect_response() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_expect_response() -> Result<(), Box<dyn std::error::Error>> {
     let server = crate::test_server::TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -631,7 +631,7 @@ async fn test_page_expect_response() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Test that expect_response times out when no response arrives.
 #[tokio::test]
-async fn test_page_expect_response_timeout() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_expect_response_timeout() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Set up waiter with a very short timeout — do not navigate
@@ -653,7 +653,7 @@ async fn test_page_expect_response_timeout() -> Result<(), Box<dyn std::error::E
 
 /// Test that expect_request resolves when a network request is issued.
 #[tokio::test]
-async fn test_page_expect_request() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_expect_request() -> Result<(), Box<dyn std::error::Error>> {
     let server = crate::test_server::TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -680,7 +680,7 @@ async fn test_page_expect_request() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Test that expect_request times out when no request is issued.
 #[tokio::test]
-async fn test_page_expect_request_timeout() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_expect_request_timeout() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Set up waiter with very short timeout — do not navigate
@@ -702,7 +702,7 @@ async fn test_page_expect_request_timeout() -> Result<(), Box<dyn std::error::Er
 
 /// Test that expect_console_message resolves when console.log is called.
 #[tokio::test]
-async fn test_page_expect_console_message() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_expect_console_message() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let _ = page.goto("about:blank", None).await;
@@ -731,7 +731,7 @@ async fn test_page_expect_console_message() -> Result<(), Box<dyn std::error::Er
 
 /// Test that expect_console_message works for console.error.
 #[tokio::test]
-async fn test_page_expect_console_message_error_type() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_expect_console_message_error_type() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let _ = page.goto("about:blank", None).await;
@@ -759,7 +759,7 @@ async fn test_page_expect_console_message_error_type() -> Result<(), Box<dyn std
 
 /// Test that expect_console_message times out when no console message is produced.
 #[tokio::test]
-async fn test_page_expect_console_message_timeout() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_expect_console_message_timeout() -> Result<(), Box<dyn std::error::Error>> {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Set up waiter with very short timeout — do not call console.log
@@ -777,7 +777,7 @@ async fn test_page_expect_console_message_timeout() -> Result<(), Box<dyn std::e
 
 /// Test that popup.opener() returns the page that opened it.
 #[tokio::test]
-async fn test_page_opener() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_opener() -> Result<(), Box<dyn std::error::Error>> {
     use playwright_rs::server::channel_owner::ChannelOwner;
 
     let (_pw, _browser, context) = crate::common::setup_context().await;
@@ -820,7 +820,7 @@ async fn test_page_opener() -> Result<(), Box<dyn std::error::Error>> {
 /// Test that page.video() returns Some when record_video is enabled and
 /// that save_as() copies the recording to a custom path after the page closes.
 #[tokio::test]
-async fn test_page_video_save_as() -> Result<(), Box<dyn std::error::Error>> {
+async fn page_video_save_as() -> Result<(), Box<dyn std::error::Error>> {
     crate::common::init_tracing();
     use playwright_rs::protocol::{BrowserContextOptions, Playwright, RecordVideo, Video};
     use std::path::PathBuf;

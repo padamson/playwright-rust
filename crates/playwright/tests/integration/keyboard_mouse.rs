@@ -6,7 +6,7 @@ use playwright_rs::protocol::Playwright;
 // ============================================================================
 
 #[tokio::test]
-async fn test_keyboard_methods() {
+async fn keyboard_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -122,7 +122,7 @@ async fn test_keyboard_methods() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_mouse_methods() {
+async fn mouse_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -189,7 +189,7 @@ async fn test_mouse_methods() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_page_touchscreen_tap() {
+async fn page_touchscreen_tap() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await
@@ -253,7 +253,7 @@ async fn test_page_touchscreen_tap() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_cross_browser_smoke() {
+async fn cross_browser_smoke() {
     crate::common::init_tracing();
     // Smoke test to verify keyboard and mouse work in Firefox and WebKit
     // (Rust bindings use the same protocol layer for all browsers,

@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use tokio::time::{Duration, timeout};
 
 #[tokio::test]
-async fn test_page_on_worker_fires() {
+async fn page_on_worker_fires() {
     let (_pw, browser, page) = setup().await;
 
     let fired = Arc::new(Mutex::new(false));
@@ -51,7 +51,7 @@ async fn test_page_on_worker_fires() {
 }
 
 #[tokio::test]
-async fn test_worker_url() {
+async fn worker_url() {
     let (_pw, browser, page) = setup().await;
 
     let worker_url = Arc::new(Mutex::new(None::<String>));
@@ -102,7 +102,7 @@ async fn test_worker_url() {
 }
 
 #[tokio::test]
-async fn test_worker_evaluate() {
+async fn worker_evaluate() {
     let (_pw, browser, page) = setup().await;
 
     let worker_result: Arc<Mutex<Option<serde_json::Value>>> = Arc::new(Mutex::new(None));
@@ -148,7 +148,7 @@ async fn test_worker_evaluate() {
 }
 
 #[tokio::test]
-async fn test_worker_type_registered() {
+async fn worker_type_registered() {
     // Verify that launching Playwright succeeds (i.e., Worker type doesn't crash)
     // and the page can be created. This exercises the object factory code path
     // that must handle "Worker" type without panicking.
@@ -164,7 +164,7 @@ async fn test_worker_type_registered() {
 }
 
 #[tokio::test]
-async fn test_context_on_serviceworker_handler_registered() {
+async fn context_on_serviceworker_handler_registered() {
     // Verify that on_serviceworker can be registered without errors.
     // (Full SW tests require HTTPS + registered service worker, which is out of scope here.)
     let (_pw, browser, context) = crate::common::setup_context().await;
@@ -179,7 +179,7 @@ async fn test_context_on_serviceworker_handler_registered() {
 
 /// Test that page.workers() returns the active web workers in the page.
 #[tokio::test]
-async fn test_page_workers() {
+async fn page_workers() {
     let (_pw, browser, page) = setup().await;
 
     // Initially no workers
@@ -226,7 +226,7 @@ async fn test_page_workers() {
 
 /// Test that context.service_workers() returns an empty vec when no service workers are registered.
 #[tokio::test]
-async fn test_context_service_workers_empty() {
+async fn context_service_workers_empty() {
     // Full service worker tests require HTTPS + a real SW registration.
     // Here we just verify the accessor returns an empty Vec in normal usage.
     let (_pw, browser, context) = crate::common::setup_context().await;

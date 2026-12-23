@@ -1,7 +1,7 @@
 use crate::test_server::TestServer;
 
 #[tokio::test]
-async fn test_local_storage_roundtrip() {
+async fn local_storage_roundtrip() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -42,7 +42,7 @@ async fn test_local_storage_roundtrip() {
 }
 
 #[tokio::test]
-async fn test_local_and_session_storage_are_independent() {
+async fn local_and_session_storage_are_independent() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 

@@ -18,7 +18,7 @@ async fn notified_or_timeout(notify: &Notify, ms: u64, what: &str) {
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
-async fn test_context_on_page() {
+async fn context_on_page() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     let fired_pages: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(vec![]));
@@ -64,7 +64,7 @@ async fn test_context_on_page() {
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
-async fn test_context_on_close() {
+async fn context_on_close() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     let closed = Arc::new(Mutex::new(false));
@@ -103,7 +103,7 @@ async fn test_context_on_close() {
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
-async fn test_context_on_request() {
+async fn context_on_request() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let server = TestServer::start().await;
 
@@ -158,7 +158,7 @@ async fn test_context_on_request() {
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
-async fn test_context_on_response() {
+async fn context_on_response() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let server = TestServer::start().await;
 
@@ -214,7 +214,7 @@ async fn test_context_on_response() {
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
-async fn test_context_on_request_finished() {
+async fn context_on_request_finished() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let server = TestServer::start().await;
 
@@ -265,7 +265,7 @@ async fn test_context_on_request_finished() {
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
-async fn test_context_on_request_failed() {
+async fn context_on_request_failed() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     let failed: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(vec![]));
@@ -318,7 +318,7 @@ async fn test_context_on_request_failed() {
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
-async fn test_context_and_page_handlers_both_fire() {
+async fn context_and_page_handlers_both_fire() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let server = TestServer::start().await;
 
@@ -386,7 +386,7 @@ async fn test_context_and_page_handlers_both_fire() {
 
 /// Verify the common::setup() helper works and returns a usable page.
 #[tokio::test]
-async fn test_common_setup_helper() {
+async fn common_setup_helper() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let title = page.title().await.expect("Failed to get title");
@@ -403,7 +403,7 @@ async fn test_common_setup_helper() {
 /// The waiter MUST be set up before the action that creates the page to avoid
 /// a race condition.
 #[tokio::test]
-async fn test_context_expect_page() {
+async fn context_expect_page() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Set up waiter BEFORE creating the page (critical to avoid race)
@@ -430,7 +430,7 @@ async fn test_context_expect_page() {
 
 /// Test that expect_page() times out when no page is created within the timeout.
 #[tokio::test]
-async fn test_context_expect_page_timeout() {
+async fn context_expect_page_timeout() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Use a very short timeout (100ms) — no page will be created
@@ -459,7 +459,7 @@ async fn test_context_expect_page_timeout() {
 
 /// Test that expect_close() resolves when the context is closed.
 #[tokio::test]
-async fn test_context_expect_close() {
+async fn context_expect_close() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Set up the close waiter BEFORE closing the context
@@ -487,7 +487,7 @@ async fn test_context_expect_close() {
 /// A dialog handler registered on the BrowserContext fires for dialogs triggered
 /// from any page in that context.
 #[tokio::test]
-async fn test_context_on_dialog() {
+async fn context_on_dialog() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     let dialog_messages: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(vec![]));
@@ -559,7 +559,7 @@ async fn wait_at_least(c: &std::sync::atomic::AtomicUsize, min: usize, ms: u64) 
 }
 
 #[tokio::test]
-async fn test_context_on_page_load_and_close() {
+async fn context_on_page_load_and_close() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let (playwright, browser, context) = crate::common::setup_context().await;
 
@@ -608,7 +608,7 @@ async fn test_context_on_page_load_and_close() {
 }
 
 #[tokio::test]
-async fn test_context_on_frame_navigated() {
+async fn context_on_frame_navigated() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let (playwright, browser, context) = crate::common::setup_context().await;
     let count = Arc::new(AtomicUsize::new(0));
@@ -639,7 +639,7 @@ async fn test_context_on_frame_navigated() {
 }
 
 #[tokio::test]
-async fn test_context_on_frame_attached() {
+async fn context_on_frame_attached() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let server = TestServer::start().await;
     let (playwright, browser, context) = crate::common::setup_context().await;
@@ -672,7 +672,7 @@ async fn test_context_on_frame_attached() {
 }
 
 #[tokio::test]
-async fn test_context_on_download() {
+async fn context_on_download() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let (playwright, browser, context) = crate::common::setup_context().await;
     let count = Arc::new(AtomicUsize::new(0));
@@ -707,7 +707,7 @@ async fn test_context_on_download() {
 }
 
 #[tokio::test]
-async fn test_context_weberror_location() {
+async fn context_weberror_location() {
     let (playwright, browser, context) = crate::common::setup_context().await;
     let captured: Arc<Mutex<Option<bool>>> = Arc::new(Mutex::new(None));
     let c = captured.clone();

@@ -9,7 +9,7 @@ use playwright_rs::protocol::{
 // ============================================================================
 
 #[tokio::test]
-async fn test_context_cookies_retrieve() {
+async fn context_cookies_retrieve() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Add a cookie via add_cookies
@@ -36,7 +36,7 @@ async fn test_context_cookies_retrieve() {
 }
 
 #[tokio::test]
-async fn test_context_cookies_with_url_filter() {
+async fn context_cookies_with_url_filter() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Add cookies for two different domains
@@ -66,7 +66,7 @@ async fn test_context_cookies_with_url_filter() {
 }
 
 #[tokio::test]
-async fn test_context_cookies_empty_initially() {
+async fn context_cookies_empty_initially() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // New context should have no cookies
@@ -82,7 +82,7 @@ async fn test_context_cookies_empty_initially() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_context_clear_cookies_all() {
+async fn context_clear_cookies_all() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Add some cookies
@@ -117,7 +117,7 @@ async fn test_context_clear_cookies_all() {
 }
 
 #[tokio::test]
-async fn test_context_clear_cookies_with_name_filter() {
+async fn context_clear_cookies_with_name_filter() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Add two cookies
@@ -153,7 +153,7 @@ async fn test_context_clear_cookies_with_name_filter() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_context_set_extra_http_headers() {
+async fn context_set_extra_http_headers() {
     let server = TestServer::start().await;
     let (_pw, browser, context) = crate::common::setup_context().await;
     let page = context.new_page().await.expect("Failed to create page");
@@ -197,7 +197,7 @@ async fn test_context_set_extra_http_headers() {
 }
 
 #[tokio::test]
-async fn test_context_set_extra_http_headers_multiple() {
+async fn context_set_extra_http_headers_multiple() {
     let server = TestServer::start().await;
     let (_pw, browser, context) = crate::common::setup_context().await;
     let page = context.new_page().await.expect("Failed to create page");
@@ -241,7 +241,7 @@ async fn test_context_set_extra_http_headers_multiple() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_context_grant_permissions() {
+async fn context_grant_permissions() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Grant geolocation permission - should not error
@@ -255,7 +255,7 @@ async fn test_context_grant_permissions() {
 }
 
 #[tokio::test]
-async fn test_context_grant_permissions_with_origin() {
+async fn context_grant_permissions_with_origin() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Grant geolocation permission for a specific origin
@@ -270,7 +270,7 @@ async fn test_context_grant_permissions_with_origin() {
 }
 
 #[tokio::test]
-async fn test_context_grant_and_clear_permissions() {
+async fn context_grant_and_clear_permissions() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Grant notifications permission
@@ -290,7 +290,7 @@ async fn test_context_grant_and_clear_permissions() {
 }
 
 #[tokio::test]
-async fn test_context_grant_multiple_permissions() {
+async fn context_grant_multiple_permissions() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Grant multiple permissions at once
@@ -308,7 +308,7 @@ async fn test_context_grant_multiple_permissions() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_context_set_geolocation() {
+async fn context_set_geolocation() {
     // Geolocation requires a secure context. localhost is treated as secure by Chromium.
     let server = TestServer::start().await;
     let (_pw, browser, context) = crate::common::setup_context().await;
@@ -357,7 +357,7 @@ async fn test_context_set_geolocation() {
 }
 
 #[tokio::test]
-async fn test_context_set_geolocation_clear() {
+async fn context_set_geolocation_clear() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Set geolocation first
@@ -385,7 +385,7 @@ async fn test_context_set_geolocation_clear() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_context_set_offline_blocks_navigation() {
+async fn context_set_offline_blocks_navigation() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let page = context.new_page().await.expect("Failed to create page");
 
@@ -404,7 +404,7 @@ async fn test_context_set_offline_blocks_navigation() {
 }
 
 #[tokio::test]
-async fn test_context_set_offline_then_online() {
+async fn context_set_offline_then_online() {
     let server = TestServer::start().await;
     let (_pw, browser, context) = crate::common::setup_context().await;
     let page = context.new_page().await.expect("Failed to create page");
@@ -436,7 +436,7 @@ async fn test_context_set_offline_then_online() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_page_bring_to_front() {
+async fn page_bring_to_front() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Create two pages
@@ -458,7 +458,7 @@ async fn test_page_bring_to_front() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_page_viewport_size_with_viewport() {
+async fn page_viewport_size_with_viewport() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await
@@ -497,7 +497,7 @@ async fn test_page_viewport_size_with_viewport() {
 }
 
 #[tokio::test]
-async fn test_page_viewport_size_no_viewport() {
+async fn page_viewport_size_no_viewport() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await
@@ -528,7 +528,7 @@ async fn test_page_viewport_size_no_viewport() {
 }
 
 #[tokio::test]
-async fn test_page_viewport_size_after_set() {
+async fn page_viewport_size_after_set() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await
@@ -576,7 +576,7 @@ async fn test_page_viewport_size_after_set() {
 }
 
 #[tokio::test]
-async fn test_add_cookies_with_url_defaults_the_path_to_its_directory() {
+async fn add_cookies_with_url_defaults_the_path_to_its_directory() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     context

@@ -5,7 +5,7 @@
 use playwright_rs::protocol::{BrowserContextOptions, ProxySettings, Viewport};
 
 #[test]
-fn test_proxy_settings_serialization() {
+fn proxy_settings_serialization() {
     // Verify ProxySettings serializes correctly to match Playwright's expected format
     let proxy = ProxySettings::new("http://proxy.example.com:8080")
         .bypass(".example.com, localhost")
@@ -21,7 +21,7 @@ fn test_proxy_settings_serialization() {
 }
 
 #[test]
-fn test_proxy_settings_minimal() {
+fn proxy_settings_minimal() {
     // Verify only server is required, optional fields are skipped
     let proxy = ProxySettings::new("socks5://proxy:1080");
 
@@ -34,7 +34,7 @@ fn test_proxy_settings_minimal() {
 }
 
 #[test]
-fn test_browser_context_options_with_proxy() {
+fn browser_context_options_with_proxy() {
     // Verify proxy can be set via builder pattern
     let options = BrowserContextOptions::builder()
         .proxy(ProxySettings::new("http://localhost:8888"))
@@ -45,7 +45,7 @@ fn test_browser_context_options_with_proxy() {
 }
 
 #[test]
-fn test_browser_context_options_serialization_with_proxy() {
+fn browser_context_options_serialization_with_proxy() {
     // Verify the full options struct serializes correctly with proxy
     let options = BrowserContextOptions::builder()
         .viewport(Viewport {
@@ -67,7 +67,7 @@ fn test_browser_context_options_serialization_with_proxy() {
 }
 
 #[test]
-fn test_proxy_settings_backward_compat_import() {
+fn proxy_settings_backward_compat_import() {
     // Verify ProxySettings can be imported from api module (backward compatibility)
     use playwright_rs::api::ProxySettings as ApiProxySettings;
 

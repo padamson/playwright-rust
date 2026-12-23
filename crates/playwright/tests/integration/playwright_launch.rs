@@ -1,7 +1,7 @@
 use playwright_rs::protocol::Playwright;
 
 #[tokio::test]
-async fn test_playwright_launch() {
+async fn playwright_launch() {
     crate::common::init_tracing();
     // Launch Playwright
     let playwright = Playwright::launch()
@@ -32,7 +32,7 @@ async fn test_playwright_launch() {
 /// Verifies that we can create multiple independent Playwright instances,
 /// each with their own connection to separate server processes.
 #[tokio::test]
-async fn test_multiple_playwright_instances() {
+async fn multiple_playwright_instances() {
     crate::common::init_tracing();
     // Launch first instance
     let playwright1 = Playwright::launch()
@@ -51,7 +51,7 @@ async fn test_multiple_playwright_instances() {
 
 /// Test error handling: Error::ServerNotFound variant is defined and displays correctly.
 #[tokio::test]
-async fn test_launch_with_driver_not_found() {
+async fn launch_with_driver_not_found() {
     use playwright_rs::Error;
 
     let error = Error::ServerNotFound;
@@ -61,7 +61,7 @@ async fn test_launch_with_driver_not_found() {
 
 /// Test graceful cleanup: dropping a Playwright instance allows creating a new one.
 #[tokio::test]
-async fn test_graceful_cleanup_on_drop() {
+async fn graceful_cleanup_on_drop() {
     crate::common::init_tracing();
     // Create a Playwright instance in a scope
     {
@@ -86,7 +86,7 @@ async fn test_graceful_cleanup_on_drop() {
 
 /// Test that playwright.devices() returns a non-empty map.
 #[tokio::test]
-async fn test_playwright_devices_not_empty() {
+async fn playwright_devices_not_empty() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await
@@ -101,7 +101,7 @@ async fn test_playwright_devices_not_empty() {
 
 /// Test that a known device like "iPhone 13" exists with expected fields.
 #[tokio::test]
-async fn test_playwright_devices_iphone() {
+async fn playwright_devices_iphone() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await

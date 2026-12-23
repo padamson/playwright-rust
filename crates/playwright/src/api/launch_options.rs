@@ -285,7 +285,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_launch_options_default() {
+    fn launch_options_default() {
         let opts = LaunchOptions::default();
         assert!(opts.headless.is_none());
         assert!(opts.args.is_none());
@@ -365,7 +365,7 @@ mod tests {
     }
 
     #[test]
-    fn test_launch_options_builder() {
+    fn launch_options_builder() {
         let opts = LaunchOptions::default()
             .headless(false)
             .slow_mo(100.0)
@@ -377,7 +377,7 @@ mod tests {
     }
 
     #[test]
-    fn test_launch_options_normalize_env() {
+    fn launch_options_normalize_env() {
         let opts = LaunchOptions::default().env(HashMap::from([
             ("FOO".to_string(), "bar".to_string()),
             ("BAZ".to_string(), "qux".to_string()),
@@ -400,7 +400,7 @@ mod tests {
     }
 
     #[test]
-    fn test_launch_options_normalize_ignore_default_args_bool() {
+    fn launch_options_normalize_ignore_default_args_bool() {
         let opts = LaunchOptions::default().ignore_default_args(IgnoreDefaultArgs::Bool(true));
 
         let normalized = opts.normalize();
@@ -411,7 +411,7 @@ mod tests {
     }
 
     #[test]
-    fn test_launch_options_normalize_ignore_default_args_array() {
+    fn launch_options_normalize_ignore_default_args_array() {
         let opts = LaunchOptions::default()
             .ignore_default_args(IgnoreDefaultArgs::Array(vec!["--foo".to_string()]));
 
@@ -426,7 +426,7 @@ mod tests {
     }
 
     #[test]
-    fn test_proxy_settings() {
+    fn proxy_settings() {
         let proxy = ProxySettings {
             server: "http://proxy:8080".to_string(),
             bypass: Some("localhost,127.0.0.1".to_string()),
@@ -439,7 +439,7 @@ mod tests {
     }
 
     #[test]
-    fn test_builder_pattern_chaining() {
+    fn builder_pattern_chaining() {
         let opts = LaunchOptions::new()
             .headless(true)
             .slow_mo(50.0)

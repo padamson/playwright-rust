@@ -2187,17 +2187,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_escape_for_selector_case_insensitive() {
+    fn escape_for_selector_case_insensitive() {
         assert_eq!(escape_for_selector("hello", false), "\"hello\"i");
     }
 
     #[test]
-    fn test_escape_for_selector_exact() {
+    fn escape_for_selector_exact() {
         assert_eq!(escape_for_selector("hello", true), "\"hello\"s");
     }
 
     #[test]
-    fn test_escape_for_selector_with_quotes() {
+    fn escape_for_selector_with_quotes() {
         assert_eq!(
             escape_for_selector("say \"hi\"", false),
             "\"say \\\"hi\\\"\"i"
@@ -2205,7 +2205,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_text_selector_case_insensitive() {
+    fn get_by_text_selector_case_insensitive() {
         assert_eq!(
             get_by_text_selector("Click me", false),
             "internal:text=\"Click me\"i"
@@ -2213,7 +2213,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_text_selector_exact() {
+    fn get_by_text_selector_exact() {
         assert_eq!(
             get_by_text_selector("Click me", true),
             "internal:text=\"Click me\"s"
@@ -2221,7 +2221,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_label_selector() {
+    fn get_by_label_selector_case_insensitive() {
         assert_eq!(
             get_by_label_selector("Email", false),
             "internal:label=\"Email\"i"
@@ -2229,7 +2229,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_placeholder_selector() {
+    fn get_by_placeholder_selector_case_insensitive() {
         assert_eq!(
             get_by_placeholder_selector("Enter name", false),
             "internal:attr=[placeholder=\"Enter name\"i]"
@@ -2237,7 +2237,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_alt_text_selector() {
+    fn get_by_alt_text_selector_exact() {
         assert_eq!(
             get_by_alt_text_selector("Logo", true),
             "internal:attr=[alt=\"Logo\"s]"
@@ -2245,7 +2245,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_title_selector() {
+    fn get_by_title_selector_case_insensitive() {
         assert_eq!(
             get_by_title_selector("Help", false),
             "internal:attr=[title=\"Help\"i]"
@@ -2253,7 +2253,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_test_id_selector() {
+    fn get_by_test_id_selector_uses_data_testid() {
         assert_eq!(
             get_by_test_id_selector("submit-btn"),
             "internal:testid=[data-testid=\"submit-btn\"s]"
@@ -2261,7 +2261,7 @@ mod tests {
     }
 
     #[test]
-    fn test_escape_for_attribute_selector_case_insensitive() {
+    fn escape_for_attribute_selector_case_insensitive() {
         assert_eq!(
             escape_for_attribute_selector("Submit", false),
             "\"Submit\"i"
@@ -2269,12 +2269,12 @@ mod tests {
     }
 
     #[test]
-    fn test_escape_for_attribute_selector_exact() {
+    fn escape_for_attribute_selector_exact() {
         assert_eq!(escape_for_attribute_selector("Submit", true), "\"Submit\"s");
     }
 
     #[test]
-    fn test_escape_for_attribute_selector_escapes_quotes() {
+    fn escape_for_attribute_selector_escapes_quotes() {
         assert_eq!(
             escape_for_attribute_selector("Say \"hello\"", false),
             "\"Say \\\"hello\\\"\"i"
@@ -2282,7 +2282,7 @@ mod tests {
     }
 
     #[test]
-    fn test_escape_for_attribute_selector_escapes_backslashes() {
+    fn escape_for_attribute_selector_escapes_backslashes() {
         assert_eq!(
             escape_for_attribute_selector("path\\to", true),
             "\"path\\\\to\"s"
@@ -2290,7 +2290,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_role_selector_role_only() {
+    fn get_by_role_selector_role_only() {
         assert_eq!(
             get_by_role_selector(AriaRole::Button, None),
             "internal:role=button"
@@ -2298,7 +2298,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_role_selector_with_name() {
+    fn get_by_role_selector_with_name() {
         let opts = GetByRoleOptions::default().name("Submit");
         assert_eq!(
             get_by_role_selector(AriaRole::Button, Some(opts)),
@@ -2307,7 +2307,7 @@ mod tests {
     }
 
     #[test]
-    fn test_filter_options_setters() {
+    fn filter_options_setters() {
         let opts = FilterOptions::default()
             .has_text("a")
             .has_not_text("b")
@@ -2370,7 +2370,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_role_selector_with_description() {
+    fn get_by_role_selector_with_description() {
         let opts = GetByRoleOptions::default().description("Close dialog");
         assert_eq!(
             get_by_role_selector(AriaRole::Button, Some(opts)),
@@ -2384,7 +2384,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_role_selector_with_name_exact() {
+    fn get_by_role_selector_with_name_exact() {
         let opts = GetByRoleOptions::default().name("Submit").exact(true);
         assert_eq!(
             get_by_role_selector(AriaRole::Button, Some(opts)),
@@ -2393,7 +2393,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_role_selector_with_checked() {
+    fn get_by_role_selector_with_checked() {
         let opts = GetByRoleOptions::default().checked(true);
         assert_eq!(
             get_by_role_selector(AriaRole::Checkbox, Some(opts)),
@@ -2402,7 +2402,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_role_selector_with_level() {
+    fn get_by_role_selector_with_level() {
         let opts = GetByRoleOptions::default().level(2);
         assert_eq!(
             get_by_role_selector(AriaRole::Heading, Some(opts)),
@@ -2411,7 +2411,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_role_selector_with_disabled() {
+    fn get_by_role_selector_with_disabled() {
         let opts = GetByRoleOptions::default().disabled(true);
         assert_eq!(
             get_by_role_selector(AriaRole::Button, Some(opts)),
@@ -2420,7 +2420,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_role_selector_with_selected() {
+    fn get_by_role_selector_with_selected() {
         let opts = GetByRoleOptions::default().selected(true);
         assert_eq!(
             get_by_role_selector(AriaRole::Option, Some(opts)),
@@ -2429,7 +2429,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_role_selector_with_expanded() {
+    fn get_by_role_selector_with_expanded() {
         let opts = GetByRoleOptions::default().expanded(true);
         assert_eq!(
             get_by_role_selector(AriaRole::Button, Some(opts)),
@@ -2438,7 +2438,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_role_selector_include_hidden() {
+    fn get_by_role_selector_include_hidden() {
         let opts = GetByRoleOptions::default().include_hidden(true);
         assert_eq!(
             get_by_role_selector(AriaRole::Button, Some(opts)),
@@ -2447,7 +2447,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_role_selector_property_order() {
+    fn get_by_role_selector_property_order() {
         // All properties: checked, disabled, selected, expanded, include-hidden, level, name, pressed
         let opts = GetByRoleOptions::default()
             .pressed(true)
@@ -2461,7 +2461,7 @@ mod tests {
     }
 
     #[test]
-    fn test_get_by_role_selector_name_with_special_chars() {
+    fn get_by_role_selector_name_with_special_chars() {
         let opts = GetByRoleOptions::default()
             .name("Click \"here\" now")
             .exact(true);
@@ -2472,7 +2472,7 @@ mod tests {
     }
 
     #[test]
-    fn test_aria_role_as_str() {
+    fn aria_role_as_str() {
         assert_eq!(AriaRole::Button.as_str(), "button");
         assert_eq!(AriaRole::Heading.as_str(), "heading");
         assert_eq!(AriaRole::Link.as_str(), "link");

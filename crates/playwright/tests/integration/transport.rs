@@ -7,7 +7,7 @@ use tokio::time::{Duration, timeout};
 
 /// Test that we can launch a real Playwright server and create a transport
 #[tokio::test]
-async fn test_transport_with_real_server() {
+async fn transport_with_real_server() {
     crate::common::init_tracing();
     // Launch Playwright server
     let mut server = PlaywrightServer::launch()
@@ -70,7 +70,7 @@ async fn test_transport_with_real_server() {
 
 /// Test that transport can send a message to real server without panicking
 #[tokio::test]
-async fn test_send_message_to_real_server() {
+async fn send_message_to_real_server() {
     crate::common::init_tracing();
     // Launch Playwright server
     let mut server = PlaywrightServer::launch()
@@ -103,7 +103,7 @@ async fn test_send_message_to_real_server() {
 
 /// Test that transport handles server crash gracefully
 #[tokio::test]
-async fn test_transport_handles_server_crash() {
+async fn transport_handles_server_crash() {
     crate::common::init_tracing();
     let mut server = PlaywrightServer::launch()
         .await
@@ -153,7 +153,7 @@ async fn test_transport_handles_server_crash() {
 
 /// Test that small messages (< 32KB) are handled correctly
 #[tokio::test]
-async fn test_small_message_reading() {
+async fn small_message_reading() {
     crate::common::init_tracing();
     let (_stdin_read, stdin_write) = tokio::io::duplex(64 * 1024);
     let (stdout_read, mut stdout_write) = tokio::io::duplex(64 * 1024);
@@ -195,7 +195,7 @@ async fn test_small_message_reading() {
 
 /// Test that messages exactly 32KB are handled correctly
 #[tokio::test]
-async fn test_exactly_buffer_size_message() {
+async fn exactly_buffer_size_message() {
     crate::common::init_tracing();
     let (_stdin_read, stdin_write) = tokio::io::duplex(128 * 1024);
     let (stdout_read, mut stdout_write) = tokio::io::duplex(128 * 1024);
@@ -243,7 +243,7 @@ async fn test_exactly_buffer_size_message() {
 
 /// Test that messages just over 32KB require chunked reading
 #[tokio::test]
-async fn test_just_over_buffer_size_message() {
+async fn just_over_buffer_size_message() {
     crate::common::init_tracing();
     let (_stdin_read, stdin_write) = tokio::io::duplex(128 * 1024);
     let (stdout_read, mut stdout_write) = tokio::io::duplex(128 * 1024);
@@ -284,7 +284,7 @@ async fn test_just_over_buffer_size_message() {
 
 /// Test that very large messages (> 100KB) are handled correctly
 #[tokio::test]
-async fn test_very_large_message_chunked_reading() {
+async fn very_large_message_chunked_reading() {
     crate::common::init_tracing();
     let (_stdin_read, stdin_write) = tokio::io::duplex(1024 * 1024); // 1MB buffer
     let (stdout_read, mut stdout_write) = tokio::io::duplex(1024 * 1024);
@@ -326,7 +326,7 @@ async fn test_very_large_message_chunked_reading() {
 
 /// Test that multiple large messages in sequence are handled correctly
 #[tokio::test]
-async fn test_multiple_large_messages_in_sequence() {
+async fn multiple_large_messages_in_sequence() {
     crate::common::init_tracing();
     let (_stdin_read, stdin_write) = tokio::io::duplex(2 * 1024 * 1024); // 2MB buffer
     let (stdout_read, mut stdout_write) = tokio::io::duplex(2 * 1024 * 1024);
@@ -378,7 +378,7 @@ async fn test_multiple_large_messages_in_sequence() {
 
 /// Test that chunked reading handles odd message sizes correctly
 #[tokio::test]
-async fn test_odd_sized_messages() {
+async fn odd_sized_messages() {
     crate::common::init_tracing();
     let (_stdin_read, stdin_write) = tokio::io::duplex(512 * 1024);
     let (stdout_read, mut stdout_write) = tokio::io::duplex(512 * 1024);
@@ -427,7 +427,7 @@ async fn test_odd_sized_messages() {
 // Ideally we reuse the existing test_server.rs in tests/
 
 #[tokio::test]
-async fn test_websocket_interception() {
+async fn websocket_interception() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()

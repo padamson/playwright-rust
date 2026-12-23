@@ -6,7 +6,7 @@ use crate::test_server::TestServer;
 
 /// Test that response.body() returns non-empty bytes for a page navigation.
 #[tokio::test]
-async fn test_response_body() {
+async fn response_body() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -25,7 +25,7 @@ async fn test_response_body() {
 
 /// Test that response.text() returns the HTML content as a string.
 #[tokio::test]
-async fn test_response_text() {
+async fn response_text() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -48,7 +48,7 @@ async fn test_response_text() {
 
 /// Test that response.json() parses a JSON endpoint response correctly.
 #[tokio::test]
-async fn test_response_json() {
+async fn response_json() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -78,7 +78,7 @@ async fn test_response_json() {
 
 /// Test that response.header_value() returns the content-type header.
 #[tokio::test]
-async fn test_response_header_value() {
+async fn response_header_value() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -117,7 +117,7 @@ async fn test_response_header_value() {
 
 /// Test that response.headers_array() returns all headers as name-value pairs.
 #[tokio::test]
-async fn test_response_headers_array() {
+async fn response_headers_array() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -157,7 +157,7 @@ async fn test_response_headers_array() {
 
 /// Test that response.all_headers() returns a HashMap with headers merged (lowercased keys).
 #[tokio::test]
-async fn test_response_all_headers() {
+async fn response_all_headers() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -190,7 +190,7 @@ async fn test_response_all_headers() {
 
 /// Test that response.http_version() returns a non-empty HTTP version string.
 #[tokio::test]
-async fn test_response_http_version() {
+async fn response_http_version() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 

@@ -68,9 +68,9 @@ function Test-BrowserLaunch {
     $before = (Get-Process -Name "*$BrowserName*" -ErrorAction SilentlyContinue).Count
 
     # Run single browser test
-    $testName = "test_launch_chromium"
-    if ($BrowserName -eq "firefox") { $testName = "test_launch_firefox" }
-    if ($BrowserName -eq "webkit") { $testName = "test_launch_webkit" }
+    $testName = "launch_chromium"
+    if ($BrowserName -eq "firefox") { $testName = "launch_firefox" }
+    if ($BrowserName -eq "webkit") { $testName = "launch_webkit" }
 
     Write-Host "Running: cargo test $testName --verbose -- --nocapture" -ForegroundColor Gray
     cargo test $testName --verbose -- --nocapture

@@ -44,7 +44,7 @@ async fn assert_fulfilled_document(
 }
 
 #[tokio::test]
-async fn test_route_continue_with_headers() {
+async fn route_continue_with_headers() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -69,7 +69,7 @@ async fn test_route_continue_with_headers() {
 }
 
 #[tokio::test]
-async fn test_route_continue_with_method() {
+async fn route_continue_with_method() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -93,7 +93,7 @@ async fn test_route_continue_with_method() {
 }
 
 #[tokio::test]
-async fn test_route_continue_with_post_data() {
+async fn route_continue_with_post_data() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -120,7 +120,7 @@ async fn test_route_continue_with_post_data() {
 }
 
 #[tokio::test]
-async fn test_route_continue_with_post_data_bytes() {
+async fn route_continue_with_post_data_bytes() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -147,7 +147,7 @@ async fn test_route_continue_with_post_data_bytes() {
 }
 
 #[tokio::test]
-async fn test_route_continue_with_url() {
+async fn route_continue_with_url() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -174,7 +174,7 @@ async fn test_route_continue_with_url() {
 }
 
 #[tokio::test]
-async fn test_route_continue_with_combined_overrides() {
+async fn route_continue_with_combined_overrides() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -207,7 +207,7 @@ async fn test_route_continue_with_combined_overrides() {
 }
 
 #[tokio::test]
-async fn test_route_continue_no_overrides() {
+async fn route_continue_no_overrides() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -232,7 +232,7 @@ async fn test_route_continue_no_overrides() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_route_fulfill_main_document() {
+async fn route_fulfill_main_document() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -244,7 +244,7 @@ async fn test_route_fulfill_main_document() {
 
 #[tokio::test]
 #[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn test_route_fulfill_main_document_firefox() {
+async fn route_fulfill_main_document_firefox() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -265,7 +265,7 @@ async fn test_route_fulfill_main_document_firefox() {
 
 #[tokio::test]
 #[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn test_route_fulfill_main_document_webkit() {
+async fn route_fulfill_main_document_webkit() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -285,7 +285,7 @@ async fn test_route_fulfill_main_document_webkit() {
 }
 
 #[tokio::test]
-async fn test_route_fulfill_main_document_with_status() {
+async fn route_fulfill_main_document_with_status() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -296,7 +296,7 @@ async fn test_route_fulfill_main_document_with_status() {
 }
 
 #[tokio::test]
-async fn test_route_fulfill_fetch_json() {
+async fn route_fulfill_fetch_json() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -331,7 +331,7 @@ async fn test_route_fulfill_fetch_json() {
 }
 
 #[tokio::test]
-async fn test_page_route_from_har() {
+async fn page_route_from_har() {
     let (playwright, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -408,7 +408,7 @@ async fn test_page_route_from_har() {
 }
 
 #[tokio::test]
-async fn test_context_route_from_har() {
+async fn context_route_from_har() {
     let server = TestServer::start().await;
     let (playwright, browser, context) = crate::common::setup_context().await;
 

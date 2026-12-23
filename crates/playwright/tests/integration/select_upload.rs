@@ -8,7 +8,7 @@ use std::io::Write;
 // ============================================================================
 
 #[tokio::test]
-async fn test_select_option_methods() {
+async fn select_option_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -56,7 +56,7 @@ async fn test_select_option_methods() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_select_multiple_options() {
+async fn select_multiple_options() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -92,7 +92,7 @@ async fn test_select_multiple_options() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_file_upload_methods() {
+async fn file_upload_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -163,7 +163,7 @@ async fn test_file_upload_methods() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_cross_browser_smoke() {
+async fn cross_browser_smoke() {
     // Smoke test to verify select and upload work in Firefox and WebKit
     // (Rust bindings use the same protocol layer for all browsers,
     //  so we don't need exhaustive cross-browser testing for each feature)

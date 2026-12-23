@@ -19,7 +19,7 @@ async fn notified_or_timeout(notify: &Notify, ms: u64, what: &str) {
 /// Exercises local GET-request accessors in a single browser session:
 /// headers(), post_data() for GET, and failure() for a successful request.
 #[tokio::test]
-async fn test_request_local_get_accessors() {
+async fn request_local_get_accessors() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -103,7 +103,7 @@ async fn test_request_local_get_accessors() {
 
 /// Test that request.failure() returns Some(error_text) for failed requests.
 #[tokio::test]
-async fn test_request_failure_text() {
+async fn request_failure_text() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let captured: Arc<Mutex<Option<playwright_rs::protocol::Request>>> = Arc::new(Mutex::new(None));
@@ -147,7 +147,7 @@ async fn test_request_failure_text() {
 /// Exercises POST-request data accessors in a single browser session:
 /// post_data(), post_data_buffer(), and post_data_json().
 #[tokio::test]
-async fn test_request_post_data_methods() {
+async fn request_post_data_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -280,7 +280,7 @@ async fn test_request_post_data_methods() {
 }
 
 #[tokio::test]
-async fn test_post_data_json_parses_a_form_body() {
+async fn post_data_json_parses_a_form_body() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
     page.goto(&server.url(), None)
@@ -339,7 +339,7 @@ async fn test_post_data_json_parses_a_form_body() {
 
 /// Test that request.existing_response() returns None initially and Some after the response event.
 #[tokio::test]
-async fn test_request_existing_response() {
+async fn request_existing_response() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -408,7 +408,7 @@ async fn test_request_existing_response() {
 /// Exercises RPC header and timing accessors in a single browser session:
 /// headers_array(), all_headers(), header_value(), and timing().
 #[tokio::test]
-async fn test_request_rpc_header_and_timing_methods() {
+async fn request_rpc_header_and_timing_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 

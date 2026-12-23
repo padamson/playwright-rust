@@ -7,7 +7,7 @@ use crate::test_server::TestServer;
 /// Exercises on_request, on_response, on_request_finished, and on_request_failed events
 /// for a simple page load and an iframe-containing page load.
 #[tokio::test]
-async fn test_page_network_events() {
+async fn page_network_events() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -145,7 +145,7 @@ async fn test_page_network_events() {
 }
 
 #[tokio::test]
-async fn test_request_failed_event() {
+async fn request_failed_event() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     let events = Arc::new(Mutex::new(vec![]));

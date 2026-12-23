@@ -7,7 +7,7 @@ use playwright_rs::{Error, PLAYWRIGHT_VERSION};
 
 /// Test that verifies Error::BrowserNotInstalled variant exists
 #[test]
-fn test_browser_not_installed_error_type_exists() {
+fn browser_not_installed_error_type_exists() {
     // Create a BrowserNotInstalled error
     let error = Error::BrowserNotInstalled {
         browser_name: "chromium".to_string(),
@@ -24,7 +24,7 @@ fn test_browser_not_installed_error_type_exists() {
 
 /// Test that BrowserNotInstalled error includes the PLAYWRIGHT_VERSION constant
 #[test]
-fn test_browser_not_installed_includes_version() {
+fn browser_not_installed_includes_version() {
     let error = Error::BrowserNotInstalled {
         browser_name: "firefox".to_string(),
         message: "Looks like Playwright Test or Playwright was just installed or updated."
@@ -44,7 +44,7 @@ fn test_browser_not_installed_includes_version() {
 
 /// Test that BrowserNotInstalled error includes installation command
 #[test]
-fn test_browser_not_installed_includes_install_command() {
+fn browser_not_installed_includes_install_command() {
     let error = Error::BrowserNotInstalled {
         browser_name: "webkit".to_string(),
         message: "Looks like Playwright Test or Playwright was just installed or updated."
@@ -65,7 +65,7 @@ fn test_browser_not_installed_includes_install_command() {
 
 /// Test that the error message is user-friendly
 #[test]
-fn test_browser_not_installed_error_is_helpful() {
+fn browser_not_installed_error_is_helpful() {
     let error = Error::BrowserNotInstalled {
         browser_name: "chromium".to_string(),
         message: "Looks like Playwright Test or Playwright was just installed or updated."
@@ -87,7 +87,7 @@ fn test_browser_not_installed_error_is_helpful() {
 
 /// Test error message for different browsers
 #[test]
-fn test_browser_not_installed_different_browsers() {
+fn browser_not_installed_different_browsers() {
     let browsers = vec!["chromium", "firefox", "webkit"];
 
     for browser in browsers {

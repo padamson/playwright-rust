@@ -8,7 +8,7 @@
 /// A page script that saves through showSaveFilePicker lands in the fake,
 /// and the test can read back what was written.
 #[tokio::test]
-async fn test_save_flow_captures_bytes_and_name() {
+async fn save_flow_captures_bytes_and_name() {
     let (_pw, browser, page) = crate::common::setup().await;
     let fs = page
         .fake_file_system()
@@ -45,7 +45,7 @@ async fn test_save_flow_captures_bytes_and_name() {
 
 /// Bytes seeded with set_open_file come back through showOpenFilePicker.
 #[tokio::test]
-async fn test_open_flow_reads_seeded_file() {
+async fn open_flow_reads_seeded_file() {
     let (_pw, browser, page) = crate::common::setup().await;
     let fs = page.fake_file_system().await.expect("install");
 
@@ -77,7 +77,7 @@ async fn test_open_flow_reads_seeded_file() {
 /// The fake's permission state is settable, and requestPermission upgrades
 /// prompt to granted like the real API's user-approval path.
 #[tokio::test]
-async fn test_permission_state_is_controllable() {
+async fn permission_state_is_controllable() {
     let (_pw, browser, page) = crate::common::setup().await;
     let fs = page.fake_file_system().await.expect("install");
 
@@ -109,7 +109,7 @@ async fn test_permission_state_is_controllable() {
 /// A save round-trips: after the app writes a file, reopening through the
 /// picker yields the written content (the in-place save/reopen loop).
 #[tokio::test]
-async fn test_save_then_reopen_round_trip() {
+async fn save_then_reopen_round_trip() {
     let (_pw, browser, page) = crate::common::setup().await;
     let _fs = page.fake_file_system().await.expect("install");
 
@@ -143,7 +143,7 @@ async fn test_save_then_reopen_round_trip() {
 /// throws `DataCloneError` and an app's save flow silently breaks while the fake
 /// still records the write — a false green.
 #[tokio::test]
-async fn test_handle_persists_to_indexeddb() {
+async fn handle_persists_to_indexeddb() {
     let (_pw, browser, page) = crate::common::setup().await;
     let fs = page.fake_file_system().await.expect("install");
 
@@ -199,7 +199,7 @@ async fn test_handle_persists_to_indexeddb() {
 /// pattern is testable across a `reload()` — the fake's in-memory content and
 /// permission otherwise reset when the page reloads.
 #[tokio::test]
-async fn test_seed_on_navigation_survives_reload() {
+async fn seed_on_navigation_survives_reload() {
     let (_pw, browser, page) = crate::common::setup().await;
     let fs = page.fake_file_system().await.expect("install");
 
@@ -241,7 +241,7 @@ async fn test_seed_on_navigation_survives_reload() {
 
 /// The fake is opt-in: a page that never asked for it sees no shim state.
 #[tokio::test]
-async fn test_fake_is_opt_in() {
+async fn fake_is_opt_in() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content("<html><body></body></html>", None)

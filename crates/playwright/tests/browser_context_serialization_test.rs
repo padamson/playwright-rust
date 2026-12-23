@@ -11,7 +11,7 @@ fn record_har_is_applied_by_the_client_not_sent() {
 }
 
 #[test]
-fn test_serialize_record_video() {
+fn serialize_record_video() {
     let options = BrowserContextOptions::builder()
         .record_video(RecordVideo::new("/tmp/videos").size(Viewport {
             width: 800,
@@ -28,7 +28,7 @@ fn test_serialize_record_video() {
 }
 
 #[test]
-fn test_serialize_service_workers() {
+fn serialize_service_workers() {
     let options = BrowserContextOptions::builder()
         .service_workers("block".to_string())
         .build();
@@ -38,7 +38,7 @@ fn test_serialize_service_workers() {
 }
 
 #[test]
-fn test_serialize_no_viewport_as_no_default_viewport() {
+fn serialize_no_viewport_as_no_default_viewport() {
     let options = BrowserContextOptions::builder().no_viewport(true).build();
 
     let json = serde_json::to_value(&options).unwrap();

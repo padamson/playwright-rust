@@ -12,7 +12,7 @@ use playwright_rs::protocol::{
 // ============================================================================
 
 #[tokio::test]
-async fn test_click_actions() {
+async fn click_actions() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -47,7 +47,7 @@ async fn test_click_actions() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_fill_and_clear_actions() {
+async fn fill_and_clear_actions() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -117,7 +117,7 @@ async fn test_fill_and_clear_actions() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_keyboard_actions() {
+async fn keyboard_actions() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -150,7 +150,7 @@ async fn test_keyboard_actions() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_cross_browser_smoke() {
+async fn cross_browser_smoke() {
     crate::common::init_tracing();
     // Smoke test to verify actions work in Firefox and WebKit
     // (Rust bindings use the same protocol layer for all browsers,
@@ -229,7 +229,7 @@ async fn test_cross_browser_smoke() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_action_options_methods() {
+async fn action_options_methods() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -384,7 +384,7 @@ async fn test_action_options_methods() {
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_action_options_cross_browser_smoke() {
+async fn action_options_cross_browser_smoke() {
     crate::common::init_tracing();
     // Smoke test to verify action options work in Firefox and WebKit
     // (Rust bindings use the same protocol layer for all browsers,
@@ -460,7 +460,7 @@ async fn test_action_options_cross_browser_smoke() {
 }
 
 #[tokio::test]
-async fn test_scroll_none_refuses_to_scroll_into_view() {
+async fn scroll_none_refuses_to_scroll_into_view() {
     let (_pw, _browser, page) = crate::common::setup().await;
 
     // A button pushed far below the fold, so acting on it requires scrolling.

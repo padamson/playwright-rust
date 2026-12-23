@@ -9,7 +9,7 @@ use playwright_rs::protocol::{
 
 /// Exercises set_extra_http_headers with a single header and with multiple headers.
 #[tokio::test]
-async fn test_page_set_extra_http_headers() {
+async fn page_set_extra_http_headers() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -84,7 +84,7 @@ async fn test_page_set_extra_http_headers() {
 /// Kept separate from the dark color-scheme test because media state persists
 /// within a page session — mixing both assertions in one page would confuse results.
 #[tokio::test]
-async fn test_page_emulate_media_print() {
+async fn page_emulate_media_print() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -119,7 +119,7 @@ async fn test_page_emulate_media_print() {
 /// Kept separate from the print-media test because media state persists within a
 /// page session.
 #[tokio::test]
-async fn test_page_emulate_media_color_scheme_dark() {
+async fn page_emulate_media_color_scheme_dark() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -153,7 +153,7 @@ async fn test_page_emulate_media_color_scheme_dark() {
 
 /// Test that emulate_media(None) succeeds without error.
 #[tokio::test]
-async fn test_page_emulate_media_none() {
+async fn page_emulate_media_none() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.emulate_media(None)
@@ -169,7 +169,7 @@ async fn test_page_emulate_media_none() {
 
 /// Exercises pdf() with no options and with explicit PdfOptions in one session.
 #[tokio::test]
-async fn test_page_pdf() {
+async fn page_pdf() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -217,7 +217,7 @@ async fn test_page_pdf() {
 
 /// Exercises add_script_tag with valid content and error cases in one session.
 #[tokio::test]
-async fn test_page_add_script_tag() {
+async fn page_add_script_tag() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -271,7 +271,7 @@ async fn test_page_add_script_tag() {
 
 #[tokio::test]
 #[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn test_page_add_script_tag_cross_browser_firefox() {
+async fn page_add_script_tag_cross_browser_firefox() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -309,7 +309,7 @@ async fn test_page_add_script_tag_cross_browser_firefox() {
 
 #[tokio::test]
 #[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn test_page_add_script_tag_cross_browser_webkit() {
+async fn page_add_script_tag_cross_browser_webkit() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -346,7 +346,7 @@ async fn test_page_add_script_tag_cross_browser_webkit() {
 }
 
 #[tokio::test]
-async fn test_page_pick_locator_cancel_releases_handle() {
+async fn page_pick_locator_cancel_releases_handle() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content("<html><body><h1>cancel test</h1></body></html>", None)
@@ -388,7 +388,7 @@ async fn test_page_pick_locator_cancel_releases_handle() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_page_set_and_clear_url_fragment() {
+async fn page_set_and_clear_url_fragment() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -437,7 +437,7 @@ async fn test_page_set_and_clear_url_fragment() {
 }
 
 #[tokio::test]
-async fn test_page_set_url_fragment_escapes_special_characters() {
+async fn page_set_url_fragment_escapes_special_characters() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 

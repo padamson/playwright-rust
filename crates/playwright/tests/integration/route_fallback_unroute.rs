@@ -2,7 +2,7 @@ use crate::test_server::TestServer;
 use std::sync::{Arc, Mutex};
 
 #[tokio::test]
-async fn test_route_fallback_basic() {
+async fn route_fallback_basic() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -28,7 +28,7 @@ async fn test_route_fallback_basic() {
 }
 
 #[tokio::test]
-async fn test_route_fallback_handler_chaining() {
+async fn route_fallback_handler_chaining() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -78,7 +78,7 @@ async fn test_route_fallback_handler_chaining() {
 }
 
 #[tokio::test]
-async fn test_page_unroute_removes_handler() {
+async fn page_unroute_removes_handler() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -130,7 +130,7 @@ async fn test_page_unroute_removes_handler() {
 }
 
 #[tokio::test]
-async fn test_page_unroute_all_clears_all() {
+async fn page_unroute_all_clears_all() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 

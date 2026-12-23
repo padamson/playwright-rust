@@ -5,9 +5,9 @@ use playwright_rs::protocol::{BrowserContextOptions, Playwright, Viewport};
 use tempfile::TempDir;
 
 #[tokio::test]
-async fn test_launch_persistent_context_basic() {
+async fn launch_persistent_context_basic() {
     crate::common::init_tracing();
-    tracing::debug!("[TEST] test_launch_persistent_context_basic: Starting");
+    tracing::debug!("[TEST] launch_persistent_context_basic: Starting");
 
     let server = TestServer::start().await;
 
@@ -41,13 +41,13 @@ async fn test_launch_persistent_context_basic() {
     // Cleanup
     context.close().await.expect("Failed to close context");
     server.shutdown();
-    tracing::debug!("[TEST] test_launch_persistent_context_basic: Complete");
+    tracing::debug!("[TEST] launch_persistent_context_basic: Complete");
 }
 
 #[tokio::test]
-async fn test_launch_persistent_context_with_options() {
+async fn launch_persistent_context_with_options() {
     crate::common::init_tracing();
-    tracing::debug!("[TEST] test_launch_persistent_context_with_options: Starting");
+    tracing::debug!("[TEST] launch_persistent_context_with_options: Starting");
 
     let server = TestServer::start().await;
 
@@ -84,13 +84,13 @@ async fn test_launch_persistent_context_with_options() {
     // Cleanup
     context.close().await.expect("Failed to close context");
     server.shutdown();
-    tracing::debug!("[TEST] test_launch_persistent_context_with_options: Complete");
+    tracing::debug!("[TEST] launch_persistent_context_with_options: Complete");
 }
 
 #[tokio::test]
-async fn test_launch_persistent_context_app_mode() {
+async fn launch_persistent_context_app_mode() {
     crate::common::init_tracing();
-    tracing::debug!("[TEST] test_launch_persistent_context_app_mode: Starting");
+    tracing::debug!("[TEST] launch_persistent_context_app_mode: Starting");
 
     let server = TestServer::start().await;
 
@@ -122,13 +122,13 @@ async fn test_launch_persistent_context_app_mode() {
     // Cleanup
     context.close().await.expect("Failed to close context");
     server.shutdown();
-    tracing::debug!("[TEST] test_launch_persistent_context_app_mode: Complete");
+    tracing::debug!("[TEST] launch_persistent_context_app_mode: Complete");
 }
 
 #[tokio::test]
-async fn test_launch_persistent_context_storage_persistence() {
+async fn launch_persistent_context_storage_persistence() {
     crate::common::init_tracing();
-    tracing::debug!("[TEST] test_launch_persistent_context_storage_persistence: Starting");
+    tracing::debug!("[TEST] launch_persistent_context_storage_persistence: Starting");
 
     // Use a single test server — both sessions navigate to the same origin
     // so localStorage persists across context restarts
@@ -185,7 +185,7 @@ async fn test_launch_persistent_context_storage_persistence() {
     }
 
     server.shutdown();
-    tracing::debug!("[TEST] test_launch_persistent_context_storage_persistence: Complete");
+    tracing::debug!("[TEST] launch_persistent_context_storage_persistence: Complete");
 }
 
 #[tokio::test]
@@ -234,9 +234,9 @@ async fn launch_persistent_context_fails_when_the_user_data_dir_cannot_be_create
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_launch_persistent_context_cross_browser() {
+async fn launch_persistent_context_cross_browser() {
     crate::common::init_tracing();
-    tracing::debug!("[TEST] test_launch_persistent_context_cross_browser: Starting");
+    tracing::debug!("[TEST] launch_persistent_context_cross_browser: Starting");
 
     let server = TestServer::start().await;
     let url = server.url();
@@ -316,13 +316,13 @@ async fn test_launch_persistent_context_cross_browser() {
     }
 
     server.shutdown();
-    tracing::debug!("[TEST] test_launch_persistent_context_cross_browser: Complete");
+    tracing::debug!("[TEST] launch_persistent_context_cross_browser: Complete");
 }
 
 #[tokio::test]
-async fn test_launch_persistent_context_ignore_default_args_bool() {
+async fn launch_persistent_context_ignore_default_args_bool() {
     crate::common::init_tracing();
-    tracing::debug!("[TEST] test_launch_persistent_context_ignore_default_args_bool: Starting");
+    tracing::debug!("[TEST] launch_persistent_context_ignore_default_args_bool: Starting");
 
     let server = TestServer::start().await;
 
@@ -354,13 +354,13 @@ async fn test_launch_persistent_context_ignore_default_args_bool() {
 
     context.close().await.expect("Failed to close context");
     server.shutdown();
-    tracing::debug!("[TEST] test_launch_persistent_context_ignore_default_args_bool: Complete");
+    tracing::debug!("[TEST] launch_persistent_context_ignore_default_args_bool: Complete");
 }
 
 #[tokio::test]
-async fn test_launch_persistent_context_ignore_default_args_array() {
+async fn launch_persistent_context_ignore_default_args_array() {
     crate::common::init_tracing();
-    tracing::debug!("[TEST] test_launch_persistent_context_ignore_default_args_array: Starting");
+    tracing::debug!("[TEST] launch_persistent_context_ignore_default_args_array: Starting");
 
     let server = TestServer::start().await;
 
@@ -392,11 +392,11 @@ async fn test_launch_persistent_context_ignore_default_args_array() {
 
     context.close().await.expect("Failed to close context");
     server.shutdown();
-    tracing::debug!("[TEST] test_launch_persistent_context_ignore_default_args_array: Complete");
+    tracing::debug!("[TEST] launch_persistent_context_ignore_default_args_array: Complete");
 }
 
 #[tokio::test]
-async fn test_launch_with_artifacts_dir() {
+async fn launch_with_artifacts_dir() {
     crate::common::init_tracing();
 
     use playwright_rs::api::LaunchOptions;

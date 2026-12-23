@@ -1,7 +1,7 @@
 use playwright_rs::protocol::{Cookie, StorageState, StorageStateOptions};
 
 #[tokio::test]
-async fn test_storage_state_retrieve() {
+async fn storage_state_retrieve() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let page = context.new_page().await.expect("Failed to create page");
 
@@ -51,7 +51,7 @@ async fn test_storage_state_retrieve() {
 }
 
 #[tokio::test]
-async fn test_set_storage_state() {
+async fn set_storage_state() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     let state =
@@ -77,7 +77,7 @@ async fn test_set_storage_state() {
 }
 
 #[tokio::test]
-async fn test_set_storage_state_replaces_existing() {
+async fn set_storage_state_replaces_existing() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Add an initial cookie via add_cookies
@@ -117,7 +117,7 @@ async fn test_set_storage_state_replaces_existing() {
 }
 
 #[tokio::test]
-async fn test_set_storage_state_with_origins() {
+async fn set_storage_state_with_origins() {
     use playwright_rs::protocol::{LocalStorageItem, Origin};
 
     let (_pw, browser, context) = crate::common::setup_context().await;
@@ -135,7 +135,7 @@ async fn test_set_storage_state_with_origins() {
 }
 
 #[tokio::test]
-async fn test_storage_state_captures_webauthn_credentials() {
+async fn storage_state_captures_webauthn_credentials() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let page = context.new_page().await.expect("Failed to create page");
     page.goto("https://example.com", None)
@@ -181,7 +181,7 @@ async fn test_storage_state_captures_webauthn_credentials() {
 }
 
 #[tokio::test]
-async fn test_set_storage_state_restores_webauthn_credentials() {
+async fn set_storage_state_restores_webauthn_credentials() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let page = context.new_page().await.expect("Failed to create page");
     page.goto("https://example.com", None)
@@ -244,7 +244,7 @@ async fn test_set_storage_state_restores_webauthn_credentials() {
 }
 
 #[tokio::test]
-async fn test_storage_state_round_trips_indexed_db() {
+async fn storage_state_round_trips_indexed_db() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let page = context.new_page().await.expect("Failed to create page");
     page.goto("https://example.com", None)

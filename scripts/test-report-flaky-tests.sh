@@ -45,13 +45,13 @@ LOG
 # run of more than nine tests pads it: "( 753/1077)". From a Windows job.
 cat > "$work/padded-counter.log" <<'LOG'
      Summary [ 821.781s] 1077 tests run: 1077 passed (1 flaky), 58 skipped
-     FLAKY 2/2 [   2.037s] ( 753/1077) playwright-rs::integration navigation::test_page_navigation_methods
+     FLAKY 2/2 [   2.037s] ( 753/1077) playwright-rs::integration navigation::page_navigation_methods
 LOG
 
 # nextest folds leaky tests into the same parenthetical. From a Windows job.
 cat > "$work/flaky-and-leaky.log" <<'LOG'
      Summary [ 310.931s] 1089 tests run: 1089 passed (1 flaky, 2 leaky), 60 skipped
-   FLAKY 2/2 [   6.766s] ( 567/1089) playwright-rs::integration connection::test_connect_over_cdp_real_chrome
+   FLAKY 2/2 [   6.766s] ( 567/1089) playwright-rs::integration connection::connect_over_cdp_real_chrome
 LOG
 
 cat > "$work/malformed.log" <<'LOG'
@@ -60,7 +60,7 @@ LOG
 
 cat > "$work/truncated-stress.log" <<'LOG'
     Starting 58 tests across 1 binary
-        PASS [   1.004s] playwright-rs::integration checkbox::test_check_firefox
+        PASS [   1.004s] playwright-rs::integration checkbox::check_firefox
 LOG
 
 # A FLAKY line without the (attempt/total) counter nextest prints today.
@@ -101,9 +101,9 @@ check() {
 check "names the flaky test" 0 \
     "playwright-rs::probe probe_fails_once_then_passes" "$work/with-flake.log"
 check "names a flaky test whose counter is padded" 0 \
-    "playwright-rs::integration navigation::test_page_navigation_methods" "$work/padded-counter.log"
+    "playwright-rs::integration navigation::page_navigation_methods" "$work/padded-counter.log"
 check "names a flaky test in a run that also leaked" 0 \
-    "playwright-rs::integration connection::test_connect_over_cdp_real_chrome" "$work/flaky-and-leaky.log"
+    "playwright-rs::integration connection::connect_over_cdp_real_chrome" "$work/flaky-and-leaky.log"
 check "warns for the annotation" 0 \
     "::warning title=Flaky test::" "$work/with-flake.log"
 check "clean run reports none" 0 \

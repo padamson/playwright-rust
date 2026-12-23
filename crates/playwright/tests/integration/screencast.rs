@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[tokio::test]
-async fn test_screencast_streams_frames_to_handler() {
+async fn screencast_streams_frames_to_handler() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content(
@@ -70,7 +70,7 @@ async fn test_screencast_streams_frames_to_handler() {
 }
 
 #[tokio::test]
-async fn test_screencast_keeps_streaming_past_the_unacked_burst() {
+async fn screencast_keeps_streaming_past_the_unacked_burst() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     // Keep repainting so the driver always has a new frame to send.
@@ -134,7 +134,7 @@ async fn test_screencast_keeps_streaming_past_the_unacked_burst() {
 }
 
 #[tokio::test]
-async fn test_screencast_records_to_path() {
+async fn screencast_records_to_path() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content("<body>recorded</body>", None)
@@ -176,7 +176,7 @@ async fn test_screencast_records_to_path() {
 }
 
 #[tokio::test]
-async fn test_screencast_overlay_and_chapter_calls_succeed() {
+async fn screencast_overlay_and_chapter_calls_succeed() {
     let (_pw, browser, page) = crate::common::setup().await;
 
     page.set_content("<body>overlays</body>", None)

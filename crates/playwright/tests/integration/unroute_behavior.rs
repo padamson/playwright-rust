@@ -43,7 +43,7 @@ async fn fire_request(page: &playwright_rs::protocol::Page, started: &AtomicBool
 }
 
 #[tokio::test]
-async fn test_context_unroute_all_wait_returns_after_the_running_handler() {
+async fn context_unroute_all_wait_returns_after_the_running_handler() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let server = TestServer::start().await;
     let (started, finished, handler) = slow_handler();
@@ -68,7 +68,7 @@ async fn test_context_unroute_all_wait_returns_after_the_running_handler() {
 }
 
 #[tokio::test]
-async fn test_context_unroute_all_default_does_not_wait() {
+async fn context_unroute_all_default_does_not_wait() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let server = TestServer::start().await;
     let (started, finished, handler) = slow_handler();
@@ -91,7 +91,7 @@ async fn test_context_unroute_all_default_does_not_wait() {
 }
 
 #[tokio::test]
-async fn test_page_unroute_all_wait_returns_after_the_running_handler() {
+async fn page_unroute_all_wait_returns_after_the_running_handler() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
     let (started, finished, handler) = slow_handler();
@@ -112,7 +112,7 @@ async fn test_page_unroute_all_wait_returns_after_the_running_handler() {
 }
 
 #[tokio::test]
-async fn test_page_unroute_all_default_does_not_wait() {
+async fn page_unroute_all_default_does_not_wait() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
     let (started, finished, handler) = slow_handler();

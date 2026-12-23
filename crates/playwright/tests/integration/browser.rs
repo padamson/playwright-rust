@@ -3,7 +3,7 @@ use playwright_rs::protocol::Playwright;
 
 /// Test that a Browser object is created when the server sends a Browser __create__ message
 #[tokio::test]
-async fn test_browser_object_creation_via_launch() {
+async fn browser_object_creation_via_launch() {
     crate::common::init_tracing();
     // Initialize Playwright
     let playwright = Playwright::launch()
@@ -41,7 +41,7 @@ async fn test_browser_object_creation_via_launch() {
 /// Verifies that Browser struct exists and implements ChannelOwner trait.
 /// This test passes as soon as Browser is defined and added to the object factory.
 #[test]
-fn test_browser_type_exists() {
+fn browser_type_exists() {
     crate::common::init_tracing();
     // This is a compile-time test - if Browser doesn't exist or doesn't
     // implement ChannelOwner, this won't compile
@@ -65,9 +65,9 @@ fn test_browser_type_exists() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_launch_chromium() {
+async fn launch_chromium() {
     crate::common::init_tracing();
-    tracing::debug!("[TEST] test_launch_chromium: Starting");
+    tracing::debug!("[TEST] launch_chromium: Starting");
 
     // Launch Playwright
     tracing::debug!("[TEST] Launching Playwright server...");
@@ -94,13 +94,13 @@ async fn test_launch_chromium() {
     tracing::debug!("[TEST] Closing browser...");
     browser.close().await.expect("Failed to close browser");
     tracing::debug!("[TEST] Browser closed successfully");
-    tracing::debug!("[TEST] test_launch_chromium: Complete");
+    tracing::debug!("[TEST] launch_chromium: Complete");
 }
 
 #[tokio::test]
-async fn test_launch_with_headless_option() {
+async fn launch_with_headless_option() {
     crate::common::init_tracing();
-    tracing::debug!("[TEST] test_launch_with_headless_option: Starting");
+    tracing::debug!("[TEST] launch_with_headless_option: Starting");
 
     tracing::debug!("[TEST] Launching Playwright server...");
     let playwright = Playwright::launch()
@@ -127,14 +127,14 @@ async fn test_launch_with_headless_option() {
     tracing::debug!("[TEST] Closing browser...");
     browser.close().await.expect("Failed to close browser");
     tracing::debug!("[TEST] Browser closed successfully");
-    tracing::debug!("[TEST] test_launch_with_headless_option: Complete");
+    tracing::debug!("[TEST] launch_with_headless_option: Complete");
 }
 
 #[tokio::test]
 #[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn test_launch_all_three_browsers() {
+async fn launch_all_three_browsers() {
     crate::common::init_tracing();
-    tracing::debug!("[TEST] test_launch_all_three_browsers: Starting");
+    tracing::debug!("[TEST] launch_all_three_browsers: Starting");
 
     tracing::debug!("[TEST] Launching Playwright server...");
     let playwright = Playwright::launch()
@@ -184,11 +184,11 @@ async fn test_launch_all_three_browsers() {
         .expect("Failed to close WebKit");
     tracing::debug!("[TEST] WebKit closed successfully");
 
-    tracing::debug!("[TEST] test_launch_all_three_browsers: Complete");
+    tracing::debug!("[TEST] launch_all_three_browsers: Complete");
 }
 
 #[tokio::test]
-async fn test_browser_close() {
+async fn browser_close() {
     let (_pw, browser, _page) = crate::common::setup().await;
 
     // Verify browser is open
@@ -201,7 +201,7 @@ async fn test_browser_close() {
 }
 
 #[tokio::test]
-async fn test_close_multiple_browsers() {
+async fn close_multiple_browsers() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await
@@ -229,7 +229,7 @@ async fn test_close_multiple_browsers() {
 }
 
 #[tokio::test]
-async fn test_browser_is_connected() {
+async fn browser_is_connected() {
     let (_pw, browser, _page) = crate::common::setup().await;
 
     // Should be connected initially
@@ -262,7 +262,7 @@ async fn test_browser_is_connected() {
 /// external clients (Playwright CLI, `@playwright/mcp`) can attach. The
 /// returned endpoint must be usable with BrowserType::connect().
 #[tokio::test]
-async fn test_browser_bind_and_unbind() {
+async fn browser_bind_and_unbind() {
     use playwright_rs::protocol::BindOptions;
     let (_pw, browser, _page) = crate::common::setup().await;
 
@@ -309,7 +309,7 @@ async fn test_browser_bind_and_unbind() {
 /// - Returns two entries after a second new_context()
 /// - Back to zero after all contexts are closed
 #[tokio::test]
-async fn test_browser_contexts() {
+async fn browser_contexts() {
     crate::common::init_tracing();
     let playwright = Playwright::launch()
         .await
@@ -372,7 +372,7 @@ async fn test_browser_contexts() {
 /// - Returns a BrowserType with the correct name ("chromium")
 /// - Executable path is non-empty
 #[tokio::test]
-async fn test_browser_type_property() {
+async fn browser_type_property() {
     let (_pw, browser, _page) = crate::common::setup().await;
 
     let bt = browser.browser_type();
@@ -395,7 +395,7 @@ async fn test_browser_type_property() {
 /// - Handler is called after browser.close()
 /// - is_connected() returns false after disconnect
 #[tokio::test]
-async fn test_browser_on_disconnected() {
+async fn browser_on_disconnected() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
     use tokio::sync::Notify;
@@ -441,7 +441,7 @@ async fn test_browser_on_disconnected() {
 ///
 /// Note: CDP tracing is Chromium-only.
 #[tokio::test]
-async fn test_browser_tracing() {
+async fn browser_tracing() {
     let (_pw, browser, _page) = crate::common::setup().await;
 
     // Start tracing with screenshots enabled
@@ -478,7 +478,7 @@ async fn test_browser_tracing() {
 }
 
 #[tokio::test]
-async fn test_browser_new_browser_cdp_session() {
+async fn browser_new_browser_cdp_session() {
     let (_pw, browser, _page) = crate::common::setup().await;
 
     let session = browser
@@ -501,7 +501,7 @@ async fn test_browser_new_browser_cdp_session() {
 }
 
 #[tokio::test]
-async fn test_browser_on_context() {
+async fn browser_on_context() {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;

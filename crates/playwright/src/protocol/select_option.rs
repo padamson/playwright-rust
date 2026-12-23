@@ -68,7 +68,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_select_option_value() {
+    fn select_option_value() {
         let opt = SelectOption::Value("test-value".to_string());
         let json = opt.to_json();
 
@@ -78,7 +78,7 @@ mod tests {
     }
 
     #[test]
-    fn test_select_option_label() {
+    fn select_option_label() {
         let opt = SelectOption::Label("Test Label".to_string());
         let json = opt.to_json();
 
@@ -88,7 +88,7 @@ mod tests {
     }
 
     #[test]
-    fn test_select_option_index() {
+    fn select_option_index() {
         let opt = SelectOption::Index(2);
         let json = opt.to_json();
 
@@ -98,13 +98,13 @@ mod tests {
     }
 
     #[test]
-    fn test_from_str() {
+    fn from_str() {
         let opt: SelectOption = "my-value".into();
         assert_eq!(opt, SelectOption::Value("my-value".to_string()));
     }
 
     #[test]
-    fn test_from_string() {
+    fn from_string() {
         let opt: SelectOption = String::from("my-value").into();
         assert_eq!(opt, SelectOption::Value("my-value".to_string()));
     }

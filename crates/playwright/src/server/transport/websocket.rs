@@ -163,7 +163,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_url_parsing_in_connect() {
+    fn url_parsing_in_connect() {
         // We can't easily test connect() because it tries to make a real connection.
         // Integration tests will handle the actual connection.
         // But we can verify Url crate behavior if we want.

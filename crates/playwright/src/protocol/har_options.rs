@@ -279,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn test_start_har_options_zip_defaults_to_attach() {
+    fn start_har_options_zip_defaults_to_attach() {
         let json = StartHarOptions::default().to_record_har_json("run.har.zip");
         assert_eq!(json["content"], "attach");
         assert_eq!(json["mode"], "full");
@@ -288,13 +288,13 @@ mod tests {
     }
 
     #[test]
-    fn test_start_har_options_plain_defaults_to_embed() {
+    fn start_har_options_plain_defaults_to_embed() {
         let json = StartHarOptions::default().to_record_har_json("run.har");
         assert_eq!(json["content"], "embed");
     }
 
     #[test]
-    fn test_start_har_options_setters() {
+    fn start_har_options_setters() {
         let opts = StartHarOptions::default()
             .content(HarContent::Omit)
             .mode(HarMode::Minimal)
@@ -307,7 +307,7 @@ mod tests {
     }
 
     #[test]
-    fn test_start_har_options_resources_dir_setter() {
+    fn start_har_options_resources_dir_setter() {
         let json = StartHarOptions::default()
             .resources_dir("/tmp/har-resources")
             .to_record_har_json("run.har");

@@ -155,7 +155,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_drop_options_default() {
+    fn drop_options_default() {
         let json = DropOptions::builder().build().to_json();
         assert!(json["timeout"].is_number());
         assert!(json.get("payloads").is_none());
@@ -164,7 +164,7 @@ mod tests {
     }
 
     #[test]
-    fn test_drop_options_file_payload() {
+    fn drop_options_file_payload() {
         let file = FilePayload::new("note.txt", "text/plain", b"hi".to_vec());
         let json = DropOptions::builder().file(file).build().to_json();
         assert_eq!(json["payloads"][0]["name"], "note.txt");
@@ -173,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn test_drop_options_data() {
+    fn drop_options_data() {
         let json = DropOptions::builder()
             .data("text/uri-list", "https://example.com")
             .build()
@@ -183,7 +183,7 @@ mod tests {
     }
 
     #[test]
-    fn test_drop_options_position_and_timeout() {
+    fn drop_options_position_and_timeout() {
         let json = DropOptions::builder()
             .position(Position { x: 10.0, y: 20.0 })
             .timeout(5000.0)

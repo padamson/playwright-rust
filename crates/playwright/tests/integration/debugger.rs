@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[tokio::test]
-async fn test_debugger_accessor_returns_object() {
+async fn debugger_accessor_returns_object() {
     let (_pw, _browser, context) = crate::common::setup_context().await;
     let dbg = context
         .debugger()
@@ -14,7 +14,7 @@ async fn test_debugger_accessor_returns_object() {
 }
 
 #[tokio::test]
-async fn test_debugger_pause_resume_around_action() {
+async fn debugger_pause_resume_around_action() {
     // Drive a real action through the pause point: arm with
     // request_pause(), spawn an action that will hit the pause, observe
     // the paused-state-changed event, then resume and confirm the

@@ -12,7 +12,7 @@ async fn notified_or_timeout(notify: &Notify, ms: u64, what: &str) {
 }
 
 #[tokio::test]
-async fn test_route_abort_blocks_fetch() {
+async fn route_abort_blocks_fetch() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -44,7 +44,7 @@ async fn test_route_abort_blocks_fetch() {
 }
 
 #[tokio::test]
-async fn test_route_continue_allows_fetch() {
+async fn route_continue_allows_fetch() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -70,7 +70,7 @@ async fn test_route_continue_allows_fetch() {
 }
 
 #[tokio::test]
-async fn test_route_keeps_preflighted_cross_origin_redirect() {
+async fn route_keeps_preflighted_cross_origin_redirect() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -102,7 +102,7 @@ async fn test_route_keeps_preflighted_cross_origin_redirect() {
 }
 
 #[tokio::test]
-async fn test_route_conditional_abort() {
+async fn route_conditional_abort() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -156,7 +156,7 @@ async fn test_route_conditional_abort() {
 }
 
 #[tokio::test]
-async fn test_route_pattern_specificity() {
+async fn route_pattern_specificity() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -217,7 +217,7 @@ async fn test_route_pattern_specificity() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_route_pattern_matching_wildcard() {
+async fn route_pattern_matching_wildcard() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -292,7 +292,7 @@ async fn test_route_pattern_matching_wildcard() {
 }
 
 #[tokio::test]
-async fn test_route_pattern_priority() {
+async fn route_pattern_priority() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -354,7 +354,7 @@ async fn test_route_pattern_priority() {
 }
 
 #[tokio::test]
-async fn test_route_conditional_matching() {
+async fn route_conditional_matching() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -406,7 +406,7 @@ async fn test_route_conditional_matching() {
 }
 
 #[tokio::test]
-async fn test_route_extension_patterns() {
+async fn route_extension_patterns() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -452,7 +452,7 @@ async fn test_route_extension_patterns() {
 
 #[tokio::test]
 #[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn test_route_firefox_methods() {
+async fn route_firefox_methods() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -619,7 +619,7 @@ async fn test_route_firefox_methods() {
 
 #[tokio::test]
 #[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn test_route_webkit_methods() {
+async fn route_webkit_methods() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()

@@ -2,7 +2,7 @@ use crate::test_server::TestServer;
 use playwright_rs::protocol::Playwright;
 
 #[tokio::test]
-async fn test_check_unchecked_checkbox() {
+async fn check_unchecked_checkbox() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -32,7 +32,7 @@ async fn test_check_unchecked_checkbox() {
 }
 
 #[tokio::test]
-async fn test_check_is_idempotent() {
+async fn check_is_idempotent() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -61,7 +61,7 @@ async fn test_check_is_idempotent() {
 }
 
 #[tokio::test]
-async fn test_uncheck_checked_checkbox() {
+async fn uncheck_checked_checkbox() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -90,7 +90,7 @@ async fn test_uncheck_checked_checkbox() {
 }
 
 #[tokio::test]
-async fn test_uncheck_is_idempotent() {
+async fn uncheck_is_idempotent() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -119,7 +119,7 @@ async fn test_uncheck_is_idempotent() {
 }
 
 #[tokio::test]
-async fn test_check_radio_button() {
+async fn check_radio_button() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -146,7 +146,7 @@ async fn test_check_radio_button() {
 }
 
 #[tokio::test]
-async fn test_hover() {
+async fn hover() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -183,7 +183,7 @@ async fn test_hover() {
 
 #[tokio::test]
 #[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn test_check_firefox() {
+async fn check_firefox() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -215,7 +215,7 @@ async fn test_check_firefox() {
 
 #[tokio::test]
 #[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn test_hover_webkit() {
+async fn hover_webkit() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -248,7 +248,7 @@ async fn test_hover_webkit() {
 }
 
 #[tokio::test]
-async fn test_set_checked_true_on_checkbox() {
+async fn set_checked_true_on_checkbox() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -281,7 +281,7 @@ async fn test_set_checked_true_on_checkbox() {
 }
 
 #[tokio::test]
-async fn test_set_checked_false_on_checkbox() {
+async fn set_checked_false_on_checkbox() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -315,7 +315,7 @@ async fn test_set_checked_false_on_checkbox() {
 }
 
 #[tokio::test]
-async fn test_set_checked_idempotent() {
+async fn set_checked_idempotent() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -357,7 +357,7 @@ async fn test_set_checked_idempotent() {
 }
 
 #[tokio::test]
-async fn test_set_checked_on_radio_button() {
+async fn set_checked_on_radio_button() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -403,7 +403,7 @@ async fn test_set_checked_on_radio_button() {
 }
 
 #[tokio::test]
-async fn test_set_checked_with_options() {
+async fn set_checked_with_options() {
     let (_pw, browser, page) = crate::common::setup().await;
     let server = TestServer::start().await;
 
@@ -435,7 +435,7 @@ async fn test_set_checked_with_options() {
 
 #[tokio::test]
 #[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn test_set_checked_firefox() {
+async fn set_checked_firefox() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()
@@ -475,7 +475,7 @@ async fn test_set_checked_firefox() {
 
 #[tokio::test]
 #[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn test_set_checked_webkit() {
+async fn set_checked_webkit() {
     crate::common::init_tracing();
     let server = TestServer::start().await;
     let playwright = Playwright::launch()

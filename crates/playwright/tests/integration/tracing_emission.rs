@@ -51,7 +51,7 @@ fn install_subscriber(level: &str) -> (Capture, tracing::subscriber::DefaultGuar
 }
 
 #[tokio::test]
-async fn test_tracing_info_span_emitted_for_top_level_op() {
+async fn tracing_info_span_emitted_for_top_level_op() {
     let (cap, _guard) = install_subscriber("playwright_rs=info");
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -69,7 +69,7 @@ async fn test_tracing_info_span_emitted_for_top_level_op() {
 }
 
 #[tokio::test]
-async fn test_tracing_debug_span_emitted_for_interior_op() {
+async fn tracing_debug_span_emitted_for_interior_op() {
     let (cap, _guard) = install_subscriber("playwright_rs=debug");
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -89,7 +89,7 @@ async fn test_tracing_debug_span_emitted_for_interior_op() {
 }
 
 #[tokio::test]
-async fn test_tracing_records_completion_field_via_span_record() {
+async fn tracing_records_completion_field_via_span_record() {
     // Locator::count always records its result via tracing::Span::current().record("count", n).
     // (Goto would also record `status`, but data: URLs return None — no Response, no record —
     // and standing up a real HTTP server here would be overkill for a single field check.)
@@ -113,7 +113,7 @@ async fn test_tracing_records_completion_field_via_span_record() {
 }
 
 #[tokio::test]
-async fn test_tracing_trace_spans_cover_rpc_layer() {
+async fn tracing_trace_spans_cover_rpc_layer() {
     let (cap, _guard) = install_subscriber("playwright_rs=trace");
     let (_pw, browser, page) = crate::common::setup().await;
 

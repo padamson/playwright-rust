@@ -1,7 +1,7 @@
 use crate::test_server::TestServer;
 
 #[tokio::test]
-async fn test_context_route_abort_blocks_request() {
+async fn context_route_abort_blocks_request() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let server = TestServer::start().await;
 
@@ -40,7 +40,7 @@ async fn test_context_route_abort_blocks_request() {
 }
 
 #[tokio::test]
-async fn test_context_route_applies_to_all_pages() {
+async fn context_route_applies_to_all_pages() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let server = TestServer::start().await;
 
@@ -101,7 +101,7 @@ async fn test_context_route_applies_to_all_pages() {
 }
 
 #[tokio::test]
-async fn test_context_unroute_removes_handler() {
+async fn context_unroute_removes_handler() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let server = TestServer::start().await;
 
@@ -158,7 +158,7 @@ async fn test_context_unroute_removes_handler() {
 }
 
 #[tokio::test]
-async fn test_context_unroute_all() {
+async fn context_unroute_all() {
     let (_pw, browser, context) = crate::common::setup_context().await;
     let server = TestServer::start().await;
 

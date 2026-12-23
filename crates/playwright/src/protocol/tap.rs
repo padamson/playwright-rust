@@ -134,7 +134,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_tap_options_default() {
+    fn tap_options_default() {
         let options = TapOptions::builder().build();
         let json = options.to_json();
         // timeout has a default value
@@ -145,28 +145,28 @@ mod tests {
     }
 
     #[test]
-    fn test_tap_options_force() {
+    fn tap_options_force() {
         let options = TapOptions::builder().force(true).build();
         let json = options.to_json();
         assert_eq!(json["force"], true);
     }
 
     #[test]
-    fn test_tap_options_timeout() {
+    fn tap_options_timeout() {
         let options = TapOptions::builder().timeout(5000.0).build();
         let json = options.to_json();
         assert_eq!(json["timeout"], 5000.0);
     }
 
     #[test]
-    fn test_tap_options_trial() {
+    fn tap_options_trial() {
         let options = TapOptions::builder().trial(true).build();
         let json = options.to_json();
         assert_eq!(json["trial"], true);
     }
 
     #[test]
-    fn test_tap_options_position() {
+    fn tap_options_position() {
         let options = TapOptions::builder()
             .position(Position { x: 10.0, y: 20.0 })
             .build();

@@ -7,7 +7,7 @@ use std::sync::Arc;
 /// Exercises JSHandle methods in a single browser session:
 /// json_value, get_property, evaluate, dispose, get_properties.
 #[tokio::test]
-async fn test_jshandle_methods() {
+async fn jshandle_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 

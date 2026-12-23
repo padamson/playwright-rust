@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 /// A callback registered via context.expose_function is callable from any page
 /// in the context and returns the callback's return value.
 #[tokio::test]
-async fn test_context_expose_function() {
+async fn context_expose_function() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     // Register a simple add() function in the context
@@ -45,7 +45,7 @@ async fn test_context_expose_function() {
 /// A callback registered on a context is available in ALL pages created after
 /// the registration.
 #[tokio::test]
-async fn test_context_expose_function_multiple_pages() {
+async fn context_expose_function_multiple_pages() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     let call_count: Arc<Mutex<usize>> = Arc::new(Mutex::new(0));
@@ -83,7 +83,7 @@ async fn test_context_expose_function_multiple_pages() {
 
 /// Expose a function that returns a string.
 #[tokio::test]
-async fn test_context_expose_function_string_return() {
+async fn context_expose_function_string_return() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     context
@@ -120,7 +120,7 @@ async fn test_context_expose_function_string_return() {
 /// expose_binding currently behaves the same as expose_function: arguments
 /// arrive as plain serialized values. We verify a single-argument call works.
 #[tokio::test]
-async fn test_context_expose_binding() {
+async fn context_expose_binding() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     context
@@ -151,7 +151,7 @@ async fn test_context_expose_binding() {
 /// A callback registered via page.expose_function is callable from that page
 /// but NOT from other pages in the same context.
 #[tokio::test]
-async fn test_page_expose_function() {
+async fn page_expose_function() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     let page = context.new_page().await.expect("new_page");
@@ -175,7 +175,7 @@ async fn test_page_expose_function() {
 
 /// A page-level binding is NOT available on a different page in the same context.
 #[tokio::test]
-async fn test_page_expose_function_isolated() {
+async fn page_expose_function_isolated() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     let page1 = context.new_page().await.expect("page1");
@@ -215,7 +215,7 @@ async fn test_page_expose_function_isolated() {
 /// page.expose_binding currently behaves the same as page.expose_function:
 /// arguments arrive as plain serialized values.
 #[tokio::test]
-async fn test_page_expose_binding() {
+async fn page_expose_binding() {
     let (_pw, browser, context) = crate::common::setup_context().await;
 
     let page = context.new_page().await.expect("new_page");

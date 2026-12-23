@@ -4,7 +4,7 @@ use std::io::Write;
 use tempfile::tempdir;
 
 #[test]
-fn test_file_payload_from_path() {
+fn file_payload_from_path() {
     let dir = tempdir().unwrap();
     let file_path = dir.path().join("test_document.txt");
 
@@ -19,7 +19,7 @@ fn test_file_payload_from_path() {
 }
 
 #[test]
-fn test_file_payload_from_path_json() {
+fn file_payload_from_path_json() {
     let dir = tempdir().unwrap();
     let file_path = dir.path().join("data.json");
 
@@ -33,7 +33,7 @@ fn test_file_payload_from_path_json() {
 }
 
 #[test]
-fn test_file_payload_from_file_explicit_mime() {
+fn file_payload_from_file_explicit_mime() {
     let dir = tempdir().unwrap();
     let file_path = dir.path().join("unknown.xyz");
 

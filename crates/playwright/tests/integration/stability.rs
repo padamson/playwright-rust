@@ -85,7 +85,7 @@ fn growth_rate(samples: &[f64]) -> f64 {
 
 #[tokio::test]
 #[ignore = "stress: runs 20 full Playwright+browser launch/close cycles; runs in CI's --run-ignored lane"]
-async fn test_no_memory_leak_browser_cycles() {
+async fn no_memory_leak_browser_cycles() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Memory Leaks: Browser Launch/Close Cycles ===\n");
 
@@ -150,7 +150,7 @@ async fn test_no_memory_leak_browser_cycles() {
 
 #[tokio::test]
 #[ignore = "stress: runs 25 page creation/destruction cycles; runs in CI's --run-ignored lane"]
-async fn test_no_memory_leak_page_cycles() {
+async fn no_memory_leak_page_cycles() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Memory Leaks: Page Creation/Destruction ===\n");
 
@@ -214,7 +214,7 @@ async fn test_no_memory_leak_page_cycles() {
 
 #[tokio::test]
 #[ignore = "stress: runs 25 context creation/destruction cycles; runs in CI's --run-ignored lane"]
-async fn test_no_memory_leak_context_cycles() {
+async fn no_memory_leak_context_cycles() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Memory Leaks: Context Creation/Destruction ===\n");
 
@@ -285,7 +285,7 @@ async fn test_no_memory_leak_context_cycles() {
 
 #[tokio::test]
 #[ignore = "stress: rapid browser creation/destruction; runs in CI's --run-ignored lane"]
-async fn test_rapid_browser_creation() {
+async fn rapid_browser_creation() {
     crate::common::init_tracing();
     tracing::info!("\n=== Stress Test: Rapid Browser Creation ===\n");
 
@@ -418,7 +418,7 @@ fn count_playwright_processes() -> Option<usize> {
 #[tokio::test]
 #[ignore = "stress: 10 Playwright launch/close cycles with FD tracking; runs in CI's --run-ignored lane"]
 #[cfg(unix)]
-async fn test_file_descriptor_cleanup() {
+async fn file_descriptor_cleanup() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing File Descriptor Cleanup ===\n");
 
@@ -477,7 +477,7 @@ async fn test_file_descriptor_cleanup() {
 
 #[tokio::test]
 #[cfg(unix)]
-async fn test_process_cleanup() {
+async fn process_cleanup() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Process Cleanup ===\n");
 
@@ -551,7 +551,7 @@ async fn dropping_a_live_browser_and_playwright_reaps_the_driver() {
 
 #[tokio::test]
 #[cfg(unix)]
-async fn test_no_zombie_processes() {
+async fn no_zombie_processes() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing for Zombie Processes ===\n");
 
@@ -625,7 +625,7 @@ async fn test_no_zombie_processes() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_multiple_server_cycles() {
+async fn multiple_server_cycles() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Multiple Server Launch/Shutdown Cycles ===\n");
 
@@ -669,7 +669,7 @@ async fn test_multiple_server_cycles() {
 
 #[tokio::test]
 #[ignore = "stress: launches 3 concurrent browser instances; runs in CI's --run-ignored lane"]
-async fn test_concurrent_browser_cleanup() {
+async fn concurrent_browser_cleanup() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Concurrent Browser Cleanup ===\n");
 
@@ -708,7 +708,7 @@ async fn test_concurrent_browser_cleanup() {
 
 #[tokio::test]
 #[ignore = "stress: creates 20 pages rapidly; runs in CI's --run-ignored lane"]
-async fn test_resource_limit_stress() {
+async fn resource_limit_stress() {
     crate::common::init_tracing();
     tracing::info!("\n=== Stress Test: Resource Limits ===\n");
 
@@ -765,7 +765,7 @@ async fn test_resource_limit_stress() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_error_quality_element_not_found() {
+async fn error_quality_element_not_found() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Quality: Element Not Found ===\n");
 
@@ -818,7 +818,7 @@ async fn test_error_quality_element_not_found() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_error_quality_navigation_timeout() {
+async fn error_quality_navigation_timeout() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Quality: Navigation Timeout ===\n");
 
@@ -868,7 +868,7 @@ async fn test_error_quality_navigation_timeout() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_error_quality_invalid_url() {
+async fn error_quality_invalid_url() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Quality: Invalid URL ===\n");
 
@@ -907,7 +907,7 @@ async fn test_error_quality_invalid_url() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_error_quality_connection_failed() {
+async fn error_quality_connection_failed() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Quality: Connection Failed ===\n");
 
@@ -945,7 +945,7 @@ async fn test_error_quality_connection_failed() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_error_quality_operation_after_close() {
+async fn error_quality_operation_after_close() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Quality: Operation After Close ===\n");
 
@@ -990,7 +990,7 @@ async fn test_error_quality_operation_after_close() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_error_quality_assertion_timeout() {
+async fn error_quality_assertion_timeout() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Quality: Assertion Timeout ===\n");
 
@@ -1039,7 +1039,7 @@ async fn test_error_quality_assertion_timeout() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_error_quality_error_sequence() {
+async fn error_quality_error_sequence() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Quality: Multiple Errors ===\n");
 
@@ -1083,7 +1083,7 @@ async fn test_error_quality_error_sequence() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_graceful_shutdown_explicit_close() {
+async fn graceful_shutdown_explicit_close() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Graceful Shutdown: Explicit Close ===\n");
 
@@ -1119,7 +1119,7 @@ async fn test_graceful_shutdown_explicit_close() {
 
 #[tokio::test]
 #[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn test_graceful_shutdown_multiple_browsers() {
+async fn graceful_shutdown_multiple_browsers() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Graceful Shutdown: Multiple Browsers ===\n");
 
@@ -1160,7 +1160,7 @@ async fn test_graceful_shutdown_multiple_browsers() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_error_recovery_network_timeout() {
+async fn error_recovery_network_timeout() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Recovery: Network Timeout ===\n");
 
@@ -1204,7 +1204,7 @@ async fn test_error_recovery_network_timeout() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_error_recovery_invalid_url() {
+async fn error_recovery_invalid_url() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Recovery: Invalid URL ===\n");
 
@@ -1247,7 +1247,7 @@ async fn test_error_recovery_invalid_url() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_error_recovery_multiple_errors() {
+async fn error_recovery_multiple_errors() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Recovery: Multiple Errors ===\n");
 
@@ -1301,7 +1301,7 @@ async fn test_error_recovery_multiple_errors() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_error_recovery_page_creation() {
+async fn error_recovery_page_creation() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Recovery: Page Creation ===\n");
 
@@ -1337,7 +1337,7 @@ async fn test_error_recovery_page_creation() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_error_recovery_context() {
+async fn error_recovery_context() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Recovery: Context ===\n");
 
@@ -1384,7 +1384,7 @@ async fn test_error_recovery_context() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_error_recovery_browser_relaunch() {
+async fn error_recovery_browser_relaunch() {
     crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Recovery: Browser Relaunch ===\n");
 
@@ -1429,7 +1429,7 @@ async fn test_error_recovery_browser_relaunch() {
 
 #[tokio::test]
 #[ignore = "stress: 10 rapid error/success navigation cycles; runs in CI's --run-ignored lane"]
-async fn test_error_recovery_stress() {
+async fn error_recovery_stress() {
     crate::common::init_tracing();
     tracing::info!("\n=== Stress Test: Error Recovery Under Load ===\n");
 

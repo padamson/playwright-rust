@@ -293,7 +293,7 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn test_server_launch_and_shutdown() {
+    async fn server_launch_and_shutdown() {
         // This test will attempt to launch the Playwright server
         // If Playwright is not installed, it will try to download it
         let result = PlaywrightServer::launch().await;
@@ -329,7 +329,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_server_can_be_killed() {
+    async fn server_can_be_killed() {
         // Test that we can force-kill a server
         let result = PlaywrightServer::launch().await;
 

@@ -2,7 +2,7 @@ use crate::test_server::TestServer;
 use std::sync::{Arc, Mutex};
 
 #[tokio::test]
-async fn test_route_fetch_basic() {
+async fn route_fetch_basic() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -41,7 +41,7 @@ async fn test_route_fetch_basic() {
 }
 
 #[tokio::test]
-async fn test_route_fetch_response_methods() {
+async fn route_fetch_response_methods() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 
@@ -87,7 +87,7 @@ async fn test_route_fetch_response_methods() {
 }
 
 #[tokio::test]
-async fn test_route_fetch_with_context_route() {
+async fn route_fetch_with_context_route() {
     let server = TestServer::start().await;
     let (_pw, browser, context) = crate::common::setup_context().await;
 

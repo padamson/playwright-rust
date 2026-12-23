@@ -6,7 +6,7 @@ use crate::test_server::TestServer;
 
 /// Exercises frames(), main_frame(), and is_closed() in one session.
 #[tokio::test]
-async fn test_page_frames_and_is_closed() {
+async fn page_frames_and_is_closed() {
     let server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
     page.goto(&format!("{}/", server.url()), None)

@@ -1,7 +1,7 @@
 use crate::test_server::TestServer;
 
 #[tokio::test]
-async fn test_pause_headless() {
+async fn pause_headless() {
     let _server = TestServer::start().await;
     let (_pw, browser, page) = crate::common::setup().await;
 

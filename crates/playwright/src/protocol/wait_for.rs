@@ -119,7 +119,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_wait_for_state_serialization() {
+    fn wait_for_state_serialization() {
         assert_eq!(
             serde_json::to_string(&WaitForState::Attached).unwrap(),
             "\"attached\""
@@ -139,7 +139,7 @@ mod tests {
     }
 
     #[test]
-    fn test_wait_for_options_default_state() {
+    fn wait_for_options_default_state() {
         // When no state is set, to_json() should produce "visible"
         let options = WaitForOptions::builder().build();
         let json = options.to_json();
@@ -148,7 +148,7 @@ mod tests {
     }
 
     #[test]
-    fn test_wait_for_options_all_states() {
+    fn wait_for_options_all_states() {
         for (state, expected) in &[
             (WaitForState::Attached, "attached"),
             (WaitForState::Detached, "detached"),
@@ -162,7 +162,7 @@ mod tests {
     }
 
     #[test]
-    fn test_wait_for_options_timeout() {
+    fn wait_for_options_timeout() {
         let options = WaitForOptions::builder().timeout(5000.0).build();
         let json = options.to_json();
         assert_eq!(json["timeout"], 5000.0);
