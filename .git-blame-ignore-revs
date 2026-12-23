@@ -1,0 +1,5 @@
+# Commits git blame skips. GitHub reads this file; locally, run
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Renames only: drop the test_ prefix from test names
+27ba6e65b722b17e32d7d2bd6cfafcd56f3d6def
