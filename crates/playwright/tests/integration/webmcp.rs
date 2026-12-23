@@ -170,21 +170,21 @@ async fn webmcp_reports_no_tools_for_a_page_without_any() {
 
 #[tokio::test]
 async fn webmcp_says_how_to_enable_it_when_it_is_off() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    open_with_tools(&page, "").await;
+    crate::common::with_launched_page(async |_, _, page| {
+        open_with_tools(page, "").await;
 
-    let err = page
-        .webmcp()
-        .tools(None)
-        .await
-        .expect_err("WebMCP is off without the feature flag");
-    assert!(
-        err.to_string().contains("--enable-features=WebMCP"),
-        "{err}"
-    );
-    assert!(err.to_string().contains("WebMCP is not enabled"), "{err}");
-
-    browser.close().await.expect("close");
+        let err = page
+            .webmcp()
+            .tools(None)
+            .await
+            .expect_err("WebMCP is off without the feature flag");
+        assert!(
+            err.to_string().contains("--enable-features=WebMCP"),
+            "{err}"
+        );
+        assert!(err.to_string().contains("WebMCP is not enabled"), "{err}");
+    })
+    .await;
 }
 
 #[tokio::test]

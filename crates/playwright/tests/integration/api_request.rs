@@ -236,7 +236,8 @@ async fn api_request_context_sends_credentials_up_front() -> Result<(), Box<dyn 
     use playwright_rs::protocol::{APIRequestContextOptions, HttpCredentials, HttpCredentialsSend};
 
     let server = crate::test_server::TestServer::start().await;
-    let (playwright, browser, _) = crate::common::setup().await;
+    crate::common::init_tracing();
+    let playwright = Playwright::launch().await?;
 
     // This endpoint answers 403 with no challenge, so waiting to be
     // challenged never authenticates: only `Always` gets through.
@@ -262,7 +263,6 @@ async fn api_request_context_sends_credentials_up_front() -> Result<(), Box<dyn 
     assert_eq!(response.status(), 200);
     assert!(response.text().await?.contains("secret area"));
     up_front.dispose().await?;
-    browser.close().await?;
     server.shutdown();
     Ok(())
 }
@@ -414,41 +414,42 @@ async fn request_context_clear_cookies_filters_by_string_and_regex() {
 #[tokio::test]
 async fn a_browser_context_request_shares_the_context_cookie_jar() {
     let server = TestServer::start().await;
-    let (_pw, browser, context) = crate::common::setup_context().await;
-    let request = context.request().await.expect("context request");
-    let url = format!("{}/", server.url());
+    crate::common::with_page(async |page| {
+        let context = page.context().expect("context");
+        let request = context.request().await.expect("context request");
+        let url = format!("{}/", server.url());
 
-    request
-        .add_cookies(&[Cookie::new("shared", "yes").url(url.clone())])
-        .await
-        .expect("add through the request context");
-    let from_context = context
-        .cookies(Some(&[&url]))
-        .await
-        .expect("context cookies");
-    assert_eq!(names(&from_context), ["shared"]);
-    assert_eq!(
-        names(
-            &request
-                .cookies(Some(&[&url]))
-                .await
-                .expect("request cookies")
-        ),
-        names(&from_context)
-    );
-
-    request
-        .clear_cookies(None)
-        .await
-        .expect("clear through the request context");
-    assert!(
-        context
-            .cookies(None)
+        request
+            .add_cookies(&[Cookie::new("shared", "yes").url(url.clone())])
             .await
-            .expect("context cookies")
-            .is_empty()
-    );
+            .expect("add through the request context");
+        let from_context = context
+            .cookies(Some(&[&url]))
+            .await
+            .expect("context cookies");
+        assert_eq!(names(&from_context), ["shared"]);
+        assert_eq!(
+            names(
+                &request
+                    .cookies(Some(&[&url]))
+                    .await
+                    .expect("request cookies")
+            ),
+            names(&from_context)
+        );
 
-    browser.close().await.expect("close");
+        request
+            .clear_cookies(None)
+            .await
+            .expect("clear through the request context");
+        assert!(
+            context
+                .cookies(None)
+                .await
+                .expect("context cookies")
+                .is_empty()
+        );
+    })
+    .await;
     server.shutdown();
 }
