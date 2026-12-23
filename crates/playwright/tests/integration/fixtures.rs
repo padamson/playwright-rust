@@ -1,0 +1,101 @@
+use crate::common::{close_quietly, launch_chromium, with_launched_page, with_page, with_page_in};
+use futures_util::FutureExt;
+use playwright_rs::protocol::{BrowserContext, Cookie};
+use std::panic::AssertUnwindSafe;
+
+#[tokio::test]
+async fn a_panicking_body_fails_with_its_own_message_and_closes_its_context() {
+    let (_playwright, browser) = launch_chromium().await;
+    let mut context: Option<BrowserContext> = None;
+
+    let outcome = AssertUnwindSafe(with_page_in(&browser, async |page| {
+        context = Some(page.context().expect("the page's context"));
+        panic!("the body failed");
+    }))
+    .catch_unwind()
+    .await;
+
+    let panic = outcome.expect_err("the body's panic reaches the test");
+    assert_eq!(panic.downcast_ref::<&str>(), Some(&"the body failed"));
+    let context = context.expect("the body ran");
+    assert!(context.is_closed(), "the context outlived a panicking body");
+    browser.close().await.expect("close Chromium");
+}
+
+#[tokio::test]
+async fn a_body_returns_its_value_and_its_context_is_closed() {
+    let (_playwright, browser) = launch_chromium().await;
+    let mut context: Option<BrowserContext> = None;
+
+    let title = with_page_in(&browser, async |page| {
+        context = Some(page.context().expect("the page's context"));
+        page.set_content("<title>from the body</title>", None)
+            .await
+            .expect("set content");
+        page.title().await.expect("read the title")
+    })
+    .await;
+
+    assert_eq!(title, "from the body");
+    assert!(context.expect("the body ran").is_closed());
+    browser.close().await.expect("close Chromium");
+}
+
+#[tokio::test]
+async fn a_second_page_does_not_see_the_first_pages_cookies() {
+    let (_playwright, browser) = launch_chromium().await;
+
+    with_page_in(&browser, async |page| {
+        let cookie = Cookie::new("left", "behind").domain("example.com");
+        let context = page.context().expect("the page's context");
+        context.add_cookies(&[cookie]).await.expect("add a cookie");
+    })
+    .await;
+    let cookies = with_page_in(&browser, async |page| {
+        let context = page.context().expect("the page's context");
+        context.cookies(None).await.expect("read the cookies")
+    })
+    .await;
+
+    assert_eq!(
+        cookies.len(),
+        0,
+        "the second page saw the first one's cookies"
+    );
+    browser.close().await.expect("close Chromium");
+}
+
+#[tokio::test]
+async fn a_body_may_close_its_own_context() {
+    let (_playwright, browser) = launch_chromium().await;
+    with_page_in(&browser, async |page| {
+        let context = page.context().expect("the page's context");
+        context.close().await.expect("close the context");
+    })
+    .await;
+    browser.close().await.expect("close Chromium");
+}
+
+#[tokio::test]
+async fn a_body_may_close_the_browser() {
+    with_launched_page(async |_playwright, browser, _page| {
+        browser.close().await.expect("close Chromium");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_close_that_never_finishes_is_given_up() {
+    let gave_up = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        close_quietly(std::future::pending()),
+    )
+    .await;
+    assert!(gave_up.is_ok(), "the fixture waited on a hung close");
+}
+
+#[tokio::test]
+async fn with_page_gives_a_blank_page() {
+    let url = with_page(async |page| page.url()).await;
+    assert_eq!(url, "about:blank");
+}

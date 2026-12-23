@@ -46,6 +46,7 @@ mod expect_event;
 mod expose_binding;
 mod fake_file_system;
 mod file_chooser;
+mod fixtures;
 mod frame_api;
 mod frame_locator;
 mod initialization;

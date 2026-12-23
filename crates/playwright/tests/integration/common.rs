@@ -1,3 +1,4 @@
+use futures_util::FutureExt;
 use playwright_rs::protocol::{Browser, BrowserContext, GotoOptions, Page, Playwright, WebSocket};
 use std::path::PathBuf;
 use std::sync::Once;
@@ -78,6 +79,62 @@ pub async fn goto_recovering(page: &Page, url: &str, context: &str) {
             }
         }
     }
+}
+
+/// Launches the driver and a Chromium.
+pub async fn launch_chromium() -> (Playwright, Browser) {
+    init_tracing();
+    let playwright = Playwright::launch()
+        .await
+        .expect("launch the driver: is it installed?");
+    let browser = playwright
+        .chromium()
+        .launch()
+        .await
+        .expect("launch Chromium: is it installed?");
+    (playwright, browser)
+}
+
+/// Runs `body` on a page in a fresh context of `browser`, and closes the
+/// context however the body ends. A panic in the body is raised again once
+/// the context is closed.
+pub async fn with_page_in<T>(browser: &Browser, body: impl AsyncFnOnce(&Page) -> T) -> T {
+    let context = browser
+        .new_context()
+        .await
+        .expect("with_page: create a context");
+    let page = context.new_page().await.expect("with_page: create a page");
+    let outcome = std::panic::AssertUnwindSafe(body(&page))
+        .catch_unwind()
+        .await;
+    close_quietly(context.close()).await;
+    match outcome {
+        Ok(value) => value,
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
+}
+
+/// Waits for a fixture's close, for at most five seconds, and ignores its
+/// error. The body may have closed the target itself, and a close that fails
+/// or hangs on a broken browser must not hide the body's own result.
+pub async fn close_quietly(close: impl Future<Output = playwright_rs::Result<()>>) {
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(5), close).await;
+}
+
+/// Runs `body` on a page in a fresh context of a newly launched Chromium.
+pub async fn with_page<T>(body: impl AsyncFnOnce(&Page) -> T) -> T {
+    with_launched_page(async |_, _, page| body(page).await).await
+}
+
+/// Like [`with_page`], for a test that also needs the driver or the browser.
+pub async fn with_launched_page<T>(body: impl AsyncFnOnce(&Playwright, &Browser, &Page) -> T) -> T {
+    let (playwright, browser) = launch_chromium().await;
+    let value = with_page_in(&browser, async |page| {
+        body(&playwright, &browser, page).await
+    })
+    .await;
+    close_quietly(browser.close()).await;
+    value
 }
 
 /// Launch Playwright + Chromium browser + new page.
