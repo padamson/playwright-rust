@@ -463,8 +463,8 @@
 <title>tests&#45;&gt;connection</title>
 <path fill="none" stroke="#8d8d8d" stroke-width="2" d="M186.82,-870.04C246.44,-683.82 412.39,-272.85 715.97,-272.85 715.97,-272.85 715.97,-272.85 1731.94,-272.85 2078.05,-272.85 2097.77,-554.39 2223.48,-876.85 2303.78,-1082.82 2251.55,-1651.1 2283.48,-1869.85 2330.88,-2194.58 2367.26,-2271.68 2451.48,-2588.85 2493.1,-2745.6 2548.14,-2925.53 2582.34,-3034.66"/>
 <polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="2582.35,-3034.68 2586.56,-3038.08 2585.04,-3043.27 2580.83,-3039.88 2582.35,-3034.68"/>
-<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1361.3,-272.85 1361.3,-294.6 1435.55,-294.6 1435.55,-272.85 1361.3,-272.85"/>
-<text xml:space="preserve" text-anchor="start" x="1364.3" y="-278.85" font-family="Arial" font-size="14.00" fill="#c9c9c9">Connection</text>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1313.67,-272.85 1313.67,-294.6 1483.17,-294.6 1483.17,-272.85 1313.67,-272.85"/>
+<text xml:space="preserve" text-anchor="start" x="1316.67" y="-278.85" font-family="Arial" font-size="14.00" fill="#c9c9c9">Connection, ConnectionExt</text>
 </g>
 <!-- tests&#45;&gt;playwright_server -->
 <g id="edge9" class="edge">
@@ -477,10 +477,10 @@
 <!-- tests&#45;&gt;transport -->
 <g id="edge10" class="edge">
 <title>tests&#45;&gt;transport</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M170.24,-870.08C193.19,-702.25 270.17,-348.6 516.95,-245.85 1217.27,45.73 1581.83,126.8 2223.48,-277.85 3108.47,-835.96 2879.92,-1446.88 3063.84,-2476.85 3084.29,-2591.36 3064.33,-2896.91 3123.84,-2996.85 3127.92,-3003.7 3132.57,-3010.26 3137.66,-3016.52"/>
-<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="3137.81,-3016.68 3143.02,-3018.13 3143.68,-3023.5 3138.47,-3022.05 3137.81,-3016.68"/>
-<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1685.57,-81.92 1685.57,-103.67 1776.32,-103.67 1776.32,-81.92 1685.57,-81.92"/>
-<text xml:space="preserve" text-anchor="start" x="1688.57" y="-87.92" font-family="Arial" font-size="14.00" fill="#c9c9c9">PipeTransport</text>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M170.24,-870.08C193.19,-702.25 270.17,-348.6 516.95,-245.85 1217.27,45.73 1581.83,126.8 2223.48,-277.85 3108.47,-835.96 2879.92,-1446.88 3063.84,-2476.85 3084.29,-2591.36 3064.33,-2896.91 3123.84,-2996.85 3128.02,-3003.86 3132.78,-3010.56 3138.01,-3016.94"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="3135.99,-3018.62 3142.88,-3022.57 3139.96,-3015.18 3135.99,-3018.62"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="1717.82,-81.92 1717.82,-103.67 1744.07,-103.67 1744.07,-81.92 1717.82,-81.92"/>
+<text xml:space="preserve" text-anchor="start" x="1720.82" y="-88.37" font-family="Arial" font-weight="bold" font-size="14.00" fill="#c9c9c9">[...]</text>
 </g>
 <!-- tests&#45;&gt;driver -->
 <g id="edge11" class="edge">

@@ -15,72 +15,80 @@
 <!-- pipe -->
 <g id="node1" class="node">
 <title>pipe</title>
-<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="798.02,-501.75 477.98,-501.75 477.98,-321.75 798.02,-321.75 798.02,-501.75"/>
-<text xml:space="preserve" text-anchor="start" x="618.88" y="-404.62" font-family="Arial" font-size="20.00" fill="#5b5b5b">pipe</text>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="368.02,-501.75 47.98,-501.75 47.98,-321.75 368.02,-321.75 368.02,-501.75"/>
+<text xml:space="preserve" text-anchor="start" x="188.88" y="-404.62" font-family="Arial" font-size="20.00" fill="#5b5b5b">pipe</text>
 </g>
 <!-- websocket -->
 <g id="node2" class="node">
 <title>websocket</title>
-<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="368.02,-501.75 47.98,-501.75 47.98,-321.75 368.02,-321.75 368.02,-501.75"/>
-<text xml:space="preserve" text-anchor="start" x="161.12" y="-404.62" font-family="Arial" font-size="20.00" fill="#5b5b5b">websocket</text>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="798.02,-501.75 477.98,-501.75 477.98,-321.75 798.02,-321.75 798.02,-501.75"/>
+<text xml:space="preserve" text-anchor="start" x="591.12" y="-404.62" font-family="Arial" font-size="20.00" fill="#5b5b5b">websocket</text>
 </g>
 <!-- protocol -->
 <g id="node3" class="node">
 <title>protocol</title>
-<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="380.02,-833 59.98,-833 59.98,-653 380.02,-653 380.02,-833"/>
-<text xml:space="preserve" text-anchor="start" x="184.38" y="-735.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">protocol</text>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="362.02,-833 41.98,-833 41.98,-653 362.02,-653 362.02,-833"/>
+<text xml:space="preserve" text-anchor="start" x="166.38" y="-735.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">protocol</text>
 </g>
 <!-- tests -->
 <g id="node4" class="node">
 <title>tests</title>
-<polygon fill="#efe8e2" stroke="#c6c0ba" stroke-width="0" points="822.02,-833 501.98,-833 501.98,-653 822.02,-653 822.02,-833"/>
-<text xml:space="preserve" text-anchor="start" x="641.38" y="-735.88" font-family="Arial" font-size="20.00" fill="#4e4844">tests</text>
+<polygon fill="#efe8e2" stroke="#c6c0ba" stroke-width="0" points="804.02,-833 483.98,-833 483.98,-653 804.02,-653 804.02,-833"/>
+<text xml:space="preserve" text-anchor="start" x="623.38" y="-735.88" font-family="Arial" font-size="20.00" fill="#4e4844">tests</text>
 </g>
 <!-- error -->
 <g id="node5" class="node">
 <title>error</title>
-<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="612.02,-180 291.98,-180 291.98,0 612.02,0 612.02,-180"/>
-<text xml:space="preserve" text-anchor="start" x="430.62" y="-82.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">error</text>
+<polygon fill="#ffffff" stroke="#d6d6d6" stroke-width="0" points="583.02,-180 262.98,-180 262.98,0 583.02,0 583.02,-180"/>
+<text xml:space="preserve" text-anchor="start" x="401.62" y="-82.88" font-family="Arial" font-size="20.00" fill="#5b5b5b">error</text>
 </g>
 <!-- pipe&#45;&gt;error -->
-<g id="edge4" class="edge">
+<g id="edge5" class="edge">
 <title>pipe&#45;&gt;error</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M586.44,-322.11C562.25,-280.52 533.35,-230.85 508.57,-188.24"/>
-<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="504.89,-181.92 511.58,-186.71 505.98,-182.81 509.09,-188.15 508.66,-188.41 508.23,-188.66 505.12,-183.31 505.74,-190.1 504.89,-181.92"/>
-<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="550.58,-240 550.58,-261.75 631.58,-261.75 631.58,-240 550.58,-240"/>
-<text xml:space="preserve" text-anchor="start" x="553.58" y="-246" font-family="Arial" font-size="14.00" fill="#c9c9c9">Error, Result</text>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M267.6,-322.11C295.62,-280.44 329.1,-230.65 357.79,-187.97"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="361.92,-181.84 360.54,-189.95 361.6,-183.21 358.15,-188.34 357.74,-188.06 357.32,-187.78 360.77,-182.65 354.93,-186.18 361.92,-181.84"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="321.95,-240 321.95,-261.75 402.95,-261.75 402.95,-240 321.95,-240"/>
+<text xml:space="preserve" text-anchor="start" x="324.95" y="-246" font-family="Arial" font-size="14.00" fill="#c9c9c9">Error, Result</text>
 </g>
 <!-- websocket&#45;&gt;error -->
-<g id="edge5" class="edge">
+<g id="edge6" class="edge">
 <title>websocket&#45;&gt;error</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M275.64,-322.11C307.51,-280.35 345.59,-230.44 378.2,-187.71"/>
-<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="382.75,-181.75 380.88,-189.76 382.35,-183.1 378.59,-188.02 378.2,-187.72 377.8,-187.41 381.55,-182.49 375.51,-185.67 382.75,-181.75"/>
-<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="337.32,-240 337.32,-261.75 418.32,-261.75 418.32,-240 337.32,-240"/>
-<text xml:space="preserve" text-anchor="start" x="340.32" y="-246" font-family="Arial" font-size="14.00" fill="#c9c9c9">Error, Result</text>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M578.4,-322.11C550.38,-280.44 516.9,-230.65 488.21,-187.97"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="484.08,-181.84 491.07,-186.18 485.23,-182.65 488.68,-187.78 488.26,-188.06 487.85,-188.34 484.4,-183.21 485.46,-189.95 484.08,-181.84"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="536.95,-240 536.95,-261.75 617.95,-261.75 617.95,-240 536.95,-240"/>
+<text xml:space="preserve" text-anchor="start" x="539.95" y="-246" font-family="Arial" font-size="14.00" fill="#c9c9c9">Error, Result</text>
 </g>
 <!-- protocol&#45;&gt;pipe -->
 <g id="edge1" class="edge">
 <title>protocol&#45;&gt;pipe</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M332.84,-653.12C389.65,-608.37 458.58,-554.08 516.54,-508.42"/>
-<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="516.53,-508.43 518.2,-503.29 523.6,-502.86 521.92,-508 516.53,-508.43"/>
-<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="429,-571.25 429,-593 519.75,-593 519.75,-571.25 429,-571.25"/>
-<text xml:space="preserve" text-anchor="start" x="432" y="-577.25" font-family="Arial" font-size="14.00" fill="#c9c9c9">PipeTransport</text>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M88.78,-653.25C70.4,-628.46 60.45,-600.3 71.25,-571.25 79.32,-549.54 91.85,-528.81 106.12,-509.93"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="106.14,-509.9 106.54,-504.51 111.68,-502.8 111.27,-508.2 106.14,-509.9"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="71.25,-571.25 71.25,-593 162,-593 162,-571.25 71.25,-571.25"/>
+<text xml:space="preserve" text-anchor="start" x="74.25" y="-577.25" font-family="Arial" font-size="14.00" fill="#c9c9c9">PipeTransport</text>
 </g>
 <!-- protocol&#45;&gt;websocket -->
 <g id="edge2" class="edge">
 <title>protocol&#45;&gt;websocket</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M196.47,-653.12C192.22,-633.46 188.45,-612.64 186.25,-593 183.29,-566.5 184.66,-537.82 187.82,-511.31"/>
-<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="188.75,-504.06 191.14,-511.93 189.08,-505.43 188.29,-511.56 187.8,-511.5 187.3,-511.44 188.09,-505.3 184.45,-511.07 188.75,-504.06"/>
-<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="186.25,-571.25 186.25,-593 319,-593 319,-571.25 186.25,-571.25"/>
-<text xml:space="preserve" text-anchor="start" x="189.25" y="-577.25" font-family="Arial" font-size="14.00" fill="#c9c9c9">WebSocketTransport</text>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M220.78,-653.17C231.93,-622.19 249.54,-590.42 277.25,-571.25 303.93,-552.79 392.34,-573.85 423,-563.25 459.72,-550.56 495.83,-529.62 527.67,-507.34"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="533.68,-503.07 529.53,-510.16 532.9,-504.24 527.86,-507.82 527.57,-507.41 527.28,-507.01 532.32,-503.42 525.62,-504.66 533.68,-503.07"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="277.25,-571.25 277.25,-593 410,-593 410,-571.25 277.25,-571.25"/>
+<text xml:space="preserve" text-anchor="start" x="280.25" y="-577.25" font-family="Arial" font-size="14.00" fill="#c9c9c9">WebSocketTransport</text>
 </g>
 <!-- tests&#45;&gt;pipe -->
 <g id="edge3" class="edge">
 <title>tests&#45;&gt;pipe</title>
-<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M655.54,-653.33C652.37,-609.87 648.54,-557.36 645.27,-512.51"/>
-<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="645.26,-512.35 641.94,-508.08 644.61,-503.37 647.92,-507.64 645.26,-512.35"/>
-<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="650.72,-571.25 650.72,-593 741.47,-593 741.47,-571.25 650.72,-571.25"/>
-<text xml:space="preserve" text-anchor="start" x="653.72" y="-577.25" font-family="Arial" font-size="14.00" fill="#c9c9c9">PipeTransport</text>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M536.94,-653.07C503.97,-626.31 467.31,-597.17 433,-571.25 405.27,-550.3 375.14,-528.46 346.21,-507.93"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="346.09,-507.85 340.68,-507.7 338.74,-502.65 344.15,-502.8 346.09,-507.85"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="456.39,-571.25 456.39,-593 547.14,-593 547.14,-571.25 456.39,-571.25"/>
+<text xml:space="preserve" text-anchor="start" x="459.39" y="-577.25" font-family="Arial" font-size="14.00" fill="#c9c9c9">PipeTransport</text>
+</g>
+<!-- tests&#45;&gt;websocket -->
+<g id="edge4" class="edge">
+<title>tests&#45;&gt;websocket</title>
+<path fill="none" stroke="#8d8d8d" stroke-width="2" d="M642.38,-653.33C641.59,-609.5 640.62,-556.48 639.8,-511.37"/>
+<polygon fill="#8d8d8d" stroke="#8d8d8d" stroke-width="2" points="639.66,-504.01 643.17,-511.45 640.19,-505.31 640.3,-511.5 639.8,-511.51 639.3,-511.52 639.19,-505.33 636.43,-511.57 639.66,-504.01"/>
+<polygon fill="#18191b" fill-opacity="0.627451" stroke="none" points="641.18,-571.25 641.18,-593 773.93,-593 773.93,-571.25 641.18,-571.25"/>
+<text xml:space="preserve" text-anchor="start" x="644.18" y="-577.25" font-family="Arial" font-size="14.00" fill="#c9c9c9">WebSocketTransport</text>
 </g>
 </g>
 </svg>
