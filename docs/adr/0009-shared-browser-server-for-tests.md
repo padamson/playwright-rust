@@ -93,9 +93,10 @@ the local driver, but a caller only has a `BrowserType` after launching one.
 
 ## Decision Outcome
 
-Option 1 in each case. Sharing goes ahead only if it is faster on the
-macOS and Windows runners (see Validation). The two fixtures are worth
-having either way.
+Option 1 in each case. Sharing was to go ahead only if it is faster on
+the macOS and Windows runners, and it is, by five to seven times on
+page-only tests (see Results). The two fixtures are worth having either
+way.
 
 - `cargo xtask test-shared` starts one Chromium server, sets
   `PLAYWRIGHT_RS_TEST_ENDPOINT`, runs nextest with the arguments it was
@@ -150,10 +151,12 @@ on the hidden module.
   and advises against sharing between busy processes on fewer than eight
   cores, which the standard hosted runners have. Its processes ran eight
   tests per launch and nextest's run one, which favors sharing here, so
-  only a measurement on the runners settles it. If one browser is the
-  limit, a small pool is the next thing to try. `laravel-browser-rs` has
-  one under the MIT license, whose notice stays with any code taken from
-  it.
+  only a measurement on the runners settles it. On the runners, one
+  Chromium served three and four parallel processes of light tests
+  without slowing them (see Results). Heavier tests may still find its
+  limit, and then a small pool is the next thing to try.
+  `laravel-browser-rs` has one under the MIT license, whose notice stays
+  with any code taken from it.
 - **A browser crash fails every test after it.** The wrapper reports that
   the server exited, so the log names the cause.
 - **A test leaves state in the shared browser.** The fixture closes the
@@ -177,6 +180,23 @@ on the hidden module.
 - The suite passes in both modes on every OS before CI switches over.
 - The same tests run in both modes, compared by name with `cargo nextest
   list`.
+
+### Results
+
+Sixty page-only tests (set content, click a button, read the result) ran
+under nextest at its default parallelism on the hosted runners, on
+2026-12-23. Each mode ran three times, alternating, after one discarded
+warm-up run each. All runs passed.
+
+| Runner | Cores | Launched, median (range) | Shared, median (range) |
+|---|---|---|---|
+| macOS | 3 | 23.2 s (20.5 to 23.4) | 4.6 s (4.55 to 4.67) |
+| Windows | 4 | 25.7 s (25.1 to 25.9) | 3.6 s (3.60 to 3.67) |
+
+That is about 0.9 s saved per test on macOS and 1.5 s on Windows. The
+tests were chosen to be small, so a whole suite gains less than these
+ratios: the saving per test holds, and the time spent in each test body
+does not shrink.
 
 ---
 

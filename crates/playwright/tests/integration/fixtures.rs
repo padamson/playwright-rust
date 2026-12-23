@@ -1,4 +1,7 @@
-use crate::common::{close_quietly, launch_chromium, with_launched_page, with_page, with_page_in};
+use crate::common::{
+    close_quietly, connect_shared, connect_shared_within, launch_chromium, with_launched_page,
+    with_page, with_page_in,
+};
 use futures_util::FutureExt;
 use playwright_rs::protocol::{BrowserContext, Cookie};
 use std::panic::AssertUnwindSafe;
@@ -98,4 +101,58 @@ async fn a_close_that_never_finishes_is_given_up() {
 async fn with_page_gives_a_blank_page() {
     let url = with_page(async |page| page.url()).await;
     assert_eq!(url, "about:blank");
+}
+
+#[tokio::test]
+async fn a_page_opens_in_a_shared_browser_without_a_driver() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (node, package) = crate::common::driver_node_and_package();
+    let server =
+        crate::conformance_capture::Server::start(&node, &package, &dir.path().join("log"))
+            .await
+            .unwrap_or_else(|e| panic!("{e}"));
+
+    let browser = connect_shared(&server.endpoint).await;
+    let text = with_page_in(&browser, async |page| {
+        page.set_content("<p>shared</p>", None)
+            .await
+            .expect("set content");
+        page.locator("p")
+            .text_content()
+            .await
+            .expect("read the text")
+    })
+    .await;
+
+    assert_eq!(text.as_deref(), Some("shared"));
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn a_shared_endpoint_that_never_answers_is_given_up() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind");
+    let endpoint = format!("ws://{}/", listener.local_addr().expect("address"));
+    let _held = tokio::spawn(async move {
+        let (socket, _) = listener.accept().await.expect("accept");
+        std::future::pending::<()>().await;
+        drop(socket);
+    });
+
+    let connect = AssertUnwindSafe(connect_shared_within(
+        &endpoint,
+        std::time::Duration::from_millis(200),
+    ))
+    .catch_unwind();
+    let panic = tokio::time::timeout(std::time::Duration::from_secs(10), connect)
+        .await
+        .expect("the connect waited on a silent endpoint")
+        .expect_err("a silent endpoint is an error");
+
+    let message = panic
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .unwrap_or_default();
+    assert!(message.contains(&endpoint), "{message}");
 }

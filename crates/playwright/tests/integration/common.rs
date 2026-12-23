@@ -121,9 +121,58 @@ pub async fn close_quietly(close: impl Future<Output = playwright_rs::Result<()>
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), close).await;
 }
 
-/// Runs `body` on a page in a fresh context of a newly launched Chromium.
+/// The variable that points [`with_page`] at a shared browser server.
+pub const TEST_ENDPOINT: &str = "PLAYWRIGHT_RS_TEST_ENDPOINT";
+
+/// Runs `body` on a page in a fresh context: of the shared browser when
+/// [`TEST_ENDPOINT`] is set, or of a newly launched Chromium when it is not.
 pub async fn with_page<T>(body: impl AsyncFnOnce(&Page) -> T) -> T {
-    with_launched_page(async |_, _, page| body(page).await).await
+    match std::env::var(TEST_ENDPOINT) {
+        Ok(endpoint) => {
+            init_tracing();
+            let browser = connect_shared(&endpoint).await;
+            with_page_in(&browser, body).await
+        }
+        Err(_) => with_launched_page(async |_, _, page| body(page).await).await,
+    }
+}
+
+/// Connects to the browser a `launchServer` process at `endpoint` serves,
+/// without starting a driver.
+pub async fn connect_shared(endpoint: &str) -> Browser {
+    connect_shared_within(endpoint, std::time::Duration::from_secs(30)).await
+}
+
+/// Like [`connect_shared`], giving up after `limit`.
+pub async fn connect_shared_within(endpoint: &str, limit: std::time::Duration) -> Browser {
+    use playwright_rs::server::connection::{Connection, ConnectionExt};
+    use playwright_rs::server::transport::WebSocketTransport;
+
+    let handshake = async {
+        let (transport, messages) = WebSocketTransport::connect(endpoint, None)
+            .await
+            .unwrap_or_else(|e| panic!("connect to the shared browser at {endpoint}: {e}"));
+        let (sender, receiver) = transport.into_parts();
+        let connection = std::sync::Arc::new(Connection::new(sender, receiver, messages));
+        let pump = std::sync::Arc::clone(&connection);
+        tokio::spawn(async move { pump.run().await });
+        let root = connection
+            .initialize_playwright()
+            .await
+            .unwrap_or_else(|e| panic!("initialize the shared browser at {endpoint}: {e}"));
+        (connection, root)
+    };
+    let (connection, root) = tokio::time::timeout(limit, handshake)
+        .await
+        .unwrap_or_else(|_| panic!("the shared browser at {endpoint} did not answer in {limit:?}"));
+    let guid = root.initializer()["preLaunchedBrowser"]["guid"]
+        .as_str()
+        .expect("the endpoint serves a launched browser")
+        .to_owned();
+    connection
+        .get_typed::<Browser>(&guid)
+        .await
+        .expect("the shared browser")
 }
 
 /// Like [`with_page`], for a test that also needs the driver or the browser.
