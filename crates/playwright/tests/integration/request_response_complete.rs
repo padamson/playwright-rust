@@ -20,31 +20,32 @@ async fn notified_or_timeout(notify: &Notify, ms: u64, what: &str) {
 #[tokio::test]
 async fn response_server_info() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| -> Result<(), Box<dyn std::error::Error>> {
+        let response = page
+            .goto(&server.url(), None)
+            .await?
+            .expect("goto should return a response");
 
-    let response = page
-        .goto(&server.url(), None)
-        .await?
-        .expect("goto should return a response");
+        // security_details is None for HTTP
+        let details = response.security_details().await?;
+        assert!(
+            details.is_none(),
+            "security_details() should be None for HTTP"
+        );
 
-    // security_details is None for HTTP
-    let details = response.security_details().await?;
-    assert!(
-        details.is_none(),
-        "security_details() should be None for HTTP"
-    );
+        // server_addr returns localhost
+        let addr = response.server_addr().await?;
+        assert!(addr.is_some(), "server_addr() should return Some for HTTP");
+        let addr = addr.unwrap();
+        assert_eq!(addr.ip_address, "127.0.0.1");
+        assert!(addr.port > 0);
 
-    // server_addr returns localhost
-    let addr = response.server_addr().await?;
-    assert!(addr.is_some(), "server_addr() should return Some for HTTP");
-    let addr = addr.unwrap();
-    assert_eq!(addr.ip_address, "127.0.0.1");
-    assert!(addr.port > 0);
+        // finished resolves for a completed response
+        response.finished().await?;
 
-    // finished resolves for a completed response
-    response.finished().await?;
-
-    browser.close().await?;
+        Ok(())
+    })
+    .await?;
     server.shutdown();
     Ok(())
 }
@@ -58,36 +59,37 @@ async fn response_server_info() -> Result<(), Box<dyn std::error::Error>> {
 #[tokio::test]
 async fn request_redirect_chain() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| -> Result<(), Box<dyn std::error::Error>> {
+        let redirect_url = format!("{}/redirect", server.url());
+        let response = page
+            .goto(&redirect_url, None)
+            .await?
+            .expect("goto should return a response");
 
-    let redirect_url = format!("{}/redirect", server.url());
-    let response = page
-        .goto(&redirect_url, None)
-        .await?
-        .expect("goto should return a response");
+        let final_request = response.request().expect("response should have a request");
 
-    let final_request = response.request().expect("response should have a request");
+        let redirected_from = final_request.redirected_from();
+        assert!(
+            redirected_from.is_some(),
+            "Final request should have redirected_from"
+        );
 
-    let redirected_from = final_request.redirected_from();
-    assert!(
-        redirected_from.is_some(),
-        "Final request should have redirected_from"
-    );
+        let original_request = redirected_from.unwrap();
+        assert!(
+            original_request.url().contains("/redirect"),
+            "Original request URL should contain /redirect, got: {}",
+            original_request.url()
+        );
 
-    let original_request = redirected_from.unwrap();
-    assert!(
-        original_request.url().contains("/redirect"),
-        "Original request URL should contain /redirect, got: {}",
-        original_request.url()
-    );
+        let redirected_to = original_request.redirected_to();
+        assert!(
+            redirected_to.is_some(),
+            "Original request should have redirected_to"
+        );
 
-    let redirected_to = original_request.redirected_to();
-    assert!(
-        redirected_to.is_some(),
-        "Original request should have redirected_to"
-    );
-
-    browser.close().await?;
+        Ok(())
+    })
+    .await?;
     server.shutdown();
     Ok(())
 }
@@ -100,49 +102,50 @@ async fn request_redirect_chain() -> Result<(), Box<dyn std::error::Error>> {
 #[tokio::test]
 async fn request_response_and_sizes() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| -> Result<(), Box<dyn std::error::Error>> {
+        // Capture a finished navigation request
+        let captured_request = Arc::new(Mutex::new(None));
+        let req_clone = captured_request.clone();
+        let notify = Arc::new(Notify::new());
+        let notify2 = notify.clone();
 
-    // Capture a finished navigation request
-    let captured_request = Arc::new(Mutex::new(None));
-    let req_clone = captured_request.clone();
-    let notify = Arc::new(Notify::new());
-    let notify2 = notify.clone();
-
-    page.on_request_finished(move |request| {
-        let capture = req_clone.clone();
-        let n = notify2.clone();
-        async move {
-            if request.is_navigation_request() {
-                *capture.lock().unwrap() = Some(request);
-                n.notify_one();
+        page.on_request_finished(move |request| {
+            let capture = req_clone.clone();
+            let n = notify2.clone();
+            async move {
+                if request.is_navigation_request() {
+                    *capture.lock().unwrap() = Some(request);
+                    n.notify_one();
+                }
+                Ok(())
             }
-            Ok(())
-        }
+        })
+        .await?;
+
+        let _ = page.goto(&server.url(), None).await?;
+
+        notified_or_timeout(&notify, 5000, "request_finished handler").await;
+
+        let request = captured_request
+            .lock()
+            .unwrap()
+            .take()
+            .expect("Should have captured a finished navigation request");
+
+        // request.response()
+        let response = request.response().await?;
+        assert!(response.is_some(), "request.response() should return Some");
+        assert_eq!(response.unwrap().status(), 200);
+
+        // request.sizes()
+        let sizes = request.sizes().await?;
+        assert!(sizes.response_body_size >= 0);
+        assert!(sizes.response_headers_size >= 0);
+        assert!(sizes.request_headers_size >= 0);
+
+        Ok(())
     })
     .await?;
-
-    let _ = page.goto(&server.url(), None).await?;
-
-    notified_or_timeout(&notify, 5000, "request_finished handler").await;
-
-    let request = captured_request
-        .lock()
-        .unwrap()
-        .take()
-        .expect("Should have captured a finished navigation request");
-
-    // request.response()
-    let response = request.response().await?;
-    assert!(response.is_some(), "request.response() should return Some");
-    assert_eq!(response.unwrap().status(), 200);
-
-    // request.sizes()
-    let sizes = request.sizes().await?;
-    assert!(sizes.response_body_size >= 0);
-    assert!(sizes.response_headers_size >= 0);
-    assert!(sizes.request_headers_size >= 0);
-
-    browser.close().await?;
     server.shutdown();
     Ok(())
 }
