@@ -242,10 +242,13 @@ Just-in-time philosophy — write the right thing in the right file:
 - **Unit tests** — protocol serialization, connection management,
   server lifecycle (in `crates/playwright/src/`)
 - **Integration tests** — end-to-end API exercising real browsers
-  (`crates/playwright/tests/integration/`); use `common::setup()` /
-  `common::setup_context()` helpers. To wait for an event/state change,
-  use `common::poll_until(timeout, cond)` — never a fixed
-  `tokio::time::sleep` before an assertion (flakes on loaded CI)
+  (`crates/playwright/tests/integration/`). Open the page with
+  `common::with_page(async |page| ...)`, or `common::with_page_with(options,
+  ...)` for context options; both close it however the test ends. Take
+  `common::with_launched_page` only when the test needs the `Playwright` or
+  `Browser` object, or for another reason ADR 0009 lists. To wait for an
+  event/state change, use `common::poll_until(timeout, cond)` — never a
+  fixed `tokio::time::sleep` before an assertion (flakes on loaded CI)
 - **Doctests** — see the **doctest-conventions** skill
 - **CI** runs Linux, macOS, Windows with Chromium + Firefox + WebKit.
   Firefox/WebKit and stress tests are `#[ignore = "..."]` with the lane

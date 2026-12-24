@@ -94,15 +94,7 @@ async fn a_browser_close_reason_reaches_the_operation_it_interrupts()
     .await
 }
 
-async fn page_that_asks_before_unloading() -> Result<
-    (
-        playwright_rs::protocol::Playwright,
-        playwright_rs::protocol::Browser,
-        Page,
-    ),
-    Box<dyn std::error::Error>,
-> {
-    let (pw, browser, page) = crate::common::setup().await;
+async fn ask_before_unloading(page: &Page) -> Result<(), Box<dyn std::error::Error>> {
     page.set_content(
         "<body>leave?<script>window.addEventListener('beforeunload', e => { \
          e.preventDefault(); e.returnValue = ''; });</script></body>",
@@ -111,7 +103,7 @@ async fn page_that_asks_before_unloading() -> Result<
     .await?;
     // Chromium shows a beforeunload prompt only after a user gesture.
     page.locator("body").click(None).await?;
-    Ok((pw, browser, page))
+    Ok(())
 }
 
 #[tokio::test]
@@ -120,46 +112,50 @@ async fn run_before_unload_with_no_handler_accepts_the_prompt_and_closes()
     // The dismissing test below proves this page raises the prompt. A
     // `dialogclosed` listener cannot show it here: the page is disposed as the
     // accepted prompt lets it close, often before the event's dialog resolves.
-    let (_pw, browser, page) = page_that_asks_before_unloading().await?;
+    crate::common::with_page(async |page| -> Result<(), Box<dyn std::error::Error>> {
+        ask_before_unloading(page).await?;
+        page.close_with_options(PageCloseOptions::default().run_before_unload(true))
+            .await?;
+        let closed = crate::common::poll_until(Duration::from_secs(10), || page.is_closed()).await;
 
-    page.close_with_options(PageCloseOptions::default().run_before_unload(true))
-        .await?;
-    let closed = crate::common::poll_until(Duration::from_secs(10), || page.is_closed()).await;
-
-    browser.close().await?;
-    assert!(closed, "the accepted prompt lets the page close");
-    Ok(())
+        assert!(closed, "the accepted prompt lets the page close");
+        Ok(())
+    })
+    .await
 }
 
 #[tokio::test]
 async fn run_before_unload_leaves_the_page_open_when_the_prompt_is_dismissed()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (_pw, browser, page) = page_that_asks_before_unloading().await?;
-    let seen = Arc::new(Mutex::new(Vec::<String>::new()));
-    let sink = seen.clone();
-    page.on_dialog(move |dialog| {
-        let sink = sink.clone();
-        async move {
-            sink.lock().unwrap().push(dialog.type_().to_string());
-            dialog.dismiss().await
-        }
-    })
-    .await?;
-
-    page.close_with_options(PageCloseOptions::default().run_before_unload(true))
+    crate::common::with_page(async |page| -> Result<(), Box<dyn std::error::Error>> {
+        ask_before_unloading(page).await?;
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let sink = seen.clone();
+        page.on_dialog(move |dialog| {
+            let sink = sink.clone();
+            async move {
+                sink.lock().unwrap().push(dialog.type_().to_string());
+                dialog.dismiss().await
+            }
+        })
         .await?;
-    crate::common::poll_until(Duration::from_secs(10), || !seen.lock().unwrap().is_empty()).await;
-    let still_usable = page
-        .evaluate_value("document.body.firstChild.textContent")
-        .await;
-    let closed = page.is_closed();
 
-    browser.close().await?;
-    assert_eq!(
-        seen.lock().unwrap().as_slice(),
-        ["beforeunload".to_string()]
-    );
-    assert!(!closed, "a dismissed prompt keeps the page open");
-    assert_eq!(still_usable?, "leave?");
-    Ok(())
+        page.close_with_options(PageCloseOptions::default().run_before_unload(true))
+            .await?;
+        crate::common::poll_until(Duration::from_secs(10), || !seen.lock().unwrap().is_empty())
+            .await;
+        let still_usable = page
+            .evaluate_value("document.body.firstChild.textContent")
+            .await;
+        let closed = page.is_closed();
+
+        assert_eq!(
+            seen.lock().unwrap().as_slice(),
+            ["beforeunload".to_string()]
+        );
+        assert!(!closed, "a dismissed prompt keeps the page open");
+        assert_eq!(still_usable?, "leave?");
+        Ok(())
+    })
+    .await
 }

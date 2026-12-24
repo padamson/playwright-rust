@@ -522,35 +522,35 @@ where
     Fut: std::future::Future<Output = playwright_rs::Result<()>> + Send + 'static,
 {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
-
     let recorded = Arc::new(Mutex::new(None));
     let sink = recorded.clone();
-    page.route("**/*", |route| async move {
-        route
-            .fulfill(fulfill_html(r#"<p id="from">next</p>"#))
-            .await
-    })
-    .await
-    .expect("Failed to set up the next route");
-    page.route("**/*", move |route| {
-        let sink = sink.clone();
-        async move {
-            route.fallback(None).await?;
-            let result = late(route).await;
-            *sink.lock().unwrap() = Some(result.map_err(|e| e.to_string()));
-            Ok(())
-        }
-    })
-    .await
-    .expect("Failed to set up the falling-back route");
-
-    page.goto(&format!("{}/", server.url()), None)
+    let delivered = crate::common::with_page(async |page| {
+        page.route("**/*", |route| async move {
+            route
+                .fulfill(fulfill_html(r#"<p id="from">next</p>"#))
+                .await
+        })
         .await
-        .expect("Failed to navigate");
-    let delivered = read_from(&page).await;
+        .expect("Failed to set up the next route");
+        page.route("**/*", move |route| {
+            let sink = sink.clone();
+            async move {
+                route.fallback(None).await?;
+                let result = late(route).await;
+                *sink.lock().unwrap() = Some(result.map_err(|e| e.to_string()));
+                Ok(())
+            }
+        })
+        .await
+        .expect("Failed to set up the falling-back route");
 
-    browser.close().await.expect("Failed to close browser");
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("Failed to navigate");
+        read_from(page).await
+    })
+    .await;
+
     server.shutdown();
     assert_eq!(
         delivered, "next",

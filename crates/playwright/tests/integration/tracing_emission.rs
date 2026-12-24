@@ -136,7 +136,13 @@ async fn a_span_around_launch_closes_when_the_caller_drops_it() {
 
     let (cap, _guard) = install_subscriber("tracing_emission_test=info");
     let span = tracing::info_span!(target: "tracing_emission_test", "around_launch");
-    let (_pw, browser, _page) = crate::common::setup().instrument(span).await;
+    let (_pw, browser, _page) = async {
+        let (pw, browser) = crate::common::launch_chromium().await;
+        let page = browser.new_page().await.expect("new page");
+        (pw, browser, page)
+    }
+    .instrument(span)
+    .await;
 
     let out = cap.dump();
     browser.close().await.expect("close failed");

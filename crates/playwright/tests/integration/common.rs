@@ -217,27 +217,6 @@ pub async fn with_launched_page<T>(body: impl AsyncFnOnce(&Playwright, &Browser,
     value
 }
 
-/// Launch Playwright + Chromium browser + new page.
-///
-/// Initializes tracing and provides a ready-to-use (Playwright, Browser, Page) tuple.
-/// Panics with descriptive messages if any step fails.
-pub async fn setup() -> (Playwright, Browser, Page) {
-    init_tracing();
-    let playwright = Playwright::launch()
-        .await
-        .expect("setup: failed to launch Playwright — is the driver installed?");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("setup: failed to launch Chromium — are browsers installed?");
-    let page = browser
-        .new_page()
-        .await
-        .expect("setup: failed to create new page");
-    (playwright, browser, page)
-}
-
 /// The driver's own Node runtime and its `package/` directory, for tests
 /// that script the driver directly. The bundled runtime, not whatever
 /// `node` is on PATH, so the script sees the same Playwright the crate does.

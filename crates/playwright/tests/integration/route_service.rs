@@ -47,26 +47,17 @@ fn app() -> Router {
         )
 }
 
-/// A page on `http://app.test/`, served by `app()` in-process.
-async fn app_page() -> (
-    playwright_rs::protocol::Playwright,
-    playwright_rs::protocol::Browser,
-    playwright_rs::protocol::Page,
-) {
-    let (pw, browser, page) = crate::common::setup().await;
+/// Opens `http://app.test/`, served by `app()` in-process.
+async fn open_app(page: &playwright_rs::protocol::Page) {
     page.route_service("http://app.test/**", app())
         .await
         .expect("register the app");
     page.goto("http://app.test/", None).await.expect("navigate");
-    (pw, browser, page)
 }
 
 /// Log in through the service, then ask it who the browser is.
 async fn assert_cookie_round_trip(page: &playwright_rs::protocol::Page) {
-    page.route_service("http://app.test/**", app())
-        .await
-        .expect("register the app");
-    page.goto("http://app.test/", None).await.expect("navigate");
+    open_app(page).await;
     let me = page
         .evaluate_value("fetch('/login').then(() => fetch('/api/me')).then(r => r.text())")
         .await
@@ -145,37 +136,39 @@ async fn page_route_service_serves_an_axum_app_on_a_made_up_origin() {
 
 #[tokio::test]
 async fn route_service_forwards_method_headers_path_and_body() {
-    let (_pw, browser, page) = app_page().await;
+    crate::common::with_page(async |page| {
+        open_app(page).await;
 
-    let echoed = page
-        .evaluate_value(
-            r#"fetch('/api/echo', { method: 'POST', headers: { 'x-probe': 'yes' }, body: 'payload' })
-                .then(r => r.text())"#,
-        )
-        .await
-        .expect("post to the app");
-    assert_eq!(echoed, "yes|payload");
+        let echoed = page
+            .evaluate_value(
+                r#"fetch('/api/echo', { method: 'POST', headers: { 'x-probe': 'yes' }, body: 'payload' })
+                    .then(r => r.text())"#,
+            )
+            .await
+            .expect("post to the app");
+        assert_eq!(echoed, "yes|payload");
 
-    let item = page
-        .evaluate_value("fetch('/items/42').then(r => r.text())")
-        .await
-        .expect("get a path parameter route");
-    assert_eq!(item, "item 42");
-
-    browser.close().await.expect("close browser");
+        let item = page
+            .evaluate_value("fetch('/items/42').then(r => r.text())")
+            .await
+            .expect("get a path parameter route");
+        assert_eq!(item, "item 42");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn route_service_passes_the_service_status_through() {
-    let (_pw, browser, page) = app_page().await;
+    crate::common::with_page(async |page| {
+        open_app(page).await;
 
-    let status = page
-        .evaluate_value("fetch('/missing').then(r => String(r.status))")
-        .await
-        .expect("fetch an unrouted path");
-    assert_eq!(status, "404");
-
-    browser.close().await.expect("close browser");
+        let status = page
+            .evaluate_value("fetch('/missing').then(r => String(r.status))")
+            .await
+            .expect("fetch an unrouted path");
+        assert_eq!(status, "404");
+    })
+    .await;
 }
 
 #[tokio::test]

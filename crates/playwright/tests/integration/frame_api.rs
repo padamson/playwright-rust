@@ -239,38 +239,39 @@ async fn frame_child_frames_with_iframes() -> Result<(), Box<dyn std::error::Err
 }
 
 /// Child frames have parent_frame() pointing back to main frame
-#[tokio::test(flavor = "multi_thread")]
+#[tokio::test]
 async fn frame_child_frames_parent_reference() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| -> Result<(), Box<dyn std::error::Error>> {
+        let frame_waiter = page.expect_event("frameattached", Some(5000.0)).await?;
+        page.goto(&format!("{}/iframe-test.html", server.url()), None)
+            .await?;
+        frame_waiter
+            .wait()
+            .await
+            .expect("frameattached did not fire");
 
-    let frame_waiter = page.expect_event("frameattached", Some(5000.0)).await?;
-    page.goto(&format!("{}/iframe-test.html", server.url()), None)
-        .await?;
-    frame_waiter
-        .wait()
-        .await
-        .expect("frameattached did not fire");
+        page.wait_for_load_state(None).await?;
 
-    page.wait_for_load_state(None).await?;
+        let frame = page.main_frame().await?;
+        let children = frame.child_frames();
+        assert_eq!(children.len(), 2, "the fixture has two iframes");
 
-    let frame = page.main_frame().await?;
-    let children = frame.child_frames();
+        // Verify child frames report the main frame as their parent
+        for child in &children {
+            let parent = child.parent_frame();
+            assert!(parent.is_some(), "Child frame should have a parent frame");
+            assert_eq!(
+                parent.unwrap().guid(),
+                frame.guid(),
+                "Child frame's parent_frame() GUID should match the main frame's GUID"
+            );
+        }
 
-    // Verify child frames report the main frame as their parent
-    for child in &children {
-        let parent = child.parent_frame();
-        assert!(parent.is_some(), "Child frame should have a parent frame");
-        assert_eq!(
-            parent.unwrap().guid(),
-            frame.guid(),
-            "Child frame's parent_frame() GUID should match the main frame's GUID"
-        );
-    }
-
-    browser.close().await?;
-    server.shutdown();
-    Ok(())
+        server.shutdown();
+        Ok(())
+    })
+    .await
 }
 
 /// Frame get_by_* methods work on main frame
