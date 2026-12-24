@@ -85,23 +85,31 @@ pub(crate) fn parse_protocol_error(
         };
     }
 
+    let message = format!(
+        "{}{} \n {}",
+        payload.message,
+        format_call_log(log),
+        payload.stack.unwrap_or_default()
+    );
+
     // Action/navigation timeouts (e.g. `locator.click` exceeding its timeout)
     // arrive as a plain error with `name: "TimeoutError"`, distinct from the
     // `errorDetails`-carrying timeouts `expect` reports above.
     if payload.name.as_deref() == Some("TimeoutError") {
-        return Error::Timeout(format!(
-            "{} \n {}",
-            payload.message,
-            payload.stack.unwrap_or_default()
-        ));
+        return Error::Timeout(message);
     }
 
     // Default: return as protocol error
-    Error::ProtocolError(format!(
-        "{} \n {}",
-        payload.message,
-        payload.stack.unwrap_or_default()
-    ))
+    Error::ProtocolError(message)
+}
+
+/// The call log as Playwright's other clients append it to an error message;
+/// empty when no line has text.
+fn format_call_log(log: &[String]) -> String {
+    if log.iter().all(String::is_empty) {
+        return String::new();
+    }
+    format!("\nCall log:\n{}\n", log.join("\n"))
 }
 
 /// The driver's message for a closed page, context, or browser, when the
@@ -281,6 +289,58 @@ mod tests {
         let err = parse(payload, None);
         assert!(
             matches!(err, Error::Timeout(msg) if msg.starts_with("locator.click: Timeout 30000ms exceeded."))
+        );
+    }
+
+    #[test]
+    fn a_timeout_carries_the_call_log_between_message_and_stack() {
+        let err = parse_protocol_error(
+            ErrorPayload {
+                message: "Timeout 50ms exceeded.".to_string(),
+                name: Some("TimeoutError".to_string()),
+                stack: Some("TimeoutError: at click".to_string()),
+            },
+            None,
+            &[
+                "  - waiting for locator('#a')".to_string(),
+                "    - locator resolved to <a>".to_string(),
+            ],
+        );
+
+        let expected = "Timeout 50ms exceeded.\nCall log:\n  - waiting for locator('#a')\n    \
+                        - locator resolved to <a>\n \n TimeoutError: at click";
+        assert!(
+            matches!(&err, Error::Timeout(msg) if msg == expected),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn a_protocol_error_carries_the_call_log_between_message_and_stack() {
+        let err = parse_protocol_error(
+            ErrorPayload {
+                message: "Cannot navigate to invalid URL".to_string(),
+                name: Some("Error".to_string()),
+                stack: Some("Error: at goto".to_string()),
+            },
+            None,
+            &[r#"  - navigating to "nope", waiting until "load""#.to_string()],
+        );
+
+        let expected = "Cannot navigate to invalid URL\nCall log:\n  - navigating to \"nope\", \
+                        waiting until \"load\"\n \n Error: at goto";
+        assert!(
+            matches!(&err, Error::ProtocolError(msg) if msg == expected),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn a_log_of_empty_lines_adds_nothing() {
+        let err = parse_protocol_error(payload("boom"), None, &[String::new(), String::new()]);
+        assert!(
+            matches!(&err, Error::ProtocolError(msg) if msg == "boom \n "),
+            "{err:?}"
         );
     }
 

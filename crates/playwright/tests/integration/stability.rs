@@ -856,7 +856,9 @@ async fn error_quality_invalid_url() {
             .expect_err("a relative URL has nothing to resolve against")
             .to_string();
 
-        assert!(error.contains("Cannot navigate to invalid URL"), "{error}");
+        for token in ["Cannot navigate to invalid URL", "not-a-valid-url"] {
+            assert!(error.contains(token), "{token} missing from {error}");
+        }
     })
     .await;
 }
