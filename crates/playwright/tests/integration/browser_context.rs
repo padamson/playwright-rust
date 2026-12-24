@@ -37,17 +37,6 @@ async fn multiple_contexts() {
 
 #[tokio::test]
 async fn context_with_viewport() {
-    crate::common::init_tracing();
-    // Test creating context with custom viewport
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
     let options = BrowserContextOptions::builder()
         .viewport(Viewport {
             width: 1024,
@@ -55,149 +44,79 @@ async fn context_with_viewport() {
         })
         .build();
 
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("Failed to create context with viewport");
+    crate::common::with_page_with(options, async |page| {
+        // Verify viewport dimensions via JavaScript
+        let width = page
+            .evaluate_value("window.innerWidth")
+            .await
+            .expect("Failed to evaluate width");
+        assert_eq!(width.parse::<i32>().unwrap(), 1024);
 
-    let page = context.new_page().await.expect("Failed to create page");
-
-    // Verify viewport dimensions via JavaScript
-    let width = page
-        .evaluate_value("window.innerWidth")
-        .await
-        .expect("Failed to evaluate width");
-    assert_eq!(width.parse::<i32>().unwrap(), 1024);
-
-    let height = page
-        .evaluate_value("window.innerHeight")
-        .await
-        .expect("Failed to evaluate height");
-    assert_eq!(height.parse::<i32>().unwrap(), 768);
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+        let height = page
+            .evaluate_value("window.innerHeight")
+            .await
+            .expect("Failed to evaluate height");
+        assert_eq!(height.parse::<i32>().unwrap(), 768);
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn context_with_user_agent() {
-    crate::common::init_tracing();
-    // Test creating context with custom user agent
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
     let custom_ua = "CustomBot/1.0";
     let options = BrowserContextOptions::builder()
         .user_agent(custom_ua.to_string())
         .build();
 
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("Failed to create context with user agent");
-
-    let page = context.new_page().await.expect("Failed to create page");
-
-    // Verify user agent via JavaScript
-    let ua = page
-        .evaluate_value("navigator.userAgent")
-        .await
-        .expect("Failed to evaluate user agent");
-    assert_eq!(ua, custom_ua);
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+    crate::common::with_page_with(options, async |page| {
+        // Verify user agent via JavaScript
+        let ua = page
+            .evaluate_value("navigator.userAgent")
+            .await
+            .expect("Failed to evaluate user agent");
+        assert_eq!(ua, custom_ua);
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn context_with_locale() {
-    crate::common::init_tracing();
-    // Test creating context with custom locale
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
     let options = BrowserContextOptions::builder()
         .locale("fr-FR".to_string())
         .build();
 
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("Failed to create context with locale");
-
-    let page = context.new_page().await.expect("Failed to create page");
-
-    // Verify locale via JavaScript
-    let locale = page
-        .evaluate_value("navigator.language")
-        .await
-        .expect("Failed to evaluate locale");
-    assert_eq!(locale, "fr-FR");
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+    crate::common::with_page_with(options, async |page| {
+        // Verify locale via JavaScript
+        let locale = page
+            .evaluate_value("navigator.language")
+            .await
+            .expect("Failed to evaluate locale");
+        assert_eq!(locale, "fr-FR");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn context_with_timezone() {
-    crate::common::init_tracing();
-    // Test creating context with custom timezone
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
     let options = BrowserContextOptions::builder()
         .timezone_id("America/New_York".to_string())
         .build();
 
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("Failed to create context with timezone");
-
-    let page = context.new_page().await.expect("Failed to create page");
-
-    // Verify timezone via JavaScript
-    let tz = page
-        .evaluate_value("Intl.DateTimeFormat().resolvedOptions().timeZone")
-        .await
-        .expect("Failed to evaluate timezone");
-    assert_eq!(tz, "America/New_York");
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+    crate::common::with_page_with(options, async |page| {
+        // Verify timezone via JavaScript
+        let tz = page
+            .evaluate_value("Intl.DateTimeFormat().resolvedOptions().timeZone")
+            .await
+            .expect("Failed to evaluate timezone");
+        assert_eq!(tz, "America/New_York");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn context_with_geolocation() {
-    crate::common::init_tracing();
-    // Test creating context with geolocation
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
+    // Chromium gives a position only to a secure context, which loopback is.
+    let server = crate::test_server::TestServer::start().await;
     let options = BrowserContextOptions::builder()
         .geolocation(Geolocation {
             latitude: 48.8584, // Paris
@@ -206,70 +125,45 @@ async fn context_with_geolocation() {
         })
         .permissions(vec!["geolocation".to_string()])
         .build();
+    crate::common::with_page_with(options, async |page| {
+        page.goto(&server.url(), None).await.expect("navigate");
 
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("Failed to create context with geolocation");
+        let position = page
+            .evaluate_value(
+                "new Promise(resolve => navigator.geolocation.getCurrentPosition(
+                    ({ coords }) => resolve(`${coords.latitude},${coords.longitude}`),
+                    error => resolve('error: ' + error.message)))",
+            )
+            .await
+            .expect("read the position");
 
-    let page = context.new_page().await.expect("Failed to create page");
-
-    // Verify geolocation permission is granted by checking navigator.permissions
-    // (actual geolocation requires page navigation which may be complex in tests)
-    // Just verify the context was created successfully with geolocation options
-    let has_geolocation = page
-        .evaluate_value("'geolocation' in navigator")
-        .await
-        .expect("Failed to check geolocation");
-    assert_eq!(has_geolocation, "true");
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+        assert_eq!(position, "48.8584,2.2945");
+    })
+    .await;
+    server.shutdown();
 }
 
 #[tokio::test]
 async fn context_offline_mode() {
-    crate::common::init_tracing();
-    // Test creating context in offline mode
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
+    let server = crate::test_server::TestServer::start().await;
     let options = BrowserContextOptions::builder().offline(true).build();
+    crate::common::with_page_with(options, async |page| {
+        let error = page
+            .goto(&server.url(), None)
+            .await
+            .expect_err("an offline context reaches no server");
 
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("Failed to create context in offline mode");
-
-    let page = context.new_page().await.expect("Failed to create page");
-
-    // Try to navigate to a real website - should fail due to offline mode
-    let result = page.goto("https://example.com", None).await;
-    assert!(result.is_err(), "Navigation should fail in offline mode");
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+        assert!(
+            error.to_string().contains("ERR_INTERNET_DISCONNECTED"),
+            "{error}"
+        );
+    })
+    .await;
+    server.shutdown();
 }
 
 #[tokio::test]
 async fn context_combined_options() {
-    crate::common::init_tracing();
-    // Test creating context with multiple options combined
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
     let options = BrowserContextOptions::builder()
         .viewport(Viewport {
             width: 800,
@@ -281,73 +175,43 @@ async fn context_combined_options() {
         .color_scheme("dark".to_string())
         .build();
 
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("Failed to create context with combined options");
+    crate::common::with_page_with(options, async |page| {
+        // Verify viewport
+        let width = page
+            .evaluate_value("window.innerWidth")
+            .await
+            .expect("Failed to evaluate width");
+        assert_eq!(width.parse::<i32>().unwrap(), 800);
 
-    let page = context.new_page().await.expect("Failed to create page");
+        // Verify user agent
+        let ua = page
+            .evaluate_value("navigator.userAgent")
+            .await
+            .expect("Failed to evaluate user agent");
+        assert_eq!(ua, "CustomBot/2.0");
 
-    // Verify viewport
-    let width = page
-        .evaluate_value("window.innerWidth")
-        .await
-        .expect("Failed to evaluate width");
-    assert_eq!(width.parse::<i32>().unwrap(), 800);
-
-    // Verify user agent
-    let ua = page
-        .evaluate_value("navigator.userAgent")
-        .await
-        .expect("Failed to evaluate user agent");
-    assert_eq!(ua, "CustomBot/2.0");
-
-    // Verify locale
-    let locale = page
-        .evaluate_value("navigator.language")
-        .await
-        .expect("Failed to evaluate locale");
-    assert_eq!(locale, "de-DE");
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+        // Verify locale
+        let locale = page
+            .evaluate_value("navigator.language")
+            .await
+            .expect("Failed to evaluate locale");
+        assert_eq!(locale, "de-DE");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn context_no_viewport() {
-    crate::common::init_tracing();
-    // Test creating context with no viewport (null viewport)
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
     let options = BrowserContextOptions::builder().no_viewport(true).build();
+    crate::common::with_page_with(options, async |page| {
+        let size = page
+            .evaluate_value("`${innerWidth}x${innerHeight}`")
+            .await
+            .expect("read the window's size");
 
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("Failed to create context with no viewport");
-
-    let page = context.new_page().await.expect("Failed to create page");
-
-    // With no viewport, dimensions should match the browser window
-    // This is typically larger than the default 1280x720
-    let width = page
-        .evaluate_value("window.innerWidth")
-        .await
-        .expect("Failed to evaluate width");
-
-    // Just verify we got a reasonable width (should be different from default 1280)
-    let width_val = width.parse::<i32>().unwrap();
-    assert!(width_val > 0, "Width should be positive");
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+        assert_ne!(size, "1280x720", "the page has the default viewport");
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -401,20 +265,22 @@ async fn context_cross_browser_options() {
 // StorageState Tests (Issue #6)
 // ============================================================================
 
+/// Answers `https://example.com/` in place of the real site.
+async fn serve_example_com(page: &playwright_rs::protocol::Page) {
+    page.route("https://example.com/", |route| async move {
+        let page = playwright_rs::protocol::FulfillOptions::builder()
+            .content_type("text/html")
+            .body_string("<title>example</title>")
+            .build();
+        route.fulfill(page).await
+    })
+    .await
+    .expect("route example.com");
+}
+
 #[tokio::test]
 async fn context_with_storage_state_inline() {
     use playwright_rs::protocol::{Cookie, LocalStorageItem, Origin, StorageState};
-    crate::common::init_tracing();
-
-    // Test creating context with inline storage state
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
 
     // Create storage state with cookies and localStorage
     let storage_state = StorageState::default()
@@ -432,53 +298,34 @@ async fn context_with_storage_state_inline() {
         .storage_state(storage_state)
         .build();
 
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("Failed to create context with storage state");
+    crate::common::with_page_with(options, async |page| {
+        serve_example_com(page).await;
+        page.goto("https://example.com", None)
+            .await
+            .expect("Failed to navigate");
 
-    let page = context.new_page().await.expect("Failed to create page");
+        // Verify cookie was set
+        let cookie_value = page
+            .evaluate_value("document.cookie")
+            .await
+            .expect("Failed to evaluate cookie");
+        assert!(
+            cookie_value.contains("test_cookie=test_value"),
+            "Cookie should be set"
+        );
 
-    // Navigate to example.com to verify storage state was loaded
-    page.goto("https://example.com", None)
-        .await
-        .expect("Failed to navigate");
-
-    // Verify cookie was set
-    let cookie_value = page
-        .evaluate_value("document.cookie")
-        .await
-        .expect("Failed to evaluate cookie");
-    assert!(
-        cookie_value.contains("test_cookie=test_value"),
-        "Cookie should be set"
-    );
-
-    // Verify localStorage was set
-    let storage_value = page
-        .evaluate_value("localStorage.getItem('test_key')")
-        .await
-        .expect("Failed to evaluate localStorage");
-    assert_eq!(storage_value, "test_storage_value");
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+        // Verify localStorage was set
+        let storage_value = page
+            .evaluate_value("localStorage.getItem('test_key')")
+            .await
+            .expect("Failed to evaluate localStorage");
+        assert_eq!(storage_value, "test_storage_value");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn context_with_storage_state_from_file() {
-    crate::common::init_tracing();
-
-    // Test creating context with storage state from file
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
     // Create a temporary storage state file
     let temp_dir = tempfile::tempdir().expect("create temp dir");
     let storage_file = temp_dir.path().join("test_storage_state.json");
@@ -510,68 +357,49 @@ async fn context_with_storage_state_from_file() {
         .storage_state_path(storage_file.to_str().unwrap().to_string())
         .build();
 
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("Failed to create context with storage state from file");
+    crate::common::with_page_with(options, async |page| {
+        serve_example_com(page).await;
+        page.goto("https://example.com", None)
+            .await
+            .expect("Failed to navigate");
 
-    let page = context.new_page().await.expect("Failed to create page");
+        // Verify cookie was set
+        let cookie_value = page
+            .evaluate_value("document.cookie")
+            .await
+            .expect("Failed to evaluate cookie");
+        assert!(
+            cookie_value.contains("file_cookie=file_value"),
+            "Cookie from file should be set"
+        );
 
-    // Navigate to example.com to verify storage state was loaded
-    page.goto("https://example.com", None)
-        .await
-        .expect("Failed to navigate");
-
-    // Verify cookie was set
-    let cookie_value = page
-        .evaluate_value("document.cookie")
-        .await
-        .expect("Failed to evaluate cookie");
-    assert!(
-        cookie_value.contains("file_cookie=file_value"),
-        "Cookie from file should be set"
-    );
-
-    // Verify localStorage was set
-    let storage_value = page
-        .evaluate_value("localStorage.getItem('file_key')")
-        .await
-        .expect("Failed to evaluate localStorage");
-    assert_eq!(storage_value, "file_storage_value");
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
-
-    // Cleanup
+        // Verify localStorage was set
+        let storage_value = page
+            .evaluate_value("localStorage.getItem('file_key')")
+            .await
+            .expect("Failed to evaluate localStorage");
+        assert_eq!(storage_value, "file_storage_value");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn context_storage_state_invalid_file() {
-    crate::common::init_tracing();
+    crate::common::with_launched_page(async |_, browser, _| {
+        let missing = "/nonexistent/path/to/storage.json";
+        let options = BrowserContextOptions::builder()
+            .storage_state_path(missing.to_string())
+            .build();
 
-    // Test that invalid storage state file path returns error
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
+        let result = browser.new_context_with_options(options).await;
 
-    let options = BrowserContextOptions::builder()
-        .storage_state_path("/nonexistent/path/to/storage.json".to_string())
-        .build();
-
-    let result = browser.new_context_with_options(options).await;
-
-    // Should fail with error about missing file
-    assert!(
-        result.is_err(),
-        "Creating context with non-existent storage file should fail"
-    );
-
-    browser.close().await.expect("Failed to close browser");
+        assert!(
+            matches!(&result, Err(e) if e.to_string().contains(missing)),
+            "the error names the missing file: {:?}",
+            result.err()
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -651,38 +479,22 @@ async fn context_storage_state_cross_browser() {
 #[tokio::test]
 async fn context_storage_state_empty() {
     use playwright_rs::protocol::StorageState;
-    crate::common::init_tracing();
-
-    // Test creating context with empty storage state (should work fine)
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
-    let storage_state = StorageState::default();
 
     let options = BrowserContextOptions::builder()
-        .storage_state(storage_state)
+        .storage_state(StorageState::default())
         .build();
+    crate::common::with_page_with(options, async |page| {
+        let state = page
+            .context()
+            .expect("context")
+            .storage_state(None)
+            .await
+            .expect("read the storage state");
 
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("Failed to create context with empty storage state");
-
-    let page = context.new_page().await.expect("Failed to create page");
-
-    // Should work fine with no cookies/storage
-    page.goto("https://example.com", None)
-        .await
-        .expect("Failed to navigate");
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+        assert!(state.cookies.is_empty(), "{:?}", state.cookies);
+        assert!(state.origins.is_empty(), "{:?}", state.origins);
+    })
+    .await;
 }
 
 // Tests for BrowserContext.pages() and BrowserContext.browser() methods

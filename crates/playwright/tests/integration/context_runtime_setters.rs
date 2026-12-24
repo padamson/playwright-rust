@@ -1,7 +1,7 @@
 use crate::test_server::TestServer;
 use playwright_rs::protocol::{
     BrowserContextOptions, ClearCookiesOptions, Cookie, Geolocation, GrantPermissionsOptions,
-    Playwright, Viewport,
+    Viewport,
 };
 
 // ============================================================================
@@ -491,16 +491,6 @@ async fn page_bring_to_front() {
 
 #[tokio::test]
 async fn page_viewport_size_with_viewport() {
-    crate::common::init_tracing();
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
     // Create context with specific viewport
     let options = BrowserContextOptions::builder()
         .viewport(Viewport {
@@ -508,103 +498,65 @@ async fn page_viewport_size_with_viewport() {
             height: 720,
         })
         .build();
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("Failed to create context");
-    let page = context.new_page().await.expect("Failed to create page");
-
-    // viewport_size() should return the configured viewport
-    let viewport = page.viewport_size();
-    assert!(
-        viewport.is_some(),
-        "viewport_size() should return Some when viewport is set"
-    );
-    let vp = viewport.unwrap();
-    assert_eq!(vp.width, 1280, "Width should be 1280");
-    assert_eq!(vp.height, 720, "Height should be 720");
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+    crate::common::with_page_with(options, async |page| {
+        // viewport_size() should return the configured viewport
+        let viewport = page.viewport_size();
+        assert!(
+            viewport.is_some(),
+            "viewport_size() should return Some when viewport is set"
+        );
+        let vp = viewport.unwrap();
+        assert_eq!(vp.width, 1280, "Width should be 1280");
+        assert_eq!(vp.height, 720, "Height should be 720");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn page_viewport_size_no_viewport() {
-    crate::common::init_tracing();
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
     // Create context with no viewport emulation
     let options = BrowserContextOptions::builder().no_viewport(true).build();
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("Failed to create context");
-    let page = context.new_page().await.expect("Failed to create page");
-
-    // With no viewport, viewport_size() should return None
-    let viewport = page.viewport_size();
-    assert!(
-        viewport.is_none(),
-        "viewport_size() should return None when no_viewport is set"
-    );
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+    crate::common::with_page_with(options, async |page| {
+        // With no viewport, viewport_size() should return None
+        let viewport = page.viewport_size();
+        assert!(
+            viewport.is_none(),
+            "viewport_size() should return None when no_viewport is set"
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn page_viewport_size_after_set() {
-    crate::common::init_tracing();
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
     let options = BrowserContextOptions::builder()
         .viewport(Viewport {
             width: 800,
             height: 600,
         })
         .build();
-    let context = browser
-        .new_context_with_options(options)
+    crate::common::with_page_with(options, async |page| {
+        // Initial size
+        let initial = page.viewport_size().expect("Should have viewport");
+        assert_eq!(initial.width, 800);
+        assert_eq!(initial.height, 600);
+
+        // Change viewport
+        page.set_viewport_size(Viewport {
+            width: 1920,
+            height: 1080,
+        })
         .await
-        .expect("Failed to create context");
-    let page = context.new_page().await.expect("Failed to create page");
+        .expect("Failed to set viewport size");
 
-    // Initial size
-    let initial = page.viewport_size().expect("Should have viewport");
-    assert_eq!(initial.width, 800);
-    assert_eq!(initial.height, 600);
-
-    // Change viewport
-    page.set_viewport_size(Viewport {
-        width: 1920,
-        height: 1080,
+        // viewport_size() should reflect the updated size
+        let updated = page
+            .viewport_size()
+            .expect("Should have viewport after set");
+        assert_eq!(updated.width, 1920, "Width should be updated to 1920");
+        assert_eq!(updated.height, 1080, "Height should be updated to 1080");
     })
-    .await
-    .expect("Failed to set viewport size");
-
-    // viewport_size() should reflect the updated size
-    let updated = page
-        .viewport_size()
-        .expect("Should have viewport after set");
-    assert_eq!(updated.width, 1920, "Width should be updated to 1920");
-    assert_eq!(updated.height, 1080, "Height should be updated to 1080");
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+    .await;
 }
 
 #[tokio::test]
