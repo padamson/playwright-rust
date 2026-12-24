@@ -1475,91 +1475,56 @@ async fn a_locator_scroll_into_view_refuses_two_matches() {
 
 #[tokio::test]
 async fn locator_tap() {
-    crate::common::init_tracing();
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-
-    // tap() requires a touch-enabled context
-    let context = browser
-        .new_context_with_options(
-            playwright_rs::protocol::BrowserContextOptions::builder()
-                .has_touch(true)
-                .build(),
+    let touch = playwright_rs::protocol::BrowserContextOptions::builder()
+        .has_touch(true)
+        .build();
+    crate::common::with_page_with(touch, async |page| {
+        page.goto(
+            "data:text/html,<button id='btn' ontouchstart=\"this.textContent='tapped'\">Tap Me</button>",
+            None,
         )
         .await
-        .expect("Failed to create context with touch");
+        .expect("Failed to navigate");
 
-    let page = context.new_page().await.expect("Failed to create page");
+        let button = page.locator("#btn");
 
-    page.goto(
-        "data:text/html,<button id='btn' ontouchstart=\"this.textContent='tapped'\">Tap Me</button>",
-        None,
-    )
-    .await
-    .expect("Failed to navigate");
+        // tap() with no options should succeed on a visible element
+        button.tap(None).await.expect("tap() should succeed");
 
-    let button = page.locator("#btn");
-
-    // tap() with no options should succeed on a visible element
-    button.tap(None).await.expect("tap() should succeed");
-
-    // Verify the tap event fired
-    let text = button
-        .text_content()
-        .await
-        .expect("Failed to get text content");
-    assert_eq!(
-        text,
-        Some("tapped".to_string()),
-        "Tap event should have fired"
-    );
-
-    browser.close().await.expect("Failed to close browser");
+        // Verify the tap event fired
+        let text = button
+            .text_content()
+            .await
+            .expect("Failed to get text content");
+        assert_eq!(
+            text,
+            Some("tapped".to_string()),
+            "Tap event should have fired"
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn locator_tap_with_options() {
-    crate::common::init_tracing();
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
+    let touch = playwright_rs::protocol::BrowserContextOptions::builder()
+        .has_touch(true)
+        .build();
+    crate::common::with_page_with(touch, async |page| {
+        page.goto("data:text/html,<button id='btn'>Force Tap</button>", None)
+            .await
+            .expect("Failed to navigate");
 
-    let context = browser
-        .new_context_with_options(
-            playwright_rs::protocol::BrowserContextOptions::builder()
-                .has_touch(true)
-                .build(),
-        )
-        .await
-        .expect("Failed to create context with touch");
+        let button = page.locator("#btn");
 
-    let page = context.new_page().await.expect("Failed to create page");
-
-    page.goto("data:text/html,<button id='btn'>Force Tap</button>", None)
-        .await
-        .expect("Failed to navigate");
-
-    let button = page.locator("#btn");
-
-    // tap() with TapOptions (force=true) should succeed
-    let opts = playwright_rs::TapOptions::builder().force(true).build();
-    button
-        .tap(Some(opts))
-        .await
-        .expect("tap() with options should succeed");
-
-    browser.close().await.expect("Failed to close browser");
+        // tap() with TapOptions (force=true) should succeed
+        let opts = playwright_rs::TapOptions::builder().force(true).build();
+        button
+            .tap(Some(opts))
+            .await
+            .expect("tap() with options should succeed");
+    })
+    .await;
 }
 
 // ============================================================================

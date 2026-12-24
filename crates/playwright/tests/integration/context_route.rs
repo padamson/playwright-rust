@@ -216,27 +216,29 @@ async fn context_unroute_all() {
 #[tokio::test]
 async fn context_route_matches_a_url_relative_to_the_base_url() {
     let server = TestServer::start().await;
-    let (_pw, browser, context, page) =
-        crate::common::setup_with_base_url(format!("{}/foobar/", server.url())).await;
+    let options = playwright_rs::protocol::BrowserContextOptions::builder()
+        .base_url(format!("{}/foobar/", server.url()))
+        .build();
+    crate::common::with_page_with(options, async |page| {
+        let context = page.context().expect("the page's context");
 
-    context
-        .route("./kek/index.html", |route| async move {
-            let body = playwright_rs::protocol::FulfillOptions::builder()
-                .body_string("base-url-matched-route")
-                .build();
-            route.fulfill(body).await
-        })
-        .await
-        .unwrap();
+        context
+            .route("./kek/index.html", |route| async move {
+                let body = playwright_rs::protocol::FulfillOptions::builder()
+                    .body_string("base-url-matched-route")
+                    .build();
+                route.fulfill(body).await
+            })
+            .await
+            .unwrap();
 
-    let response = page
-        .goto("./kek/index.html", None)
-        .await
-        .unwrap()
-        .expect("a response");
-    assert_eq!(response.text().await.unwrap(), "base-url-matched-route");
-
-    context.close().await.unwrap();
-    browser.close().await.unwrap();
+        let response = page
+            .goto("./kek/index.html", None)
+            .await
+            .unwrap()
+            .expect("a response");
+        assert_eq!(response.text().await.unwrap(), "base-url-matched-route");
+    })
+    .await;
     server.shutdown();
 }

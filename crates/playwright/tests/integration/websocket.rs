@@ -1,4 +1,3 @@
-use crate::common;
 use crate::test_server::TestServer;
 use playwright_rs::expect;
 use std::sync::Arc;
@@ -259,39 +258,40 @@ async fn mock_echo(route: playwright_rs::protocol::WebSocketRoute) -> playwright
 #[tokio::test]
 async fn route_web_socket_resolves_a_relative_pattern_against_the_base_url() {
     let server = TestServer::start().await;
-    let (_pw, browser, context, page) = common::setup_with_base_url(server.url()).await;
+    let options = playwright_rs::protocol::BrowserContextOptions::builder()
+        .base_url(server.url())
+        .build();
+    crate::common::with_page_with(options, async |page| {
+        page.route_web_socket("/ws", mock_echo).await.unwrap();
+        page.goto("/websocket.html", None).await.unwrap();
 
-    page.route_web_socket("/ws", mock_echo).await.unwrap();
-    page.goto("/websocket.html", None).await.unwrap();
-
-    expect(page.locator("#log"))
-        .to_contain_text("received: mock: Hello Server")
-        .await
-        .expect("the handler for /ws answered the page");
-
-    context.close().await.unwrap();
-    browser.close().await.unwrap();
+        expect(page.locator("#log"))
+            .to_contain_text("received: mock: Hello Server")
+            .await
+            .expect("the handler for /ws answered the page");
+    })
+    .await;
     server.shutdown();
 }
 
 #[tokio::test]
 async fn route_web_socket_reads_the_base_url_scheme_without_regard_to_case() {
     let server = TestServer::start().await;
-    let (_pw, browser, context, page) =
-        common::setup_with_base_url(server.url().replacen("http://", "HTTP://", 1)).await;
+    let options = playwright_rs::protocol::BrowserContextOptions::builder()
+        .base_url(server.url().replacen("http://", "HTTP://", 1))
+        .build();
+    crate::common::with_page_with(options, async |page| {
+        page.route_web_socket("/ws", mock_echo).await.unwrap();
+        page.goto(&format!("{}/websocket.html", server.url()), None)
+            .await
+            .unwrap();
 
-    page.route_web_socket("/ws", mock_echo).await.unwrap();
-    page.goto(&format!("{}/websocket.html", server.url()), None)
-        .await
-        .unwrap();
-
-    expect(page.locator("#log"))
-        .to_contain_text("received: mock: Hello Server")
-        .await
-        .expect("the handler for /ws answered the page");
-
-    context.close().await.unwrap();
-    browser.close().await.unwrap();
+        expect(page.locator("#log"))
+            .to_contain_text("received: mock: Hello Server")
+            .await
+            .expect("the handler for /ws answered the page");
+    })
+    .await;
     server.shutdown();
 }
 
@@ -359,17 +359,20 @@ async fn route_web_socket_matches_a_non_ascii_pattern_against_the_encoded_url() 
 #[tokio::test]
 async fn context_route_web_socket_resolves_a_relative_pattern_against_the_base_url() {
     let server = TestServer::start().await;
-    let (_pw, browser, context, page) = common::setup_with_base_url(server.url()).await;
+    let options = playwright_rs::protocol::BrowserContextOptions::builder()
+        .base_url(server.url())
+        .build();
+    crate::common::with_page_with(options, async |page| {
+        let context = page.context().expect("the page's context");
 
-    context.route_web_socket("/ws", mock_echo).await.unwrap();
-    page.goto("/websocket.html", None).await.unwrap();
+        context.route_web_socket("/ws", mock_echo).await.unwrap();
+        page.goto("/websocket.html", None).await.unwrap();
 
-    expect(page.locator("#log"))
-        .to_contain_text("received: mock: Hello Server")
-        .await
-        .expect("the context handler for /ws answered the page");
-
-    context.close().await.unwrap();
-    browser.close().await.unwrap();
+        expect(page.locator("#log"))
+            .to_contain_text("received: mock: Hello Server")
+            .await
+            .expect("the context handler for /ws answered the page");
+    })
+    .await;
     server.shutdown();
 }

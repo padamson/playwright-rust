@@ -724,33 +724,33 @@ fn five_seconds() -> GotoOptions {
 #[tokio::test]
 async fn wait_for_url_resolves_a_relative_url_against_the_base_url() {
     let server = TestServer::start().await;
-    let (_pw, browser, context, page) =
-        crate::common::setup_with_base_url(format!("{}/foobar/", server.url())).await;
-
-    page.goto("/kek/index.html", None).await.unwrap();
-    page.wait_for_url("/kek/index.html", five_seconds())
-        .await
-        .unwrap();
-    assert_eq!(page.url(), format!("{}/kek/index.html", server.url()));
-
-    context.close().await.unwrap();
-    browser.close().await.unwrap();
+    let options = playwright_rs::protocol::BrowserContextOptions::builder()
+        .base_url(format!("{}/foobar/", server.url()))
+        .build();
+    crate::common::with_page_with(options, async |page| {
+        page.goto("/kek/index.html", None).await.unwrap();
+        page.wait_for_url("/kek/index.html", five_seconds())
+            .await
+            .unwrap();
+        assert_eq!(page.url(), format!("{}/kek/index.html", server.url()));
+    })
+    .await;
     server.shutdown();
 }
 
 #[tokio::test]
 async fn wait_for_url_does_not_resolve_a_glob_that_starts_with_a_wildcard() {
     let server = TestServer::start().await;
-    let (_pw, browser, context, page) =
-        crate::common::setup_with_base_url(format!("{}/foobar/", server.url())).await;
-
-    page.goto("./kek/index.html", None).await.unwrap();
-    page.wait_for_url("**/foobar/kek/index.html", five_seconds())
-        .await
-        .unwrap();
-
-    context.close().await.unwrap();
-    browser.close().await.unwrap();
+    let options = playwright_rs::protocol::BrowserContextOptions::builder()
+        .base_url(format!("{}/foobar/", server.url()))
+        .build();
+    crate::common::with_page_with(options, async |page| {
+        page.goto("./kek/index.html", None).await.unwrap();
+        page.wait_for_url("**/foobar/kek/index.html", five_seconds())
+            .await
+            .unwrap();
+    })
+    .await;
     server.shutdown();
 }
 

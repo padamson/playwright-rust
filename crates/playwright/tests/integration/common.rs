@@ -1,5 +1,7 @@
 use futures_util::FutureExt;
-use playwright_rs::protocol::{Browser, BrowserContext, GotoOptions, Page, Playwright, WebSocket};
+use playwright_rs::protocol::{
+    Browser, BrowserContextOptions, GotoOptions, Page, Playwright, WebSocket,
+};
 use std::path::PathBuf;
 use std::sync::Once;
 
@@ -99,10 +101,19 @@ pub async fn launch_chromium() -> (Playwright, Browser) {
 /// context however the body ends. A panic in the body is raised again once
 /// the context is closed.
 pub async fn with_page_in<T>(browser: &Browser, body: impl AsyncFnOnce(&Page) -> T) -> T {
-    let context = browser
-        .new_context()
-        .await
-        .expect("with_page: create a context");
+    open_page_in(browser, None, body).await
+}
+
+async fn open_page_in<T>(
+    browser: &Browser,
+    options: Option<BrowserContextOptions>,
+    body: impl AsyncFnOnce(&Page) -> T,
+) -> T {
+    let context = match options {
+        Some(options) => browser.new_context_with_options(options).await,
+        None => browser.new_context().await,
+    }
+    .expect("with_page: create a context");
     let page = context.new_page().await.expect("with_page: create a page");
     let outcome = std::panic::AssertUnwindSafe(body(&page))
         .catch_unwind()
@@ -127,13 +138,33 @@ pub const TEST_ENDPOINT: &str = "PLAYWRIGHT_RS_TEST_ENDPOINT";
 /// Runs `body` on a page in a fresh context: of the shared browser when
 /// [`TEST_ENDPOINT`] is set, or of a newly launched Chromium when it is not.
 pub async fn with_page<T>(body: impl AsyncFnOnce(&Page) -> T) -> T {
+    open_page(None, body).await
+}
+
+/// Like [`with_page`], with the context created from `options`.
+pub async fn with_page_with<T>(
+    options: BrowserContextOptions,
+    body: impl AsyncFnOnce(&Page) -> T,
+) -> T {
+    open_page(Some(options), body).await
+}
+
+async fn open_page<T>(
+    options: Option<BrowserContextOptions>,
+    body: impl AsyncFnOnce(&Page) -> T,
+) -> T {
     match std::env::var(TEST_ENDPOINT) {
         Ok(endpoint) => {
             init_tracing();
             let browser = connect_shared(&endpoint).await;
-            with_page_in(&browser, body).await
+            open_page_in(&browser, options, body).await
         }
-        Err(_) => with_launched_page(async |_, _, page| body(page).await).await,
+        Err(_) => {
+            let (_playwright, browser) = launch_chromium().await;
+            let value = open_page_in(&browser, options, body).await;
+            close_quietly(browser.close()).await;
+            value
+        }
     }
 }
 
@@ -205,31 +236,6 @@ pub async fn setup() -> (Playwright, Browser, Page) {
         .await
         .expect("setup: failed to create new page");
     (playwright, browser, page)
-}
-
-/// Launches Chromium and opens a page in a context created with `base_url`.
-pub async fn setup_with_base_url(base_url: String) -> (Playwright, Browser, BrowserContext, Page) {
-    init_tracing();
-    let playwright = Playwright::launch()
-        .await
-        .expect("setup_with_base_url: failed to launch Playwright — is the driver installed?");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("setup_with_base_url: failed to launch Chromium — are browsers installed?");
-    let options = playwright_rs::protocol::BrowserContextOptions::builder()
-        .base_url(base_url)
-        .build();
-    let context = browser
-        .new_context_with_options(options)
-        .await
-        .expect("setup_with_base_url: failed to create the context");
-    let page = context
-        .new_page()
-        .await
-        .expect("setup_with_base_url: failed to create a page");
-    (playwright, browser, context, page)
 }
 
 /// The driver's own Node runtime and its `package/` directory, for tests

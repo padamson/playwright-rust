@@ -1,9 +1,9 @@
 use crate::common::{
     close_quietly, connect_shared, connect_shared_within, launch_chromium, with_launched_page,
-    with_page, with_page_in,
+    with_page, with_page_in, with_page_with,
 };
 use futures_util::FutureExt;
-use playwright_rs::protocol::{BrowserContext, Cookie};
+use playwright_rs::protocol::{BrowserContext, BrowserContextOptions, Cookie};
 use std::panic::AssertUnwindSafe;
 
 #[tokio::test]
@@ -101,6 +101,18 @@ async fn a_close_that_never_finishes_is_given_up() {
 async fn with_page_gives_a_blank_page() {
     let url = with_page(async |page| page.url()).await;
     assert_eq!(url, "about:blank");
+}
+
+#[tokio::test]
+async fn with_page_with_opens_its_page_in_a_context_made_from_the_options() {
+    let options = BrowserContextOptions::builder()
+        .user_agent("fixture-agent".to_string())
+        .build();
+    let agent: String = with_page_with(options, async |page| {
+        page.evaluate_value("navigator.userAgent").await.unwrap()
+    })
+    .await;
+    assert_eq!(agent, "fixture-agent");
 }
 
 #[tokio::test]
