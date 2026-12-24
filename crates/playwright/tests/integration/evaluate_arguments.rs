@@ -29,112 +29,117 @@ async fn blob_worker(page: &Page) -> Worker {
 
 #[tokio::test]
 async fn page_evaluate_passes_a_tuple_as_an_array() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        let result = page
+            .evaluate::<String>("([a, b]) => `${a}:${b}`", (4, "x"))
+            .await;
 
-    let result = page
-        .evaluate::<String>("([a, b]) => `${a}:${b}`", (4, "x"))
-        .await;
-
-    browser.close().await.ok();
-    assert_eq!(result.expect("evaluate with a tuple"), "4:x");
+        assert_eq!(result.expect("evaluate with a tuple"), "4:x");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn page_evaluate_rejects_an_argument_that_does_not_serialize() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let tuple_keys = BTreeMap::from([((1, 2), 3)]);
+    crate::common::with_page(async |page| {
+        let tuple_keys = BTreeMap::from([((1, 2), 3)]);
 
-    let result = page.evaluate::<i32>("m => 1", &tuple_keys).await;
+        let result = page.evaluate::<i32>("m => 1", &tuple_keys).await;
 
-    browser.close().await.ok();
-    match result {
-        Err(Error::InvalidArgument(_)) => {}
-        other => panic!("expected InvalidArgument, got {other:?}"),
-    }
+        match result {
+            Err(Error::InvalidArgument(_)) => {}
+            other => panic!("expected InvalidArgument, got {other:?}"),
+        }
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn evaluate_handle_rejects_an_argument_that_does_not_serialize() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let tuple_keys = BTreeMap::from([((1, 2), 3)]);
+    crate::common::with_page(async |page| {
+        let tuple_keys = BTreeMap::from([((1, 2), 3)]);
 
-    let result = async {
-        page.main_frame()
-            .await?
-            .evaluate_handle("m => 1", &tuple_keys)
-            .await
-    }
+        let result = async {
+            page.main_frame()
+                .await?
+                .evaluate_handle("m => 1", &tuple_keys)
+                .await
+        }
+        .await;
+
+        match result {
+            Err(Error::InvalidArgument(_)) => {}
+            other => panic!("expected InvalidArgument, got {other:?}"),
+        }
+    })
     .await;
-
-    browser.close().await.ok();
-    match result {
-        Err(Error::InvalidArgument(_)) => {}
-        other => panic!("expected InvalidArgument, got {other:?}"),
-    }
 }
 
 #[tokio::test]
 async fn frame_evaluate_passes_a_struct_and_returns_the_type_asked_for() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let frame = page.main_frame().await.expect("main frame");
+    crate::common::with_page(async |page| {
+        let frame = page.main_frame().await.expect("main frame");
 
-    let result = frame.evaluate::<i32>("p => p.x * 10 + p.y", &POINT).await;
+        let result = frame.evaluate::<i32>("p => p.x * 10 + p.y", &POINT).await;
 
-    browser.close().await.ok();
-    assert_eq!(result.expect("frame evaluate with a struct"), 23);
+        assert_eq!(result.expect("frame evaluate with a struct"), 23);
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn worker_evaluate_passes_a_struct_argument() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let worker = blob_worker(&page).await;
+    crate::common::with_page(async |page| {
+        let worker = blob_worker(page).await;
 
-    let result = worker.evaluate::<i32>("p => p.x * 10 + p.y", &POINT).await;
+        let result = worker.evaluate::<i32>("p => p.x * 10 + p.y", &POINT).await;
 
-    browser.close().await.ok();
-    assert_eq!(result.expect("worker evaluate with a struct"), 23);
+        assert_eq!(result.expect("worker evaluate with a struct"), 23);
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn frame_evaluate_handle_passes_its_argument() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        let value = async {
+            page.main_frame()
+                .await?
+                .evaluate_handle("x => ({ doubled: x * 2 })", 21)
+                .await?
+                .json_value()
+                .await
+        }
+        .await;
 
-    let value = async {
-        page.main_frame()
-            .await?
-            .evaluate_handle("x => ({ doubled: x * 2 })", 21)
-            .await?
-            .json_value()
-            .await
-    }
+        assert_eq!(
+            value.expect("evaluate_handle with an argument"),
+            serde_json::json!({ "doubled": 42 })
+        );
+    })
     .await;
-
-    browser.close().await.ok();
-    assert_eq!(
-        value.expect("evaluate_handle with an argument"),
-        serde_json::json!({ "doubled": 42 })
-    );
 }
 
 #[tokio::test]
 async fn worker_evaluate_handle_passes_its_argument() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let worker = blob_worker(&page).await;
+    crate::common::with_page(async |page| {
+        let worker = blob_worker(page).await;
 
-    let value = async {
-        worker
-            .evaluate_handle("x => ({ doubled: x * 2 })", 21)
-            .await?
-            .json_value()
-            .await
-    }
+        let value = async {
+            worker
+                .evaluate_handle("x => ({ doubled: x * 2 })", 21)
+                .await?
+                .json_value()
+                .await
+        }
+        .await;
+
+        assert_eq!(
+            value.expect("worker evaluate_handle with an argument"),
+            serde_json::json!({ "doubled": 42 })
+        );
+    })
     .await;
-
-    browser.close().await.ok();
-    assert_eq!(
-        value.expect("worker evaluate_handle with an argument"),
-        serde_json::json!({ "doubled": 42 })
-    );
 }
 
 #[tokio::test]
@@ -174,15 +179,16 @@ async fn evaluate_arguments_reach_firefox_and_webkit() {
 
 #[tokio::test]
 async fn evaluate_passes_a_deeply_nested_argument() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let mut argument = serde_json::json!(0);
-    for _ in 0..100 {
-        argument = serde_json::json!({ "children": [argument] });
-    }
-    let echoed: String = page
-        .evaluate("value => JSON.stringify(value)", &argument)
-        .await
-        .expect("evaluate with a 100-deep argument");
-    assert_eq!(echoed, argument.to_string());
-    browser.close().await.ok();
+    crate::common::with_page(async |page| {
+        let mut argument = serde_json::json!(0);
+        for _ in 0..100 {
+            argument = serde_json::json!({ "children": [argument] });
+        }
+        let echoed: String = page
+            .evaluate("value => JSON.stringify(value)", &argument)
+            .await
+            .expect("evaluate with a 100-deep argument");
+        assert_eq!(echoed, argument.to_string());
+    })
+    .await;
 }

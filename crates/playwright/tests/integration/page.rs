@@ -2,69 +2,74 @@ use playwright_rs::protocol::{Playwright, Viewport};
 
 #[tokio::test]
 async fn context_new_page() {
-    let (_pw, browser, context) = crate::common::setup_context().await;
+    crate::common::with_page(async |page| {
+        let context = page.context().expect("context");
 
-    // Create a new page
-    let page = context.new_page().await.expect("Failed to create page");
+        // Create a new page
+        let page = context.new_page().await.expect("Failed to create page");
 
-    // Verify page was created
-    tracing::info!("✓ Page created");
+        // Verify page was created
+        tracing::info!("✓ Page created");
 
-    // Page should initially be at about:blank
-    assert_eq!(page.url(), "about:blank");
+        // Page should initially be at about:blank
+        assert_eq!(page.url(), "about:blank");
 
-    // Cleanup
-    page.close().await.expect("Failed to close page");
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+        // Cleanup
+        page.close().await.expect("Failed to close page");
+        context.close().await.expect("Failed to close context");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn browser_new_page_convenience() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_launched_page(async |_, browser, _| {
+        let page = browser.new_page().await.expect("browser.new_page()");
+        tracing::info!("✓ Page created via browser.new_page()");
 
-    tracing::info!("✓ Page created via browser.new_page()");
+        // Should be at about:blank
+        assert_eq!(page.url(), "about:blank");
 
-    // Should be at about:blank
-    assert_eq!(page.url(), "about:blank");
-
-    // Cleanup
-    page.close().await.expect("Failed to close page");
-    browser.close().await.expect("Failed to close browser");
+        // Cleanup
+        page.close().await.expect("Failed to close page");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn multiple_pages_in_context() {
-    let (_pw, browser, context) = crate::common::setup_context().await;
+    crate::common::with_page(async |page| {
+        let context = page.context().expect("context");
 
-    // Create multiple pages
-    let page1 = context.new_page().await.expect("Failed to create page 1");
-    let page2 = context.new_page().await.expect("Failed to create page 2");
+        // Create multiple pages
+        let page1 = context.new_page().await.expect("Failed to create page 1");
+        let page2 = context.new_page().await.expect("Failed to create page 2");
 
-    tracing::info!("✓ Created 2 pages in same context");
+        tracing::info!("✓ Created 2 pages in same context");
 
-    // Each should be at about:blank
-    assert_eq!(page1.url(), "about:blank");
-    assert_eq!(page2.url(), "about:blank");
+        // Each should be at about:blank
+        assert_eq!(page1.url(), "about:blank");
+        assert_eq!(page2.url(), "about:blank");
 
-    // Cleanup
-    page1.close().await.expect("Failed to close page 1");
-    page2.close().await.expect("Failed to close page 2");
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+        // Cleanup
+        page1.close().await.expect("Failed to close page 1");
+        page2.close().await.expect("Failed to close page 2");
+        context.close().await.expect("Failed to close context");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn page_close() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Close page
+        page.close().await.expect("Failed to close page");
 
-    // Close page
-    page.close().await.expect("Failed to close page");
+        tracing::info!("✓ Page closed successfully");
 
-    tracing::info!("✓ Page closed successfully");
-
-    // Cleanup
-    browser.close().await.expect("Failed to close browser");
+        // Cleanup
+    })
+    .await;
 }
 
 // ============================================================================
@@ -74,10 +79,9 @@ async fn page_close() {
 
 #[tokio::test]
 async fn page_content_basic() {
-    let (_pw, browser, page) = crate::common::setup().await;
-
-    // Navigate to a page with known HTML content
-    let html = r#"<!DOCTYPE html>
+    crate::common::with_page(async |page| {
+        // Navigate to a page with known HTML content
+        let html = r#"<!DOCTYPE html>
 <html>
 <head>
     <title>Test Page</title>
@@ -88,72 +92,73 @@ async fn page_content_basic() {
 </body>
 </html>"#;
 
-    // Use data URL to load the HTML
-    let data_url = format!("data:text/html,{}", urlencoding::encode(html));
-    page.goto(&data_url, None)
-        .await
-        .expect("Failed to navigate");
+        // Use data URL to load the HTML
+        let data_url = format!("data:text/html,{}", urlencoding::encode(html));
+        page.goto(&data_url, None)
+            .await
+            .expect("Failed to navigate");
 
-    // Get the page content
-    let content = page.content().await.expect("Failed to get page content");
+        // Get the page content
+        let content = page.content().await.expect("Failed to get page content");
 
-    // Verify the content contains expected elements
-    assert!(
-        content.contains("<!DOCTYPE html>") || content.to_lowercase().contains("<!doctype html>"),
-        "Content should include DOCTYPE declaration"
-    );
-    assert!(
-        content.contains("<html"),
-        "Content should include <html> tag"
-    );
-    assert!(
-        content.contains("<head"),
-        "Content should include <head> tag"
-    );
-    assert!(
-        content.contains("<title>Test Page</title>"),
-        "Content should include <title> tag with text"
-    );
-    assert!(
-        content.contains("<body"),
-        "Content should include <body> tag"
-    );
-    assert!(
-        content.contains("Hello World"),
-        "Content should include body text"
-    );
+        // Verify the content contains expected elements
+        assert!(
+            content.contains("<!DOCTYPE html>")
+                || content.to_lowercase().contains("<!doctype html>"),
+            "Content should include DOCTYPE declaration"
+        );
+        assert!(
+            content.contains("<html"),
+            "Content should include <html> tag"
+        );
+        assert!(
+            content.contains("<head"),
+            "Content should include <head> tag"
+        );
+        assert!(
+            content.contains("<title>Test Page</title>"),
+            "Content should include <title> tag with text"
+        );
+        assert!(
+            content.contains("<body"),
+            "Content should include <body> tag"
+        );
+        assert!(
+            content.contains("Hello World"),
+            "Content should include body text"
+        );
 
-    tracing::info!("✓ page.content() returns full HTML including DOCTYPE");
+        tracing::info!("✓ page.content() returns full HTML including DOCTYPE");
 
-    // Cleanup
-    browser.close().await.expect("Failed to close browser");
+        // Cleanup
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn page_content_empty_page() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Get content of about:blank
+        let content = page.content().await.expect("Failed to get page content");
 
-    // Get content of about:blank
-    let content = page.content().await.expect("Failed to get page content");
+        // about:blank should still have basic HTML structure
+        assert!(
+            content.contains("<html") || content.contains("<HTML"),
+            "Even about:blank has HTML structure"
+        );
 
-    // about:blank should still have basic HTML structure
-    assert!(
-        content.contains("<html") || content.contains("<HTML"),
-        "Even about:blank has HTML structure"
-    );
+        tracing::info!("✓ page.content() works on about:blank");
 
-    tracing::info!("✓ page.content() works on about:blank");
-
-    // Cleanup
-    browser.close().await.expect("Failed to close browser");
+        // Cleanup
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn page_content_with_dynamic_changes() {
-    let (_pw, browser, page) = crate::common::setup().await;
-
-    // Navigate to a simple page
-    let html = r#"<!DOCTYPE html>
+    crate::common::with_page(async |page| {
+        // Navigate to a simple page
+        let html = r#"<!DOCTYPE html>
 <html>
 <head><title>Dynamic Test</title></head>
 <body>
@@ -161,33 +166,34 @@ async fn page_content_with_dynamic_changes() {
 </body>
 </html>"#;
 
-    let data_url = format!("data:text/html,{}", urlencoding::encode(html));
-    page.goto(&data_url, None)
-        .await
-        .expect("Failed to navigate");
+        let data_url = format!("data:text/html,{}", urlencoding::encode(html));
+        page.goto(&data_url, None)
+            .await
+            .expect("Failed to navigate");
 
-    // Modify the DOM using JavaScript
-    page.evaluate_expression("document.getElementById('content').textContent = 'Modified'")
-        .await
-        .expect("Failed to evaluate script");
+        // Modify the DOM using JavaScript
+        page.evaluate_expression("document.getElementById('content').textContent = 'Modified'")
+            .await
+            .expect("Failed to evaluate script");
 
-    // Get the updated content
-    let content = page.content().await.expect("Failed to get page content");
+        // Get the updated content
+        let content = page.content().await.expect("Failed to get page content");
 
-    // Verify the content reflects the DOM changes
-    assert!(
-        content.contains("Modified"),
-        "Content should reflect DOM changes"
-    );
-    assert!(
-        !content.contains(">Original<"),
-        "Content should not contain old text"
-    );
+        // Verify the content reflects the DOM changes
+        assert!(
+            content.contains("Modified"),
+            "Content should reflect DOM changes"
+        );
+        assert!(
+            !content.contains(">Original<"),
+            "Content should not contain old text"
+        );
 
-    tracing::info!("✓ page.content() reflects dynamic DOM changes");
+        tracing::info!("✓ page.content() reflects dynamic DOM changes");
 
-    // Cleanup
-    browser.close().await.expect("Failed to close browser");
+        // Cleanup
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -272,170 +278,170 @@ async fn page_content_cross_browser() {
 
 #[tokio::test]
 async fn page_set_content() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Set content and verify
+        page.set_content("<h1>Hello</h1><p>World</p>", None)
+            .await
+            .expect("Failed to set content");
 
-    // Set content and verify
-    page.set_content("<h1>Hello</h1><p>World</p>", None)
-        .await
-        .expect("Failed to set content");
+        let content = page.content().await.expect("Failed to get content");
+        assert!(
+            content.contains("<h1>Hello</h1>"),
+            "Content should contain h1"
+        );
+        assert!(content.contains("<p>World</p>"), "Content should contain p");
+        tracing::info!("✓ set_content() works");
 
-    let content = page.content().await.expect("Failed to get content");
-    assert!(
-        content.contains("<h1>Hello</h1>"),
-        "Content should contain h1"
-    );
-    assert!(content.contains("<p>World</p>"), "Content should contain p");
-    tracing::info!("✓ set_content() works");
+        // Set content again to verify replacement
+        page.set_content("<div>Replaced</div>", None)
+            .await
+            .expect("Failed to set content again");
 
-    // Set content again to verify replacement
-    page.set_content("<div>Replaced</div>", None)
-        .await
-        .expect("Failed to set content again");
+        let content = page.content().await.expect("Failed to get content");
+        assert!(
+            content.contains("<div>Replaced</div>"),
+            "Content should be replaced"
+        );
+        assert!(
+            !content.contains("<h1>Hello</h1>"),
+            "Old content should be gone"
+        );
+        tracing::info!("✓ set_content() replaces existing content");
 
-    let content = page.content().await.expect("Failed to get content");
-    assert!(
-        content.contains("<div>Replaced</div>"),
-        "Content should be replaced"
-    );
-    assert!(
-        !content.contains("<h1>Hello</h1>"),
-        "Old content should be gone"
-    );
-    tracing::info!("✓ set_content() replaces existing content");
+        // Verify locator works on set_content page
+        let heading = page.locator("div");
+        let text = heading
+            .text_content()
+            .await
+            .expect("Failed to get text content");
+        assert_eq!(text.as_deref(), Some("Replaced"));
+        tracing::info!("✓ Locators work on set_content pages");
 
-    // Verify locator works on set_content page
-    let heading = page.locator("div");
-    let text = heading
-        .text_content()
-        .await
-        .expect("Failed to get text content");
-    assert_eq!(text.as_deref(), Some("Replaced"));
-    tracing::info!("✓ Locators work on set_content pages");
-
-    // Cleanup
-    browser.close().await.expect("Failed to close browser");
+        // Cleanup
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn set_viewport_size_basic() {
-    let (_pw, browser, page) = crate::common::setup().await;
-
-    // Navigate to a test page
-    page.goto(
-        "data:text/html,<html><body><h1>Viewport Test</h1></body></html>",
-        None,
-    )
-    .await
-    .expect("Failed to navigate");
-
-    // Set viewport to mobile size
-    let mobile_viewport = Viewport {
-        width: 375,
-        height: 667,
-    };
-
-    page.set_viewport_size(mobile_viewport)
+    crate::common::with_page(async |page| {
+        // Navigate to a test page
+        page.goto(
+            "data:text/html,<html><body><h1>Viewport Test</h1></body></html>",
+            None,
+        )
         .await
-        .expect("Failed to set viewport size");
+        .expect("Failed to navigate");
 
-    // Verify viewport changed using JavaScript
-    let width: u32 = page
-        .evaluate("window.innerWidth", ())
-        .await
-        .expect("Failed to evaluate width");
-    let height: u32 = page
-        .evaluate("window.innerHeight", ())
-        .await
-        .expect("Failed to evaluate height");
+        // Set viewport to mobile size
+        let mobile_viewport = Viewport {
+            width: 375,
+            height: 667,
+        };
 
-    assert_eq!(width, 375, "Viewport width should be 375");
-    assert_eq!(height, 667, "Viewport height should be 667");
-
-    tracing::info!("✓ Set viewport to mobile size (375x667)");
-
-    // Set viewport to desktop size
-    let desktop_viewport = Viewport {
-        width: 1920,
-        height: 1080,
-    };
-
-    page.set_viewport_size(desktop_viewport)
-        .await
-        .expect("Failed to set viewport size");
-
-    // Verify viewport changed again
-    let width: u32 = page
-        .evaluate("window.innerWidth", ())
-        .await
-        .expect("Failed to evaluate width");
-    let height: u32 = page
-        .evaluate("window.innerHeight", ())
-        .await
-        .expect("Failed to evaluate height");
-
-    assert_eq!(width, 1920, "Viewport width should be 1920");
-    assert_eq!(height, 1080, "Viewport height should be 1080");
-
-    tracing::info!("✓ Set viewport to desktop size (1920x1080)");
-
-    // Cleanup
-    page.close().await.expect("Failed to close page");
-    browser.close().await.expect("Failed to close browser");
-}
-
-#[tokio::test]
-async fn set_viewport_size_different_dimensions() {
-    let (_pw, browser, page) = crate::common::setup().await;
-
-    page.goto(
-        "data:text/html,<html><body><h1>Test</h1></body></html>",
-        None,
-    )
-    .await
-    .expect("Failed to navigate");
-
-    // Test various viewport dimensions
-    let test_cases = vec![
-        (320, 568),   // iPhone SE
-        (768, 1024),  // iPad portrait
-        (1024, 768),  // iPad landscape
-        (1366, 768),  // Common laptop
-        (2560, 1440), // 2K monitor
-    ];
-
-    for (width, height) in test_cases {
-        let viewport = Viewport { width, height };
-
-        page.set_viewport_size(viewport)
+        page.set_viewport_size(mobile_viewport)
             .await
             .expect("Failed to set viewport size");
 
-        let actual_width: u32 = page
+        // Verify viewport changed using JavaScript
+        let width: u32 = page
             .evaluate("window.innerWidth", ())
             .await
             .expect("Failed to evaluate width");
-        let actual_height: u32 = page
+        let height: u32 = page
             .evaluate("window.innerHeight", ())
             .await
             .expect("Failed to evaluate height");
 
-        assert_eq!(
-            actual_width, width,
-            "Viewport width should be {} for {}x{}",
-            width, width, height
-        );
-        assert_eq!(
-            actual_height, height,
-            "Viewport height should be {} for {}x{}",
-            height, width, height
-        );
+        assert_eq!(width, 375, "Viewport width should be 375");
+        assert_eq!(height, 667, "Viewport height should be 667");
 
-        tracing::info!("✓ Set viewport to {}x{}", width, height);
-    }
+        tracing::info!("✓ Set viewport to mobile size (375x667)");
 
-    // Cleanup
-    page.close().await.expect("Failed to close page");
-    browser.close().await.expect("Failed to close browser");
+        // Set viewport to desktop size
+        let desktop_viewport = Viewport {
+            width: 1920,
+            height: 1080,
+        };
+
+        page.set_viewport_size(desktop_viewport)
+            .await
+            .expect("Failed to set viewport size");
+
+        // Verify viewport changed again
+        let width: u32 = page
+            .evaluate("window.innerWidth", ())
+            .await
+            .expect("Failed to evaluate width");
+        let height: u32 = page
+            .evaluate("window.innerHeight", ())
+            .await
+            .expect("Failed to evaluate height");
+
+        assert_eq!(width, 1920, "Viewport width should be 1920");
+        assert_eq!(height, 1080, "Viewport height should be 1080");
+
+        tracing::info!("✓ Set viewport to desktop size (1920x1080)");
+
+        // Cleanup
+        page.close().await.expect("Failed to close page");
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn set_viewport_size_different_dimensions() {
+    crate::common::with_page(async |page| {
+        page.goto(
+            "data:text/html,<html><body><h1>Test</h1></body></html>",
+            None,
+        )
+        .await
+        .expect("Failed to navigate");
+
+        // Test various viewport dimensions
+        let test_cases = vec![
+            (320, 568),   // iPhone SE
+            (768, 1024),  // iPad portrait
+            (1024, 768),  // iPad landscape
+            (1366, 768),  // Common laptop
+            (2560, 1440), // 2K monitor
+        ];
+
+        for (width, height) in test_cases {
+            let viewport = Viewport { width, height };
+
+            page.set_viewport_size(viewport)
+                .await
+                .expect("Failed to set viewport size");
+
+            let actual_width: u32 = page
+                .evaluate("window.innerWidth", ())
+                .await
+                .expect("Failed to evaluate width");
+            let actual_height: u32 = page
+                .evaluate("window.innerHeight", ())
+                .await
+                .expect("Failed to evaluate height");
+
+            assert_eq!(
+                actual_width, width,
+                "Viewport width should be {} for {}x{}",
+                width, width, height
+            );
+            assert_eq!(
+                actual_height, height,
+                "Viewport height should be {} for {}x{}",
+                height, width, height
+            );
+
+            tracing::info!("✓ Set viewport to {}x{}", width, height);
+        }
+
+        // Cleanup
+        page.close().await.expect("Failed to close page");
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -501,7 +507,7 @@ async fn set_viewport_size_cross_browser() {
 
 #[tokio::test]
 async fn set_viewport_size_with_responsive_content() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     // Create a simple responsive page that uses JavaScript to detect viewport
     let html = r#"<!DOCTYPE html><html><head></head><body><script>window.getViewportCategory=function(){return window.innerWidth<=768?'mobile':'desktop';};</script></body></html>"#;
@@ -558,7 +564,8 @@ async fn set_viewport_size_with_responsive_content() {
 
     // Cleanup
     page.close().await.expect("Failed to close page");
-    browser.close().await.expect("Failed to close browser");
+    })
+    .await;
 }
 
 // ============================================================================
@@ -567,33 +574,32 @@ async fn set_viewport_size_with_responsive_content() {
 
 #[tokio::test]
 async fn page_accessibility_snapshot() {
-    let (_playwright, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        let html = "data:text/html,<html><body><h1>Hello</h1></body></html>";
+        page.goto(html, None).await.expect("Failed to navigate");
 
-    let html = "data:text/html,<html><body><h1>Hello</h1></body></html>";
-    page.goto(html, None).await.expect("Failed to navigate");
+        let accessibility = page.accessibility();
+        let snapshot = accessibility
+            .snapshot(None)
+            .await
+            .expect("Failed to get accessibility snapshot");
 
-    let accessibility = page.accessibility();
-    let snapshot = accessibility
-        .snapshot(None)
-        .await
-        .expect("Failed to get accessibility snapshot");
+        assert!(
+            !snapshot.is_null(),
+            "Accessibility snapshot should not be null"
+        );
 
-    assert!(
-        !snapshot.is_null(),
-        "Accessibility snapshot should not be null"
-    );
-
-    let binding = snapshot.to_string();
-    let snapshot_str = snapshot.as_str().unwrap_or(&binding);
-    assert!(
-        snapshot_str.contains("heading")
-            || snapshot_str.contains("WebArea")
-            || snapshot_str.contains("- heading"),
-        "Snapshot should contain heading role, got: {}",
-        snapshot_str
-    );
-
-    browser.close().await.expect("Failed to close browser");
+        let binding = snapshot.to_string();
+        let snapshot_str = snapshot.as_str().unwrap_or(&binding);
+        assert!(
+            snapshot_str.contains("heading")
+                || snapshot_str.contains("WebArea")
+                || snapshot_str.contains("- heading"),
+            "Snapshot should contain heading role, got: {}",
+            snapshot_str
+        );
+    })
+    .await;
 }
 
 // ============================================================================
@@ -607,7 +613,7 @@ async fn page_add_locator_handler() {
         atomic::{AtomicBool, Ordering},
     };
 
-    let (_playwright, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     // Page with an overlay that starts visible and covers an underlying button.
     // The overlay handler removes it so the underlying button can be clicked.
@@ -659,12 +665,13 @@ async fn page_add_locator_handler() {
         .await
         .expect("Failed to remove locator handler");
 
-    browser.close().await.expect("Failed to close browser");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn page_coverage_js() {
-    let (_playwright, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     let coverage = page.coverage();
 
@@ -686,7 +693,8 @@ async fn page_coverage_js() {
         "JS coverage should return at least one entry"
     );
 
-    browser.close().await.expect("Failed to close browser");
+    })
+    .await;
 }
 
 // ============================================================================
@@ -697,91 +705,89 @@ async fn page_coverage_js() {
 async fn page_clock_install_and_fast_forward() {
     use playwright_rs::ClockInstallOptions;
 
-    let (_playwright, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        let clock = page.clock().expect("Failed to get clock");
 
-    let clock = page.clock().expect("Failed to get clock");
+        // Install fake timers then pause at a known epoch to get deterministic time
+        clock
+            .install(Some(ClockInstallOptions::default().time(0)))
+            .await
+            .expect("Failed to install clock");
 
-    // Install fake timers then pause at a known epoch to get deterministic time
-    clock
-        .install(Some(ClockInstallOptions::default().time(0)))
-        .await
-        .expect("Failed to install clock");
+        clock
+            .pause_at(1_000_000)
+            .await
+            .expect("Failed to pause clock");
 
-    clock
-        .pause_at(1_000_000)
-        .await
-        .expect("Failed to pause clock");
+        // Date.now() should now be exactly 1 000 000 ms
+        let now_str = page
+            .evaluate_value("Date.now()")
+            .await
+            .expect("Failed to evaluate Date.now()");
+        let now: u64 = now_str
+            .parse::<f64>()
+            .expect("Date.now() result is not a number") as u64;
+        assert_eq!(now, 1_000_000, "Date.now() should equal the paused time");
 
-    // Date.now() should now be exactly 1 000 000 ms
-    let now_str = page
-        .evaluate_value("Date.now()")
-        .await
-        .expect("Failed to evaluate Date.now()");
-    let now: u64 = now_str
-        .parse::<f64>()
-        .expect("Date.now() result is not a number") as u64;
-    assert_eq!(now, 1_000_000, "Date.now() should equal the paused time");
+        // Advance by 5 000 ms; fast_forward fires due timers and moves the clock
+        clock
+            .fast_forward(5_000)
+            .await
+            .expect("Failed to fast-forward clock");
 
-    // Advance by 5 000 ms; fast_forward fires due timers and moves the clock
-    clock
-        .fast_forward(5_000)
-        .await
-        .expect("Failed to fast-forward clock");
-
-    let after_str = page
-        .evaluate_value("Date.now()")
-        .await
-        .expect("Failed to evaluate Date.now() after fast_forward");
-    let after: u64 = after_str
-        .parse::<f64>()
-        .expect("Date.now() result is not a number") as u64;
-    assert_eq!(
-        after, 1_005_000,
-        "Date.now() should reflect the fast-forwarded time"
-    );
-
-    browser.close().await.expect("Failed to close browser");
+        let after_str = page
+            .evaluate_value("Date.now()")
+            .await
+            .expect("Failed to evaluate Date.now() after fast_forward");
+        let after: u64 = after_str
+            .parse::<f64>()
+            .expect("Date.now() result is not a number") as u64;
+        assert_eq!(
+            after, 1_005_000,
+            "Date.now() should reflect the fast-forwarded time"
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn context_clock_matches_page_clock() {
-    let (_playwright, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        let context = page.context().expect("Failed to get context");
+        let context_clock = context.clock();
+        let page_clock = page.clock().expect("Failed to get page clock");
 
-    let context = page.context().expect("Failed to get context");
-    let context_clock = context.clock();
-    let page_clock = page.clock().expect("Failed to get page clock");
+        // Both clocks share the same underlying BrowserContext channel; install via
+        // context_clock and verify the effect is visible via page_clock / evaluate.
+        context_clock
+            .set_fixed_time(9_999_999)
+            .await
+            .expect("Failed to set fixed time via context clock");
 
-    // Both clocks share the same underlying BrowserContext channel; install via
-    // context_clock and verify the effect is visible via page_clock / evaluate.
-    context_clock
-        .set_fixed_time(9_999_999)
-        .await
-        .expect("Failed to set fixed time via context clock");
+        let now_str = page
+            .evaluate_value("Date.now()")
+            .await
+            .expect("Failed to evaluate Date.now()");
+        let now: u64 = now_str
+            .parse::<f64>()
+            .expect("Date.now() result is not a number") as u64;
+        assert_eq!(
+            now, 9_999_999,
+            "context.clock() and page.clock() should affect the same timeline"
+        );
 
-    let now_str = page
-        .evaluate_value("Date.now()")
-        .await
-        .expect("Failed to evaluate Date.now()");
-    let now: u64 = now_str
-        .parse::<f64>()
-        .expect("Date.now() result is not a number") as u64;
-    assert_eq!(
-        now, 9_999_999,
-        "context.clock() and page.clock() should affect the same timeline"
-    );
-
-    // Calling page_clock.resume() after set_fixed_time should not error
-    page_clock
-        .resume()
-        .await
-        .expect("resume() should succeed after set_fixed_time");
-
-    browser.close().await.expect("Failed to close browser");
+        // Calling page_clock.resume() after set_fixed_time should not error
+        page_clock
+            .resume()
+            .await
+            .expect("resume() should succeed after set_fixed_time");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn frame_clears_page_backref_on_close() {
-    let (_playwright, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     let frame = page.main_frame().await.expect("main frame");
     assert!(frame.page().is_some(), "live frame should know its page");
@@ -803,7 +809,8 @@ async fn frame_clears_page_backref_on_close() {
         "frame should drop its Page back-reference on dispose (breaks the Page<->Frame Arc cycle)"
     );
 
-    browser.close().await.expect("Failed to close browser");
+    })
+    .await;
 }
 
 /// A visible overlay that trips a registered handler on every actionability
@@ -848,64 +855,67 @@ async fn counting_overlay_handler(
 #[tokio::test]
 async fn page_add_locator_handler_times_zero_never_registers() {
     use std::sync::atomic::Ordering;
-    let (_playwright, browser, page) = crate::common::setup().await;
-    let opts = playwright_rs::protocol::AddLocatorHandlerOptions::default().times(0);
-    let calls = counting_overlay_handler(&page, opts, Ok(())).await;
+    crate::common::with_page(async |page| {
+        let opts = playwright_rs::protocol::AddLocatorHandlerOptions::default().times(0);
+        let calls = counting_overlay_handler(page, opts, Ok(())).await;
 
-    page.locator("#target").click(None).await.expect("click");
+        page.locator("#target").click(None).await.expect("click");
 
-    assert_eq!(calls.load(Ordering::SeqCst), 0);
-    page.remove_locator_handler(&page.locator("#overlay"))
-        .await
-        .expect("removing an unregistered handler is a no-op");
-    browser.close().await.expect("close");
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+        page.remove_locator_handler(&page.locator("#overlay"))
+            .await
+            .expect("removing an unregistered handler is a no-op");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn page_add_locator_handler_times_one_runs_once() {
     use std::sync::atomic::Ordering;
-    let (_playwright, browser, page) = crate::common::setup().await;
-    // The overlay never goes away, so tell Playwright not to wait for it.
-    let opts = playwright_rs::protocol::AddLocatorHandlerOptions::default()
-        .times(1)
-        .no_wait_after(true);
-    let calls = counting_overlay_handler(&page, opts, Ok(())).await;
+    crate::common::with_page(async |page| {
+        // The overlay never goes away, so tell Playwright not to wait for it.
+        let opts = playwright_rs::protocol::AddLocatorHandlerOptions::default()
+            .times(1)
+            .no_wait_after(true);
+        let calls = counting_overlay_handler(page, opts, Ok(())).await;
 
-    // The second click would trigger the handler again if it were still registered.
-    page.locator("#target")
-        .click(None)
-        .await
-        .expect("first click");
-    page.locator("#target")
-        .click(None)
-        .await
-        .expect("second click");
+        // The second click would trigger the handler again if it were still registered.
+        page.locator("#target")
+            .click(None)
+            .await
+            .expect("first click");
+        page.locator("#target")
+            .click(None)
+            .await
+            .expect("second click");
 
-    assert_eq!(calls.load(Ordering::SeqCst), 1);
-    browser.close().await.expect("close");
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn page_locator_handler_that_fails_stays_registered() {
     use std::sync::atomic::Ordering;
-    let (_playwright, browser, page) = crate::common::setup().await;
-    let opts = playwright_rs::protocol::AddLocatorHandlerOptions::default()
-        .times(2)
-        .no_wait_after(true);
-    let calls = counting_overlay_handler(&page, opts, Err("dismiss failed")).await;
+    crate::common::with_page(async |page| {
+        let opts = playwright_rs::protocol::AddLocatorHandlerOptions::default()
+            .times(2)
+            .no_wait_after(true);
+        let calls = counting_overlay_handler(page, opts, Err("dismiss failed")).await;
 
-    // A failed run does not unregister the handler, so both clicks reach it.
-    page.locator("#target")
-        .click(None)
-        .await
-        .expect("first click");
-    page.locator("#target")
-        .click(None)
-        .await
-        .expect("second click");
+        // A failed run does not unregister the handler, so both clicks reach it.
+        page.locator("#target")
+            .click(None)
+            .await
+            .expect("first click");
+        page.locator("#target")
+            .click(None)
+            .await
+            .expect("second click");
 
-    assert_eq!(calls.load(Ordering::SeqCst), 2);
-    browser.close().await.expect("close");
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -914,50 +924,51 @@ async fn page_locator_handler_that_panics_still_resumes_the_action() {
         Arc,
         atomic::{AtomicUsize, Ordering},
     };
-    let (_playwright, browser, page) = crate::common::setup().await;
-    page.set_content(
-        r#"<button id="target">Target</button>
+    crate::common::with_page(async |page| {
+        page.set_content(
+            r#"<button id="target">Target</button>
            <div id="overlay" style="position:fixed;inset:0;pointer-events:none">overlay</div>"#,
-        None,
-    )
-    .await
-    .expect("set content");
-
-    let calls = Arc::new(AtomicUsize::new(0));
-    let counter = Arc::clone(&calls);
-    page.add_locator_handler(
-        &page.locator("#overlay"),
-        move |_| {
-            let counter = Arc::clone(&counter);
-            async move {
-                counter.fetch_add(1, Ordering::SeqCst);
-                panic!("handler panicked on purpose");
-            }
-        },
-        playwright_rs::protocol::AddLocatorHandlerOptions::default().no_wait_after(true),
-    )
-    .await
-    .expect("add handler");
-
-    // Without the resolve the click would wait out its timeout and fail.
-    page.locator("#target")
-        .click(None)
+            None,
+        )
         .await
-        .expect("first click");
-    page.locator("#target")
-        .click(None)
-        .await
-        .expect("second click");
+        .expect("set content");
 
-    // Unlimited and never dismissed, so each click can trip it more than once;
-    // what matters is that it stayed registered and both clicks completed.
-    assert!(calls.load(Ordering::SeqCst) >= 2);
-    browser.close().await.expect("close");
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&calls);
+        page.add_locator_handler(
+            &page.locator("#overlay"),
+            move |_| {
+                let counter = Arc::clone(&counter);
+                async move {
+                    counter.fetch_add(1, Ordering::SeqCst);
+                    panic!("handler panicked on purpose");
+                }
+            },
+            playwright_rs::protocol::AddLocatorHandlerOptions::default().no_wait_after(true),
+        )
+        .await
+        .expect("add handler");
+
+        // Without the resolve the click would wait out its timeout and fail.
+        page.locator("#target")
+            .click(None)
+            .await
+            .expect("first click");
+        page.locator("#target")
+            .click(None)
+            .await
+            .expect("second click");
+
+        // Unlimited and never dismissed, so each click can trip it more than once;
+        // what matters is that it stayed registered and both clicks completed.
+        assert!(calls.load(Ordering::SeqCst) >= 2);
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn content_with_shadow_includes_open_shadow_roots_only() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
     let html = r#"<!DOCTYPE html><html lang="en"><head></head><body><div id="host"><template shadowrootmode="open"><div id="nested"><template shadowrootmode="open"><span>nested</span></template><slot></slot></div></template><span>light</span></div><div id="closed"></div></body></html>"#;
     page.set_content(
         &html.replace(
@@ -990,5 +1001,6 @@ async fn content_with_shadow_includes_open_shadow_roots_only() {
         html
     );
 
-    browser.close().await.expect("close");
+    })
+    .await;
 }

@@ -15,108 +15,108 @@ async fn page_navigation_methods() {
     let other_site = server.url().replace("127.0.0.1", "localhost");
     let index_url = format!("{}/", other_site);
     let redirect_url = format!("{}/redirect", other_site);
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Test 1: Basic goto navigation
+        let response = page
+            .goto(&button_url, None)
+            .await
+            .expect("Failed to navigate")
+            .expect("Expected a response from /button.html");
 
-    // Test 1: Basic goto navigation
-    let response = page
-        .goto(&button_url, None)
-        .await
-        .expect("Failed to navigate")
-        .expect("Expected a response from /button.html");
+        assert!(response.ok(), "Response should be successful");
+        assert_eq!(response.status(), 200, "Status should be 200");
+        assert_eq!(response.url(), button_url);
+        assert_eq!(page.url(), button_url);
 
-    assert!(response.ok(), "Response should be successful");
-    assert_eq!(response.status(), 200, "Status should be 200");
-    assert_eq!(response.url(), button_url);
-    assert_eq!(page.url(), button_url);
+        tracing::info!("✓ Basic navigation successful");
 
-    tracing::info!("✓ Basic navigation successful");
+        // Test 2: Get page title
+        let title = page.title().await.expect("Failed to get title");
+        assert_eq!(title, "Button Test");
+        tracing::info!("✓ Page title: {}", title);
 
-    // Test 2: Get page title
-    let title = page.title().await.expect("Failed to get title");
-    assert_eq!(title, "Button Test");
-    tracing::info!("✓ Page title: {}", title);
+        // Test 3: URL tracking across navigations, through a redirect
+        let response = page
+            .goto(&redirect_url, None)
+            .await
+            .expect("Failed to navigate")
+            .expect("Expected a response from /redirect");
+        assert_eq!(response.url(), index_url);
+        assert_eq!(page.url(), index_url);
+        tracing::info!("✓ URL tracking works correctly");
 
-    // Test 3: URL tracking across navigations, through a redirect
-    let response = page
-        .goto(&redirect_url, None)
-        .await
-        .expect("Failed to navigate")
-        .expect("Expected a response from /redirect");
-    assert_eq!(response.url(), index_url);
-    assert_eq!(page.url(), index_url);
-    tracing::info!("✓ URL tracking works correctly");
+        // Test 4: Navigate with options
+        let options = GotoOptions::new()
+            .timeout(Duration::from_secs(60))
+            .wait_until(WaitUntil::DomContentLoaded);
 
-    // Test 4: Navigate with options
-    let options = GotoOptions::new()
-        .timeout(Duration::from_secs(60))
-        .wait_until(WaitUntil::DomContentLoaded);
+        let response = page
+            .goto(&button_url, Some(options))
+            .await
+            .expect("Failed to navigate with options")
+            .expect("Expected a response from /button.html");
 
-    let response = page
-        .goto(&button_url, Some(options))
-        .await
-        .expect("Failed to navigate with options")
-        .expect("Expected a response from /button.html");
+        assert!(response.ok());
+        assert_eq!(page.url(), button_url);
+        tracing::info!("✓ Navigation with options successful");
 
-    assert!(response.ok());
-    assert_eq!(page.url(), button_url);
-    tracing::info!("✓ Navigation with options successful");
+        // Test 5: Page reload
+        let response = page
+            .reload(None)
+            .await
+            .expect("Failed to reload page")
+            .expect("Expected a response from /button.html");
 
-    // Test 5: Page reload
-    let response = page
-        .reload(None)
-        .await
-        .expect("Failed to reload page")
-        .expect("Expected a response from /button.html");
+        assert!(response.ok());
+        assert_eq!(response.status(), 200);
+        assert_eq!(page.url(), button_url);
+        tracing::info!("✓ Page reload successful");
 
-    assert!(response.ok());
-    assert_eq!(response.status(), 200);
-    assert_eq!(page.url(), button_url);
-    tracing::info!("✓ Page reload successful");
+        // Test 6: Reload with options
+        let options = GotoOptions::new()
+            .timeout(Duration::from_secs(60))
+            .wait_until(WaitUntil::Load);
 
-    // Test 6: Reload with options
-    let options = GotoOptions::new()
-        .timeout(Duration::from_secs(60))
-        .wait_until(WaitUntil::Load);
+        let response = page
+            .reload(Some(options))
+            .await
+            .expect("Failed to reload page")
+            .expect("Expected a response from /button.html");
 
-    let response = page
-        .reload(Some(options))
-        .await
-        .expect("Failed to reload page")
-        .expect("Expected a response from /button.html");
+        assert!(response.ok());
+        assert_eq!(page.url(), button_url);
+        tracing::info!("✓ Page reload with options successful");
 
-    assert!(response.ok());
-    assert_eq!(page.url(), button_url);
-    tracing::info!("✓ Page reload with options successful");
+        // Test 7: Navigate to second page, then go_back
+        page.goto(&redirect_url, None)
+            .await
+            .expect("Failed to navigate to /redirect");
+        assert_eq!(page.url(), index_url);
 
-    // Test 7: Navigate to second page, then go_back
-    page.goto(&redirect_url, None)
-        .await
-        .expect("Failed to navigate to /redirect");
-    assert_eq!(page.url(), index_url);
+        let response = page
+            .go_back(None)
+            .await
+            .expect("Failed to go back")
+            .expect("Expected a response when going back");
+        assert_eq!(response.status(), 200);
+        assert_eq!(page.url(), button_url);
+        tracing::info!("✓ go_back() navigated to previous page");
 
-    let response = page
-        .go_back(None)
-        .await
-        .expect("Failed to go back")
-        .expect("Expected a response when going back");
-    assert_eq!(response.status(), 200);
-    assert_eq!(page.url(), button_url);
-    tracing::info!("✓ go_back() navigated to previous page");
+        // Test 8: go_forward to return
+        let response = page
+            .go_forward(None)
+            .await
+            .expect("Failed to go forward")
+            .expect("Expected a response when going forward");
+        assert_eq!(response.status(), 200);
+        assert_eq!(page.url(), index_url);
+        tracing::info!("✓ go_forward() navigated to next page");
 
-    // Test 8: go_forward to return
-    let response = page
-        .go_forward(None)
-        .await
-        .expect("Failed to go forward")
-        .expect("Expected a response when going forward");
-    assert_eq!(response.status(), 200);
-    assert_eq!(page.url(), index_url);
-    tracing::info!("✓ go_forward() navigated to next page");
-
-    // Cleanup
-    page.close().await.expect("Failed to close page");
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        // Cleanup
+        page.close().await.expect("Failed to close page");
+        server.shutdown();
+    })
+    .await;
 }
 
 // ============================================================================
@@ -128,33 +128,34 @@ async fn multiple_pages_independent_urls() {
     let server = TestServer::start().await;
     let index_url = format!("{}/", server.url());
     let button_url = format!("{}/button.html", server.url());
-    let (_pw, browser, page1) = crate::common::setup().await;
-    let page2 = browser.new_page().await.expect("Failed to create page 2");
+    crate::common::with_launched_page(async |_, browser, page1| {
+        let page2 = browser.new_page().await.expect("Failed to create page 2");
 
-    // Initially both at about:blank
-    assert_eq!(page1.url(), "about:blank");
-    assert_eq!(page2.url(), "about:blank");
+        // Initially both at about:blank
+        assert_eq!(page1.url(), "about:blank");
+        assert_eq!(page2.url(), "about:blank");
 
-    // Navigate to different URLs
-    page1
-        .goto(&index_url, None)
-        .await
-        .expect("Failed to navigate page 1");
-    page2
-        .goto(&button_url, None)
-        .await
-        .expect("Failed to navigate page 2");
+        // Navigate to different URLs
+        page1
+            .goto(&index_url, None)
+            .await
+            .expect("Failed to navigate page 1");
+        page2
+            .goto(&button_url, None)
+            .await
+            .expect("Failed to navigate page 2");
 
-    assert_eq!(page1.url(), index_url);
-    assert_eq!(page2.url(), button_url);
+        assert_eq!(page1.url(), index_url);
+        assert_eq!(page2.url(), button_url);
 
-    tracing::info!("✓ Multiple pages have independent URLs");
+        tracing::info!("✓ Multiple pages have independent URLs");
 
-    // Cleanup
-    page1.close().await.expect("Failed to close page 1");
-    page2.close().await.expect("Failed to close page 2");
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        // Cleanup
+        page1.close().await.expect("Failed to close page 1");
+        page2.close().await.expect("Failed to close page 2");
+        server.shutdown();
+    })
+    .await;
 }
 
 // ============================================================================
@@ -247,64 +248,64 @@ async fn cross_browser_smoke() {
 #[tokio::test]
 async fn navigation_error_methods() {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Test 1: goto() timeout error with non-routable IP.
+        // 192.0.2.1 is in TEST-NET-1 (RFC 5737) — guaranteed-never-routed, so
+        // navigation hangs until the timeout fires. Private-space addresses
+        // (10.x, 172.16-31.x, 192.168.x) can be silently forwarded by corporate
+        // or hotel gateways, which TCP-RSTs the connection instantly and breaks
+        // the timeout assertion.
+        let options = GotoOptions::new().timeout(Duration::from_millis(100));
+        let result = page.goto("http://192.0.2.1:9999/", Some(options)).await;
 
-    // Test 1: goto() timeout error with non-routable IP.
-    // 192.0.2.1 is in TEST-NET-1 (RFC 5737) — guaranteed-never-routed, so
-    // navigation hangs until the timeout fires. Private-space addresses
-    // (10.x, 172.16-31.x, 192.168.x) can be silently forwarded by corporate
-    // or hotel gateways, which TCP-RSTs the connection instantly and breaks
-    // the timeout assertion.
-    let options = GotoOptions::new().timeout(Duration::from_millis(100));
-    let result = page.goto("http://192.0.2.1:9999/", Some(options)).await;
+        assert!(result.is_err(), "Expected timeout error");
 
-    assert!(result.is_err(), "Expected timeout error");
+        // Error message should be descriptive
+        let error_msg = format!("{:?}", result.unwrap_err());
+        assert!(
+            error_msg.contains("Timeout") || error_msg.contains("timeout"),
+            "Error message should mention timeout: {}",
+            error_msg
+        );
 
-    // Error message should be descriptive
-    let error_msg = format!("{:?}", result.unwrap_err());
-    assert!(
-        error_msg.contains("Timeout") || error_msg.contains("timeout"),
-        "Error message should mention timeout: {}",
-        error_msg
-    );
+        tracing::info!("✓ Timeout error with descriptive message");
 
-    tracing::info!("✓ Timeout error with descriptive message");
+        // Test 2: goto() with valid timeout should succeed
+        let options = GotoOptions::new().timeout(Duration::from_secs(10));
+        let result = page
+            .goto(&format!("{}/locators.html", server.url()), Some(options))
+            .await;
 
-    // Test 2: goto() with valid timeout should succeed
-    let options = GotoOptions::new().timeout(Duration::from_secs(10));
-    let result = page
-        .goto(&format!("{}/locators.html", server.url()), Some(options))
-        .await;
+        assert!(
+            result.is_ok(),
+            "Navigation should succeed with valid timeout"
+        );
 
-    assert!(
-        result.is_ok(),
-        "Navigation should succeed with valid timeout"
-    );
+        tracing::info!("✓ Navigation with valid timeout succeeds");
 
-    tracing::info!("✓ Navigation with valid timeout succeeds");
+        // Test 3: goto() with invalid URL should error
+        let result = page.goto("not-a-valid-url", None).await;
+        assert!(result.is_err(), "Expected error for invalid URL");
 
-    // Test 3: goto() with invalid URL should error
-    let result = page.goto("not-a-valid-url", None).await;
-    assert!(result.is_err(), "Expected error for invalid URL");
+        tracing::info!("✓ Invalid URL produces error");
 
-    tracing::info!("✓ Invalid URL produces error");
+        // Test 4: reload() with very short timeout
+        // First navigate back to valid page
+        page.goto(&format!("{}/locators.html", server.url()), None)
+            .await
+            .expect("Navigation should succeed");
 
-    // Test 4: reload() with very short timeout
-    // First navigate back to valid page
-    page.goto(&format!("{}/locators.html", server.url()), None)
-        .await
-        .expect("Navigation should succeed");
+        let options = GotoOptions::new().timeout(Duration::from_millis(1));
+        let result = page.reload(Some(options)).await;
 
-    let options = GotoOptions::new().timeout(Duration::from_millis(1));
-    let result = page.reload(Some(options)).await;
+        // May or may not timeout depending on timing, but should not crash
+        let _ = result;
 
-    // May or may not timeout depending on timing, but should not crash
-    let _ = result;
+        tracing::info!("✓ Reload with short timeout handled gracefully");
 
-    tracing::info!("✓ Reload with short timeout handled gracefully");
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 // ============================================================================
@@ -314,91 +315,91 @@ async fn navigation_error_methods() {
 #[tokio::test]
 async fn wait_until_options() {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Test 1: wait_until Load
+        let options = GotoOptions::new().wait_until(WaitUntil::Load);
+        let result = page
+            .goto(&format!("{}/locators.html", server.url()), Some(options))
+            .await;
 
-    // Test 1: wait_until Load
-    let options = GotoOptions::new().wait_until(WaitUntil::Load);
-    let result = page
-        .goto(&format!("{}/locators.html", server.url()), Some(options))
-        .await;
+        assert!(
+            result.is_ok(),
+            "Navigation with wait_until=Load should succeed"
+        );
 
-    assert!(
-        result.is_ok(),
-        "Navigation with wait_until=Load should succeed"
-    );
+        tracing::info!("✓ wait_until=Load works");
 
-    tracing::info!("✓ wait_until=Load works");
+        // Test 2: wait_until DomContentLoaded
+        let options = GotoOptions::new().wait_until(WaitUntil::DomContentLoaded);
+        let result = page
+            .goto(&format!("{}/locators.html", server.url()), Some(options))
+            .await;
 
-    // Test 2: wait_until DomContentLoaded
-    let options = GotoOptions::new().wait_until(WaitUntil::DomContentLoaded);
-    let result = page
-        .goto(&format!("{}/locators.html", server.url()), Some(options))
-        .await;
+        assert!(
+            result.is_ok(),
+            "Navigation with wait_until=DOMContentLoaded should succeed"
+        );
 
-    assert!(
-        result.is_ok(),
-        "Navigation with wait_until=DOMContentLoaded should succeed"
-    );
+        tracing::info!("✓ wait_until=DomContentLoaded works");
 
-    tracing::info!("✓ wait_until=DomContentLoaded works");
+        // Test 3: wait_until NetworkIdle
+        let options = GotoOptions::new().wait_until(WaitUntil::NetworkIdle);
+        let result = page
+            .goto(&format!("{}/locators.html", server.url()), Some(options))
+            .await;
 
-    // Test 3: wait_until NetworkIdle
-    let options = GotoOptions::new().wait_until(WaitUntil::NetworkIdle);
-    let result = page
-        .goto(&format!("{}/locators.html", server.url()), Some(options))
-        .await;
+        assert!(
+            result.is_ok(),
+            "Navigation with wait_until=NetworkIdle should succeed"
+        );
 
-    assert!(
-        result.is_ok(),
-        "Navigation with wait_until=NetworkIdle should succeed"
-    );
+        tracing::info!("✓ wait_until=NetworkIdle works");
 
-    tracing::info!("✓ wait_until=NetworkIdle works");
+        // Test 4: wait_for_load_state with Load
+        page.wait_for_load_state(Some(WaitUntil::Load))
+            .await
+            .expect("wait_for_load_state(Load) should succeed");
+        tracing::info!("✓ wait_for_load_state(Load) works");
 
-    // Test 4: wait_for_load_state with Load
-    page.wait_for_load_state(Some(WaitUntil::Load))
-        .await
-        .expect("wait_for_load_state(Load) should succeed");
-    tracing::info!("✓ wait_for_load_state(Load) works");
+        // Test 5: wait_for_load_state with DomContentLoaded
+        page.wait_for_load_state(Some(WaitUntil::DomContentLoaded))
+            .await
+            .expect("wait_for_load_state(DomContentLoaded) should succeed");
+        tracing::info!("✓ wait_for_load_state(DomContentLoaded) works");
 
-    // Test 5: wait_for_load_state with DomContentLoaded
-    page.wait_for_load_state(Some(WaitUntil::DomContentLoaded))
-        .await
-        .expect("wait_for_load_state(DomContentLoaded) should succeed");
-    tracing::info!("✓ wait_for_load_state(DomContentLoaded) works");
+        // Test 6: wait_for_load_state with None (defaults to "load")
+        page.wait_for_load_state(None)
+            .await
+            .expect("wait_for_load_state(None) should succeed");
+        tracing::info!("✓ wait_for_load_state(None) works");
 
-    // Test 6: wait_for_load_state with None (defaults to "load")
-    page.wait_for_load_state(None)
-        .await
-        .expect("wait_for_load_state(None) should succeed");
-    tracing::info!("✓ wait_for_load_state(None) works");
+        // Test 7: wait_for_url with exact match (already at the URL)
+        let current_url = format!("{}/locators.html", server.url());
+        page.wait_for_url(&current_url, None)
+            .await
+            .expect("wait_for_url should succeed for current URL");
+        tracing::info!("✓ wait_for_url(exact) works");
 
-    // Test 7: wait_for_url with exact match (already at the URL)
-    let current_url = format!("{}/locators.html", server.url());
-    page.wait_for_url(&current_url, None)
-        .await
-        .expect("wait_for_url should succeed for current URL");
-    tracing::info!("✓ wait_for_url(exact) works");
+        // Test 8: wait_for_url with glob pattern
+        page.wait_for_url(&format!("{}/**", server.url()), None)
+            .await
+            .expect("wait_for_url with glob should succeed");
+        tracing::info!("✓ wait_for_url(glob) works");
 
-    // Test 8: wait_for_url with glob pattern
-    page.wait_for_url(&format!("{}/**", server.url()), None)
-        .await
-        .expect("wait_for_url with glob should succeed");
-    tracing::info!("✓ wait_for_url(glob) works");
+        // Test 9: wait_for_url timeout for non-matching URL
+        let options = GotoOptions::new().timeout(Duration::from_millis(100));
+        let result = page
+            .wait_for_url("http://never-matches.example.com/", Some(options))
+            .await;
+        assert!(
+            result.is_err(),
+            "Expected timeout error for non-matching URL"
+        );
+        tracing::info!("✓ wait_for_url timeout works");
 
-    // Test 9: wait_for_url timeout for non-matching URL
-    let options = GotoOptions::new().timeout(Duration::from_millis(100));
-    let result = page
-        .wait_for_url("http://never-matches.example.com/", Some(options))
-        .await;
-    assert!(
-        result.is_err(),
-        "Expected timeout error for non-matching URL"
-    );
-    tracing::info!("✓ wait_for_url timeout works");
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 // ============================================================================
@@ -467,69 +468,69 @@ async fn url_includes_hash_after_anchor_click() {
     let server = TestServer::start().await;
     let base_url = server.url();
 
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Navigate to test page with anchors
+        let url = format!("{}/anchors.html", base_url);
+        page.goto(&url, None).await.expect("Failed to navigate");
 
-    // Navigate to test page with anchors
-    let url = format!("{}/anchors.html", base_url);
-    page.goto(&url, None).await.expect("Failed to navigate");
+        // Verify initial URL (without hash)
+        assert_eq!(page.url(), url);
+        tracing::info!("Initial URL: {}", page.url());
 
-    // Verify initial URL (without hash)
-    assert_eq!(page.url(), url);
-    tracing::info!("Initial URL: {}", page.url());
+        // Click anchor link to navigate to #section1
+        let anchor = page.locator("#link-to-section1");
+        let nav_waiter = page
+            .expect_event("framenavigated", Some(5000.0))
+            .await
+            .expect("Failed to create framenavigated waiter");
+        anchor.click(None).await.expect("Failed to click anchor");
+        nav_waiter
+            .wait()
+            .await
+            .expect("framenavigated did not fire after anchor click");
 
-    // Click anchor link to navigate to #section1
-    let anchor = page.locator("#link-to-section1");
-    let nav_waiter = page
-        .expect_event("framenavigated", Some(5000.0))
-        .await
-        .expect("Failed to create framenavigated waiter");
-    anchor.click(None).await.expect("Failed to click anchor");
-    nav_waiter
-        .wait()
-        .await
-        .expect("framenavigated did not fire after anchor click");
+        // Verify URL now includes the hash
+        let expected_url = format!("{}#section1", url);
+        let actual_url = page.url();
+        tracing::info!("URL after anchor click: {}", actual_url);
 
-    // Verify URL now includes the hash
-    let expected_url = format!("{}#section1", url);
-    let actual_url = page.url();
-    tracing::info!("URL after anchor click: {}", actual_url);
+        assert_eq!(
+            actual_url, expected_url,
+            "Expected URL '{}' but got '{}'",
+            expected_url, actual_url
+        );
 
-    assert_eq!(
-        actual_url, expected_url,
-        "Expected URL '{}' but got '{}'",
-        expected_url, actual_url
-    );
+        // Click another anchor to navigate to #section2
+        let anchor2 = page.locator("#link-to-section2");
+        let nav_waiter2 = page
+            .expect_event("framenavigated", Some(5000.0))
+            .await
+            .expect("Failed to create framenavigated waiter");
+        anchor2
+            .click(None)
+            .await
+            .expect("Failed to click second anchor");
+        nav_waiter2
+            .wait()
+            .await
+            .expect("framenavigated did not fire after second anchor click");
 
-    // Click another anchor to navigate to #section2
-    let anchor2 = page.locator("#link-to-section2");
-    let nav_waiter2 = page
-        .expect_event("framenavigated", Some(5000.0))
-        .await
-        .expect("Failed to create framenavigated waiter");
-    anchor2
-        .click(None)
-        .await
-        .expect("Failed to click second anchor");
-    nav_waiter2
-        .wait()
-        .await
-        .expect("framenavigated did not fire after second anchor click");
+        // Verify URL updated to new hash
+        let expected_url2 = format!("{}#section2", url);
+        let actual_url2 = page.url();
+        tracing::info!("URL after second anchor click: {}", actual_url2);
 
-    // Verify URL updated to new hash
-    let expected_url2 = format!("{}#section2", url);
-    let actual_url2 = page.url();
-    tracing::info!("URL after second anchor click: {}", actual_url2);
+        assert_eq!(
+            actual_url2, expected_url2,
+            "Expected URL '{}' but got '{}'",
+            expected_url2, actual_url2
+        );
 
-    assert_eq!(
-        actual_url2, expected_url2,
-        "Expected URL '{}' but got '{}'",
-        expected_url2, actual_url2
-    );
-
-    // Cleanup
-    page.close().await.expect("Failed to close page");
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        // Cleanup
+        page.close().await.expect("Failed to close page");
+        server.shutdown();
+    })
+    .await;
 }
 
 /// Test that page.url() reflects JavaScript location.hash changes
@@ -538,43 +539,43 @@ async fn url_includes_hash_after_js_navigation() {
     let server = TestServer::start().await;
     let base_url = server.url();
 
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Navigate to test page
+        let url = format!("{}/anchors.html", base_url);
+        page.goto(&url, None).await.expect("Failed to navigate");
 
-    // Navigate to test page
-    let url = format!("{}/anchors.html", base_url);
-    page.goto(&url, None).await.expect("Failed to navigate");
+        // Verify initial URL (without hash)
+        assert_eq!(page.url(), url);
 
-    // Verify initial URL (without hash)
-    assert_eq!(page.url(), url);
+        // Use JavaScript to change the hash
+        let nav_waiter = page
+            .expect_event("framenavigated", Some(5000.0))
+            .await
+            .expect("Failed to create framenavigated waiter");
+        page.evaluate_expression("window.location.hash = '#js-section'")
+            .await
+            .expect("Failed to execute JavaScript");
+        nav_waiter
+            .wait()
+            .await
+            .expect("framenavigated did not fire after JS hash change");
 
-    // Use JavaScript to change the hash
-    let nav_waiter = page
-        .expect_event("framenavigated", Some(5000.0))
-        .await
-        .expect("Failed to create framenavigated waiter");
-    page.evaluate_expression("window.location.hash = '#js-section'")
-        .await
-        .expect("Failed to execute JavaScript");
-    nav_waiter
-        .wait()
-        .await
-        .expect("framenavigated did not fire after JS hash change");
+        // Verify URL includes the hash set via JavaScript
+        let expected_url = format!("{}#js-section", url);
+        let actual_url = page.url();
+        tracing::info!("URL after JS hash change: {}", actual_url);
 
-    // Verify URL includes the hash set via JavaScript
-    let expected_url = format!("{}#js-section", url);
-    let actual_url = page.url();
-    tracing::info!("URL after JS hash change: {}", actual_url);
+        assert_eq!(
+            actual_url, expected_url,
+            "Expected URL '{}' but got '{}'",
+            expected_url, actual_url
+        );
 
-    assert_eq!(
-        actual_url, expected_url,
-        "Expected URL '{}' but got '{}'",
-        expected_url, actual_url
-    );
-
-    // Cleanup
-    page.close().await.expect("Failed to close page");
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        // Cleanup
+        page.close().await.expect("Failed to close page");
+        server.shutdown();
+    })
+    .await;
 }
 
 /// Test cross-browser: Hash navigation works on Chromium, Firefox, and WebKit
@@ -646,27 +647,27 @@ async fn url_hash_cross_browser() {
 
 #[tokio::test]
 async fn page_go_back_no_history() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // go_back on fresh page should return None
+        let result = page.go_back(None).await.expect("go_back should not error");
+        assert!(result.is_none(), "Expected None when no history to go back");
+        tracing::info!("✓ go_back() returns None on fresh page");
 
-    // go_back on fresh page should return None
-    let result = page.go_back(None).await.expect("go_back should not error");
-    assert!(result.is_none(), "Expected None when no history to go back");
-    tracing::info!("✓ go_back() returns None on fresh page");
+        // go_forward on fresh page should return None
+        let result = page
+            .go_forward(None)
+            .await
+            .expect("go_forward should not error");
+        assert!(
+            result.is_none(),
+            "Expected None when no history to go forward"
+        );
+        tracing::info!("✓ go_forward() returns None on fresh page");
 
-    // go_forward on fresh page should return None
-    let result = page
-        .go_forward(None)
-        .await
-        .expect("go_forward should not error");
-    assert!(
-        result.is_none(),
-        "Expected None when no history to go forward"
-    );
-    tracing::info!("✓ go_forward() returns None on fresh page");
-
-    // Cleanup
-    page.close().await.expect("Failed to close page");
-    browser.close().await.expect("Failed to close browser");
+        // Cleanup
+        page.close().await.expect("Failed to close page");
+    })
+    .await;
 }
 
 /// Test that workaround using evaluate_value still works
@@ -675,45 +676,45 @@ async fn url_workaround_with_evaluate() {
     let server = TestServer::start().await;
     let base_url = server.url();
 
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Navigate to test page
+        let url = format!("{}/anchors.html", base_url);
+        page.goto(&url, None).await.expect("Failed to navigate");
 
-    // Navigate to test page
-    let url = format!("{}/anchors.html", base_url);
-    page.goto(&url, None).await.expect("Failed to navigate");
+        // Click anchor link
+        let anchor = page.locator("#link-to-section1");
+        let nav_waiter = page
+            .expect_event("framenavigated", Some(5000.0))
+            .await
+            .expect("Failed to create framenavigated waiter");
+        anchor.click(None).await.expect("Failed to click anchor");
+        nav_waiter
+            .wait()
+            .await
+            .expect("framenavigated did not fire after anchor click");
 
-    // Click anchor link
-    let anchor = page.locator("#link-to-section1");
-    let nav_waiter = page
-        .expect_event("framenavigated", Some(5000.0))
-        .await
-        .expect("Failed to create framenavigated waiter");
-    anchor.click(None).await.expect("Failed to click anchor");
-    nav_waiter
-        .wait()
-        .await
-        .expect("framenavigated did not fire after anchor click");
+        // Workaround: Use evaluate_value to get current URL
+        let url_via_evaluate = page
+            .evaluate_value("window.location.href")
+            .await
+            .expect("Failed to evaluate window.location.href");
 
-    // Workaround: Use evaluate_value to get current URL
-    let url_via_evaluate = page
-        .evaluate_value("window.location.href")
-        .await
-        .expect("Failed to evaluate window.location.href");
+        let expected_url = format!("{}#section1", url);
 
-    let expected_url = format!("{}#section1", url);
+        // The workaround should always work
+        assert_eq!(
+            url_via_evaluate, expected_url,
+            "Workaround failed: expected '{}' but got '{}'",
+            expected_url, url_via_evaluate
+        );
 
-    // The workaround should always work
-    assert_eq!(
-        url_via_evaluate, expected_url,
-        "Workaround failed: expected '{}' but got '{}'",
-        expected_url, url_via_evaluate
-    );
+        tracing::info!("✓ Workaround using evaluate_value works");
 
-    tracing::info!("✓ Workaround using evaluate_value works");
-
-    // Cleanup
-    page.close().await.expect("Failed to close page");
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        // Cleanup
+        page.close().await.expect("Failed to close page");
+        server.shutdown();
+    })
+    .await;
 }
 
 fn five_seconds() -> GotoOptions {
@@ -853,265 +854,275 @@ async fn child_frame(page: &Page) -> Frame {
 
 #[tokio::test]
 async fn wait_for_url_waits_for_the_load_event_by_default() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    route_stalled_page(&page, STYLED, "slow.css", BRIEF).await;
+    crate::common::with_page(async |page| {
+        route_stalled_page(page, STYLED, "slow.css", BRIEF).await;
 
-    goto_committed(&page).await;
-    page.wait_for_url(STALLED_PAGE, five_seconds())
-        .await
-        .unwrap();
+        goto_committed(page).await;
+        page.wait_for_url(STALLED_PAGE, five_seconds())
+            .await
+            .unwrap();
 
-    assert_eq!(ready_state(&page).await, "complete");
-    browser.close().await.unwrap();
+        assert_eq!(ready_state(page).await, "complete");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn wait_for_url_waits_for_the_load_state_it_is_given() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    route_stalled_page(&page, STYLED, "slow.css", FOREVER).await;
+    crate::common::with_page(async |page| {
+        route_stalled_page(page, STYLED, "slow.css", FOREVER).await;
 
-    goto_committed(&page).await;
-    page.wait_for_url(
-        STALLED_PAGE,
-        five_seconds().wait_until(WaitUntil::DomContentLoaded),
-    )
-    .await
-    .unwrap();
+        goto_committed(page).await;
+        page.wait_for_url(
+            STALLED_PAGE,
+            five_seconds().wait_until(WaitUntil::DomContentLoaded),
+        )
+        .await
+        .unwrap();
 
-    assert_eq!(ready_state(&page).await, "interactive");
-    browser.close().await.unwrap();
+        assert_eq!(ready_state(page).await, "interactive");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn wait_for_url_times_out_on_the_default_navigation_timeout() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_default_navigation_timeout(500.0).await;
+    crate::common::with_page(async |page| {
+        page.set_default_navigation_timeout(500.0).await;
 
-    let outcome = within_ten_seconds(
-        "gives up on the navigation timeout, not the 30 s default",
-        page.wait_for_url("**/never.html", None),
-    )
+        let outcome = within_ten_seconds(
+            "gives up on the navigation timeout, not the 30 s default",
+            page.wait_for_url("**/never.html", None),
+        )
+        .await;
+        let message = timeout_message(outcome);
+        assert!(message.contains("500ms"), "names the timeout: {message}");
+    })
     .await;
-    let message = timeout_message(outcome);
-    assert!(message.contains("500ms"), "names the timeout: {message}");
-
-    browser.close().await.unwrap();
 }
 
 #[tokio::test]
 async fn wait_for_url_times_out_while_the_page_is_still_loading() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    route_stalled_page(&page, STYLED, "slow.css", FOREVER).await;
-    page.set_default_navigation_timeout(500.0).await;
+    crate::common::with_page(async |page| {
+        route_stalled_page(page, STYLED, "slow.css", FOREVER).await;
+        page.set_default_navigation_timeout(500.0).await;
 
-    goto_committed(&page).await;
-    let outcome = within_ten_seconds(
-        "the load wait shares the navigation timeout",
-        page.wait_for_url(STALLED_PAGE, None),
-    )
+        goto_committed(page).await;
+        let outcome = within_ten_seconds(
+            "the load wait shares the navigation timeout",
+            page.wait_for_url(STALLED_PAGE, None),
+        )
+        .await;
+        let message = timeout_message(outcome);
+        assert!(
+            message.contains("wait_for_url")
+                && message.contains(STALLED_PAGE)
+                && message.contains("500ms"),
+            "names the call, its URL, and the timeout it was given: {message}"
+        );
+    })
     .await;
-    let message = timeout_message(outcome);
-    assert!(
-        message.contains("wait_for_url")
-            && message.contains(STALLED_PAGE)
-            && message.contains("500ms"),
-        "names the call, its URL, and the timeout it was given: {message}"
-    );
-
-    browser.close().await.unwrap();
 }
 
 #[tokio::test]
 async fn wait_for_url_with_a_zero_navigation_timeout_waits_without_a_deadline() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    route_stalled_page(&page, STYLED, "slow.css", BRIEF).await;
-    page.set_default_navigation_timeout(0.0).await;
+    crate::common::with_page(async |page| {
+        route_stalled_page(page, STYLED, "slow.css", BRIEF).await;
+        page.set_default_navigation_timeout(0.0).await;
 
-    goto_committed(&page).await;
-    within_ten_seconds(
-        "the page loads once its stylesheet arrives",
-        page.wait_for_url(STALLED_PAGE, None),
-    )
-    .await
-    .unwrap();
+        goto_committed(page).await;
+        within_ten_seconds(
+            "the page loads once its stylesheet arrives",
+            page.wait_for_url(STALLED_PAGE, None),
+        )
+        .await
+        .unwrap();
 
-    assert_eq!(ready_state(&page).await, "complete");
-    browser.close().await.unwrap();
+        assert_eq!(ready_state(page).await, "complete");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn wait_for_url_ends_when_the_page_closes() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_default_navigation_timeout(0.0).await;
+    crate::common::with_page(async |page| {
+        page.set_default_navigation_timeout(0.0).await;
 
-    let waiting = tokio::spawn({
-        let page = page.clone();
-        async move { page.wait_for_url("**/never.html", None).await }
-    });
-    page.close().await.unwrap();
+        let waiting = tokio::spawn({
+            let page = page.clone();
+            async move { page.wait_for_url("**/never.html", None).await }
+        });
+        page.close().await.unwrap();
 
-    assert_ends_target_closed("a closed page ends the wait", waiting).await;
-    browser.close().await.unwrap();
+        assert_ends_target_closed("a closed page ends the wait", waiting).await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn wait_for_load_state_returns_at_once_for_a_page_that_has_loaded() {
-    let (_pw, browser, page) = crate::common::setup().await;
-
-    tokio::time::timeout(Duration::from_secs(2), page.wait_for_load_state(None))
-        .await
-        .expect("a new page has already loaded")
-        .unwrap();
-
-    browser.close().await.unwrap();
+    crate::common::with_page(async |page| {
+        tokio::time::timeout(Duration::from_secs(2), page.wait_for_load_state(None))
+            .await
+            .expect("a new page has already loaded")
+            .unwrap();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn wait_for_load_state_waits_for_the_network_to_go_idle() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let html = r#"<script>
+    crate::common::with_page(async |page| {
+        let html = r#"<script>
         addEventListener("load", () => fetch("/slow.json").then(() => window.fetched = true));
     </script>"#;
-    route_stalled_page(&page, html, "slow.json", BRIEF).await;
+        route_stalled_page(page, html, "slow.json", BRIEF).await;
 
-    page.goto(STALLED_PAGE, None).await.unwrap();
-    within_ten_seconds(
-        "the network goes idle once the fetch answers",
-        page.wait_for_load_state(Some(WaitUntil::NetworkIdle)),
-    )
-    .await
-    .unwrap();
-
-    let fetched = page
-        .evaluate_value("window.fetched === true")
+        page.goto(STALLED_PAGE, None).await.unwrap();
+        within_ten_seconds(
+            "the network goes idle once the fetch answers",
+            page.wait_for_load_state(Some(WaitUntil::NetworkIdle)),
+        )
         .await
         .unwrap();
-    assert_eq!(fetched, "true");
-    browser.close().await.unwrap();
+
+        let fetched = page
+            .evaluate_value("window.fetched === true")
+            .await
+            .unwrap();
+        assert_eq!(fetched, "true");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn wait_for_load_state_commit_returns_before_the_document_is_parsed() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let html = r#"<script src="/slow.js"></script><p>parsed</p>"#;
-    route_stalled_page(&page, html, "slow.js", FOREVER).await;
+    crate::common::with_page(async |page| {
+        let html = r#"<script src="/slow.js"></script><p>parsed</p>"#;
+        route_stalled_page(page, html, "slow.js", FOREVER).await;
 
-    goto_committed(&page).await;
-    within_ten_seconds(
-        "a committed page has reached commit",
-        page.wait_for_load_state(Some(WaitUntil::Commit)),
-    )
-    .await
-    .unwrap();
+        goto_committed(page).await;
+        within_ten_seconds(
+            "a committed page has reached commit",
+            page.wait_for_load_state(Some(WaitUntil::Commit)),
+        )
+        .await
+        .unwrap();
 
-    assert_eq!(ready_state(&page).await, "loading");
-    browser.close().await.unwrap();
+        assert_eq!(ready_state(page).await, "loading");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn wait_for_load_state_times_out_on_the_default_navigation_timeout() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    route_stalled_page(&page, STYLED, "slow.css", FOREVER).await;
-    page.set_default_navigation_timeout(500.0).await;
+    crate::common::with_page(async |page| {
+        route_stalled_page(page, STYLED, "slow.css", FOREVER).await;
+        page.set_default_navigation_timeout(500.0).await;
 
-    goto_committed(&page).await;
-    let outcome = within_ten_seconds(
-        "gives up on the navigation timeout, not the 30 s default",
-        page.wait_for_load_state(None),
-    )
+        goto_committed(page).await;
+        let outcome = within_ten_seconds(
+            "gives up on the navigation timeout, not the 30 s default",
+            page.wait_for_load_state(None),
+        )
+        .await;
+        let message = timeout_message(outcome);
+        assert!(message.contains("500ms"), "names the timeout: {message}");
+    })
     .await;
-    let message = timeout_message(outcome);
-    assert!(message.contains("500ms"), "names the timeout: {message}");
-
-    browser.close().await.unwrap();
 }
 
 #[tokio::test]
 async fn wait_for_load_state_ends_when_the_page_closes() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    route_stalled_page(&page, STYLED, "slow.css", FOREVER).await;
-    page.set_default_navigation_timeout(0.0).await;
+    crate::common::with_page(async |page| {
+        route_stalled_page(page, STYLED, "slow.css", FOREVER).await;
+        page.set_default_navigation_timeout(0.0).await;
 
-    goto_committed(&page).await;
-    let waiting = tokio::spawn({
-        let page = page.clone();
-        async move { page.wait_for_load_state(None).await }
-    });
-    page.close().await.unwrap();
+        goto_committed(page).await;
+        let waiting = tokio::spawn({
+            let page = page.clone();
+            async move { page.wait_for_load_state(None).await }
+        });
+        page.close().await.unwrap();
 
-    assert_ends_target_closed("a closed page ends the wait", waiting).await;
-    browser.close().await.unwrap();
+        assert_ends_target_closed("a closed page ends the wait", waiting).await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn wait_for_load_state_ends_when_the_frame_is_detached() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_default_navigation_timeout(0.0).await;
-    let child = stalled_iframe(&page).await;
+    crate::common::with_page(async |page| {
+        page.set_default_navigation_timeout(0.0).await;
+        let child = stalled_iframe(page).await;
 
-    let waiting = tokio::spawn(async move { child.wait_for_load_state(None).await });
-    page.evaluate_expression("document.querySelector('iframe').remove()")
-        .await
-        .unwrap();
+        let waiting = tokio::spawn(async move { child.wait_for_load_state(None).await });
+        page.evaluate_expression("document.querySelector('iframe').remove()")
+            .await
+            .unwrap();
 
-    assert_ends_target_closed("a detached frame ends the wait", waiting).await;
-    browser.close().await.unwrap();
+        assert_ends_target_closed("a detached frame ends the wait", waiting).await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn a_removed_iframe_is_detached() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let child = stalled_iframe(&page).await;
+    crate::common::with_page(async |page| {
+        let child = stalled_iframe(page).await;
 
-    page.evaluate_expression("document.querySelector('iframe').remove()")
-        .await
-        .unwrap();
+        page.evaluate_expression("document.querySelector('iframe').remove()")
+            .await
+            .unwrap();
 
-    let detached = crate::common::poll_until(Duration::from_secs(5), || child.is_detached()).await;
-    assert!(detached, "is_detached holds once the iframe is removed");
-    browser.close().await.unwrap();
+        let detached =
+            crate::common::poll_until(Duration::from_secs(5), || child.is_detached()).await;
+        assert!(detached, "is_detached holds once the iframe is removed");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn wait_for_url_returns_for_a_loaded_frame_at_the_url_after_it_is_detached() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    route_html(&page, "page.html", r#"<iframe src="/child.html"></iframe>"#).await;
-    route_html(&page, "child.html", "<p>child</p>").await;
-    page.goto(STALLED_PAGE, None).await.unwrap();
-    let child = child_frame(&page).await;
-    child.wait_for_load_state(None).await.unwrap();
+    crate::common::with_page(async |page| {
+        route_html(page, "page.html", r#"<iframe src="/child.html"></iframe>"#).await;
+        route_html(page, "child.html", "<p>child</p>").await;
+        page.goto(STALLED_PAGE, None).await.unwrap();
+        let child = child_frame(page).await;
+        child.wait_for_load_state(None).await.unwrap();
 
-    page.evaluate_expression("document.querySelector('iframe').remove()")
-        .await
-        .unwrap();
-    let detached = crate::common::poll_until(Duration::from_secs(5), || child.is_detached()).await;
-    assert!(detached, "the iframe is detached");
+        page.evaluate_expression("document.querySelector('iframe').remove()")
+            .await
+            .unwrap();
+        let detached =
+            crate::common::poll_until(Duration::from_secs(5), || child.is_detached()).await;
+        assert!(detached, "the iframe is detached");
 
-    let outcome = within_ten_seconds(
-        "the wait returns",
-        child.wait_for_url("**/child.html", None),
-    )
+        let outcome = within_ten_seconds(
+            "the wait returns",
+            child.wait_for_url("**/child.html", None),
+        )
+        .await;
+        assert!(outcome.is_ok(), "{outcome:?}");
+    })
     .await;
-    assert!(outcome.is_ok(), "{outcome:?}");
-    browser.close().await.unwrap();
 }
 
 #[tokio::test]
 async fn wait_for_url_refuses_a_malformed_glob_at_once() {
-    let (_pw, browser, page) = crate::common::setup().await;
-
-    let outcome = page
-        .wait_for_url("http://localhost/search?q={", five_seconds())
-        .await;
-    match outcome {
-        Err(playwright_rs::Error::InvalidArgument(message)) => {
-            assert!(
-                message.contains("search?q={"),
-                "names the pattern: {message}"
-            )
+    crate::common::with_page(async |page| {
+        let outcome = page
+            .wait_for_url("http://localhost/search?q={", five_seconds())
+            .await;
+        match outcome {
+            Err(playwright_rs::Error::InvalidArgument(message)) => {
+                assert!(
+                    message.contains("search?q={"),
+                    "names the pattern: {message}"
+                )
+            }
+            other => panic!("expected InvalidArgument, got {other:?}"),
         }
-        other => panic!("expected InvalidArgument, got {other:?}"),
-    }
-
-    browser.close().await.unwrap();
+    })
+    .await;
 }

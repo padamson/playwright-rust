@@ -63,28 +63,28 @@ fn text_input(id: &str, focus_after_ms: Option<u32>) -> String {
 
 #[tokio::test]
 async fn to_be_visible_assertions() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
 
-    page.goto(&format!("{}/button.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
+        page.goto(&format!("{}/button.html", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    // Negation: a missing element is not visible
-    let nonexistent = page.locator("#does-not-exist");
-    expect(nonexistent)
-        .not()
-        .to_be_visible()
-        .await
-        .expect("Nonexistent element should NOT be visible");
+        // Negation: a missing element is not visible
+        let nonexistent = page.locator("#does-not-exist");
+        expect(nonexistent)
+            .not()
+            .to_be_visible()
+            .await
+            .expect("Nonexistent element should NOT be visible");
 
-    // Auto-retry: the assertion waits until the element becomes visible
-    page.goto(&format!("{}/", server.url()), None)
-        .await
-        .expect("Failed to navigate");
+        // Auto-retry: the assertion waits until the element becomes visible
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    page.evaluate_expression(
-        r#"
+        page.evaluate_expression(
+            r#"
         const div = document.createElement('div');
         div.id = 'delayed-element';
         div.textContent = 'I will appear!';
@@ -95,23 +95,24 @@ async fn to_be_visible_assertions() {
             div.style.display = 'block';
         }, 100);
         "#,
-    )
-    .await
-    .expect("Failed to inject script");
-
-    let delayed = page.locator("#delayed-element");
-
-    // The element is display:none until the setTimeout above flips it, so a
-    // successful assertion proves to_be_visible() auto-retried. (No wall-clock
-    // lower bound: the JS timer starts during the inject, so measuring elapsed
-    // from here flakes on loaded CI.)
-    expect(delayed)
-        .to_be_visible()
+        )
         .await
-        .expect("Delayed element should eventually be visible");
+        .expect("Failed to inject script");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        let delayed = page.locator("#delayed-element");
+
+        // The element is display:none until the setTimeout above flips it, so a
+        // successful assertion proves to_be_visible() auto-retried. (No wall-clock
+        // lower bound: the JS timer starts during the inject, so measuring elapsed
+        // from here flakes on loaded CI.)
+        expect(delayed)
+            .to_be_visible()
+            .await
+            .expect("Delayed element should eventually be visible");
+
+        server.shutdown();
+    })
+    .await;
 }
 
 // ============================================================================
@@ -120,49 +121,50 @@ async fn to_be_visible_assertions() {
 
 #[tokio::test]
 async fn to_be_hidden_assertions() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
 
-    page.goto(&format!("{}/button.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
+        page.goto(&format!("{}/button.html", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    // A missing element counts as hidden
-    let nonexistent = page.locator("#does-not-exist");
-    expect(nonexistent)
-        .to_be_hidden()
-        .await
-        .expect("Nonexistent element should be hidden");
+        // A missing element counts as hidden
+        let nonexistent = page.locator("#does-not-exist");
+        expect(nonexistent)
+            .to_be_hidden()
+            .await
+            .expect("Nonexistent element should be hidden");
 
-    expect(page.locator("#btn"))
-        .not()
-        .to_be_hidden()
-        .await
-        .expect("A visible button is not hidden");
+        expect(page.locator("#btn"))
+            .not()
+            .to_be_hidden()
+            .await
+            .expect("A visible button is not hidden");
 
-    // Auto-retry: the assertion waits until the element becomes hidden
-    page.evaluate_expression(
-        r#"
+        // Auto-retry: the assertion waits until the element becomes hidden
+        page.evaluate_expression(
+            r#"
         const btn = document.getElementById('btn');
         setTimeout(() => {
             btn.style.display = 'none';
         }, 100);
         "#,
-    )
-    .await
-    .expect("Failed to inject script");
-
-    let button = page.locator("#btn");
-
-    // Button is visible until the setTimeout hides it; a successful assertion
-    // proves to_be_hidden() auto-retried. No wall-clock bound (flaky on CI).
-    expect(button)
-        .to_be_hidden()
+        )
         .await
-        .expect("Button should eventually be hidden");
+        .expect("Failed to inject script");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        let button = page.locator("#btn");
+
+        // Button is visible until the setTimeout hides it; a successful assertion
+        // proves to_be_hidden() auto-retried. No wall-clock bound (flaky on CI).
+        expect(button)
+            .to_be_hidden()
+            .await
+            .expect("Button should eventually be hidden");
+
+        server.shutdown();
+    })
+    .await;
 }
 
 // ============================================================================
@@ -261,65 +263,69 @@ async fn cross_browser_smoke() {
 
 #[tokio::test]
 async fn to_be_enabled_holds_for_an_enabled_button() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
-    page.goto(&format!("{}/button.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
+        page.goto(&format!("{}/button.html", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    expect(page.locator("#btn"))
-        .to_be_enabled()
-        .await
-        .expect("Button should be enabled");
+        expect(page.locator("#btn"))
+            .to_be_enabled()
+            .await
+            .expect("Button should be enabled");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn to_be_disabled_holds_for_a_disabled_button() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
-    root_page_with(&page, &server, &button("disabled-btn", None)).await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
+        root_page_with(page, &server, &button("disabled-btn", None)).await;
 
-    expect(page.locator("#disabled-btn"))
-        .to_be_disabled()
-        .await
-        .expect("Button should be disabled");
+        expect(page.locator("#disabled-btn"))
+            .to_be_disabled()
+            .await
+            .expect("Button should be disabled");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn not_to_be_enabled_holds_for_a_disabled_button() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
-    root_page_with(&page, &server, &button("disabled-btn", None)).await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
+        root_page_with(page, &server, &button("disabled-btn", None)).await;
 
-    expect(page.locator("#disabled-btn"))
-        .not()
-        .to_be_enabled()
-        .await
-        .expect("Disabled button should NOT be enabled");
+        expect(page.locator("#disabled-btn"))
+            .not()
+            .to_be_enabled()
+            .await
+            .expect("Disabled button should NOT be enabled");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn to_be_enabled_retries_until_the_button_is_enabled() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
-    root_page_with(&page, &server, &button("delayed-btn", Some(100))).await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
+        root_page_with(page, &server, &button("delayed-btn", Some(100))).await;
 
-    expect(page.locator("#delayed-btn"))
-        .to_be_enabled()
-        .await
-        .expect("Button should eventually be enabled");
+        expect(page.locator("#delayed-btn"))
+            .to_be_enabled()
+            .await
+            .expect("Button should eventually be enabled");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 // ============================================================================
@@ -328,52 +334,55 @@ async fn to_be_enabled_retries_until_the_button_is_enabled() {
 
 #[tokio::test]
 async fn to_be_checked_holds_for_a_checked_checkbox() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
-    root_page_with(&page, &server, &checkbox("checked-box", true, None)).await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
+        root_page_with(page, &server, &checkbox("checked-box", true, None)).await;
 
-    expect(page.locator("#checked-box"))
-        .to_be_checked()
-        .await
-        .expect("Checkbox should be checked");
+        expect(page.locator("#checked-box"))
+            .to_be_checked()
+            .await
+            .expect("Checkbox should be checked");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn to_be_unchecked_holds_for_an_unchecked_checkbox() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
-    root_page_with(&page, &server, &checkbox("unchecked-box", false, None)).await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
+        root_page_with(page, &server, &checkbox("unchecked-box", false, None)).await;
 
-    expect(page.locator("#unchecked-box"))
-        .to_be_unchecked()
-        .await
-        .expect("Checkbox should be unchecked");
+        expect(page.locator("#unchecked-box"))
+            .to_be_unchecked()
+            .await
+            .expect("Checkbox should be unchecked");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn to_be_checked_retries_until_the_checkbox_is_checked() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
-    root_page_with(
-        &page,
-        &server,
-        &checkbox("delayed-checkbox", false, Some(100)),
-    )
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
+        root_page_with(
+            page,
+            &server,
+            &checkbox("delayed-checkbox", false, Some(100)),
+        )
+        .await;
+
+        expect(page.locator("#delayed-checkbox"))
+            .to_be_checked()
+            .await
+            .expect("Checkbox should eventually be checked");
+
+        server.shutdown();
+    })
     .await;
-
-    expect(page.locator("#delayed-checkbox"))
-        .to_be_checked()
-        .await
-        .expect("Checkbox should eventually be checked");
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
 }
 
 // ============================================================================
@@ -382,53 +391,54 @@ async fn to_be_checked_retries_until_the_checkbox_is_checked() {
 
 #[tokio::test]
 async fn editable_assertions() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
 
-    page.goto(&format!("{}/", server.url()), None)
-        .await
-        .expect("Failed to navigate");
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    // Test 1: to_be_editable() with normal input
-    page.evaluate_expression(
-        r#"
+        // Test 1: to_be_editable() with normal input
+        page.evaluate_expression(
+            r#"
         const input = document.createElement('input');
         input.type = 'text';
         input.id = 'editable-input';
         document.body.appendChild(input);
         "#,
-    )
-    .await
-    .expect("Failed to inject script");
-
-    let editable_input = page.locator("#editable-input");
-    expect(editable_input)
-        .to_be_editable()
+        )
         .await
-        .expect("Input should be editable");
+        .expect("Failed to inject script");
 
-    // Test 2: .not().to_be_editable() with readonly input
-    page.evaluate_expression(
-        r#"
+        let editable_input = page.locator("#editable-input");
+        expect(editable_input)
+            .to_be_editable()
+            .await
+            .expect("Input should be editable");
+
+        // Test 2: .not().to_be_editable() with readonly input
+        page.evaluate_expression(
+            r#"
         const input = document.createElement('input');
         input.type = 'text';
         input.id = 'readonly-input';
         input.readOnly = true;
         document.body.appendChild(input);
         "#,
-    )
-    .await
-    .expect("Failed to inject script");
-
-    let readonly_input = page.locator("#readonly-input");
-    expect(readonly_input)
-        .not()
-        .to_be_editable()
+        )
         .await
-        .expect("Readonly input should NOT be editable");
+        .expect("Failed to inject script");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        let readonly_input = page.locator("#readonly-input");
+        expect(readonly_input)
+            .not()
+            .to_be_editable()
+            .await
+            .expect("Readonly input should NOT be editable");
+
+        server.shutdown();
+    })
+    .await;
 }
 
 // ============================================================================
@@ -437,85 +447,89 @@ async fn editable_assertions() {
 
 #[tokio::test]
 async fn to_be_focused_holds_for_the_focused_input() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
-    root_page_with(&page, &server, &text_input("focused-input", Some(0))).await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
+        root_page_with(page, &server, &text_input("focused-input", Some(0))).await;
 
-    expect(page.locator("#focused-input"))
-        .to_be_focused()
-        .await
-        .expect("Input should be focused");
+        expect(page.locator("#focused-input"))
+            .to_be_focused()
+            .await
+            .expect("Input should be focused");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn not_to_be_focused_holds_for_an_unfocused_input() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
-    root_page_with(&page, &server, &text_input("unfocused-input", None)).await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
+        root_page_with(page, &server, &text_input("unfocused-input", None)).await;
 
-    expect(page.locator("#unfocused-input"))
-        .not()
-        .to_be_focused()
-        .await
-        .expect("Input should NOT be focused");
+        expect(page.locator("#unfocused-input"))
+            .not()
+            .to_be_focused()
+            .await
+            .expect("Input should NOT be focused");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn to_be_focused_retries_until_the_input_is_focused() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
-    root_page_with(
-        &page,
-        &server,
-        &text_input("delayed-focused-input", Some(100)),
-    )
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
+        root_page_with(
+            page,
+            &server,
+            &text_input("delayed-focused-input", Some(100)),
+        )
+        .await;
+
+        expect(page.locator("#delayed-focused-input"))
+            .to_be_focused()
+            .await
+            .expect("Input should eventually be focused");
+
+        server.shutdown();
+    })
     .await;
-
-    expect(page.locator("#delayed-focused-input"))
-        .to_be_focused()
-        .await
-        .expect("Input should eventually be focused");
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
 }
 
 #[tokio::test]
 async fn to_be_focused_times_out_when_never_focused() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
-    root_page_with(&page, &server, &text_input("never-focused-input", None)).await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
+        root_page_with(page, &server, &text_input("never-focused-input", None)).await;
 
-    let result = expect(page.locator("#never-focused-input"))
-        .with_timeout(std::time::Duration::from_millis(500))
-        .to_be_focused()
-        .await;
+        let result = expect(page.locator("#never-focused-input"))
+            .with_timeout(std::time::Duration::from_millis(500))
+            .to_be_focused()
+            .await;
 
-    assert!(
-        matches!(result, Err(playwright_rs::Error::AssertionTimeout(_))),
-        "An unfocused input should time out as an assertion, got: {result:?}"
-    );
+        assert!(
+            matches!(result, Err(playwright_rs::Error::AssertionTimeout(_))),
+            "An unfocused input should time out as an assertion, got: {result:?}"
+        );
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn to_be_focused_is_strict_when_several_elements_match() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
     let server = TestServer::start().await;
     let two_inputs = format!(
         "{{ {} }} {{ {} }}",
         text_input("first-input", Some(0)),
         text_input("second-input", None)
     );
-    root_page_with(&page, &server, &two_inputs).await;
+    root_page_with(page, &server, &two_inputs).await;
 
     let result = expect(page.locator("input"))
         .with_timeout(std::time::Duration::from_millis(500))
@@ -527,8 +541,9 @@ async fn to_be_focused_is_strict_when_several_elements_match() {
         "Two matching inputs should be a strict mode violation, got: {result:?}"
     );
 
-    browser.close().await.expect("Failed to close browser");
     server.shutdown();
+    })
+    .await;
 }
 
 // ============================================================================
@@ -598,47 +613,47 @@ async fn state_assertions_cross_browser_smoke() {
 
 #[tokio::test]
 async fn to_have_text_assertions() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
 
-    page.goto(&format!("{}/text.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
+        page.goto(&format!("{}/text.html", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    // Test 1: Exact text match
-    let heading = page.locator("h1");
-    expect(heading.clone())
-        .to_have_text("Welcome to Playwright")
-        .await
-        .expect("Heading should have exact text");
+        // Test 1: Exact text match
+        let heading = page.locator("h1");
+        expect(heading.clone())
+            .to_have_text("Welcome to Playwright")
+            .await
+            .expect("Heading should have exact text");
 
-    // Test 2: Text with whitespace trimming
-    let paragraph = page.locator("#whitespace");
-    expect(paragraph)
-        .to_have_text("Text with whitespace")
-        .await
-        .expect("Should match trimmed text");
+        // Test 2: Text with whitespace trimming
+        let paragraph = page.locator("#whitespace");
+        expect(paragraph)
+            .to_have_text("Text with whitespace")
+            .await
+            .expect("Should match trimmed text");
 
-    // Test 3: Wrong text should timeout (failure case)
-    let result = expect(heading.clone())
-        .with_timeout(std::time::Duration::from_millis(500))
-        .to_have_text("Wrong Text")
-        .await;
-    assert!(result.is_err(), "Should fail for wrong text");
+        // Test 3: Wrong text should timeout (failure case)
+        let result = expect(heading.clone())
+            .with_timeout(std::time::Duration::from_millis(500))
+            .to_have_text("Wrong Text")
+            .await;
+        assert!(result.is_err(), "Should fail for wrong text");
 
-    // Test 4: Regex pattern should match
-    expect(heading.clone())
-        .to_have_text_regex(r"Welcome to .*")
-        .await
-        .expect("Should match regex pattern");
+        // Test 4: Regex pattern should match
+        expect(heading.clone())
+            .to_have_text_regex(r"Welcome to .*")
+            .await
+            .expect("Should match regex pattern");
 
-    // Test 5: Auto-retry behavior (delayed text change)
-    page.goto(&format!("{}/", server.url()), None)
-        .await
-        .expect("Failed to navigate");
+        // Test 5: Auto-retry behavior (delayed text change)
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    page.evaluate_expression(
-        r#"
+        page.evaluate_expression(
+            r#"
         const div = document.createElement('div');
         div.id = 'changing-text';
         div.textContent = 'Initial text';
@@ -648,119 +663,125 @@ async fn to_have_text_assertions() {
             div.textContent = 'Changed text';
         }, 100);
         "#,
-    )
-    .await
-    .expect("Failed to inject script");
-
-    let div = page.locator("#changing-text");
-
-    // Text changes via setTimeout; a successful assertion proves to_have_text()
-    // auto-retried. No wall-clock bound (flaky on CI).
-    expect(div)
-        .to_have_text("Changed text")
+        )
         .await
-        .expect("Should eventually have changed text");
+        .expect("Failed to inject script");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        let div = page.locator("#changing-text");
+
+        // Text changes via setTimeout; a successful assertion proves to_have_text()
+        // auto-retried. No wall-clock bound (flaky on CI).
+        expect(div)
+            .to_have_text("Changed text")
+            .await
+            .expect("Should eventually have changed text");
+
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn text_content_keeps_hidden_text_and_inner_text_leaves_it_out() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_content(
-        r#"<div id="t">shown<span style="display:none"> hidden</span></div>"#,
-        None,
-    )
-    .await
-    .expect("set_content");
-    let text = page.locator("#t");
+    crate::common::with_page(async |page| {
+        page.set_content(
+            r#"<div id="t">shown<span style="display:none"> hidden</span></div>"#,
+            None,
+        )
+        .await
+        .expect("set_content");
+        let text = page.locator("#t");
 
-    let text_content = expect(text.clone()).to_have_text("shown hidden").await;
-    let inner_text = expect(text)
-        .use_inner_text(true)
-        .to_have_text("shown")
-        .await;
+        let text_content = expect(text.clone()).to_have_text("shown hidden").await;
+        let inner_text = expect(text)
+            .use_inner_text(true)
+            .to_have_text("shown")
+            .await;
 
-    browser.close().await.expect("Failed to close browser");
-    text_content.expect("textContent");
-    inner_text.expect("innerText");
+        text_content.expect("textContent");
+        inner_text.expect("innerText");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn line_breaks_in_inner_text_match_a_one_line_expectation() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_content(
-        r#"<div id="steps">Scan<br>→<br>Group<br>→<br>Name</div>"#,
-        None,
-    )
-    .await
-    .expect("set_content");
-    let steps = page.locator("#steps");
+    crate::common::with_page(async |page| {
+        page.set_content(
+            r#"<div id="steps">Scan<br>→<br>Group<br>→<br>Name</div>"#,
+            None,
+        )
+        .await
+        .expect("set_content");
+        let steps = page.locator("#steps");
 
-    let have = expect(steps.clone())
-        .use_inner_text(true)
-        .to_have_text("Scan → Group → Name")
-        .await;
-    let contain = expect(steps)
-        .use_inner_text(true)
-        .to_contain_text("Group   →\nName")
-        .await;
+        let have = expect(steps.clone())
+            .use_inner_text(true)
+            .to_have_text("Scan → Group → Name")
+            .await;
+        let contain = expect(steps)
+            .use_inner_text(true)
+            .to_contain_text("Group   →\nName")
+            .await;
 
-    browser.close().await.expect("Failed to close browser");
-    have.expect("to_have_text");
-    contain.expect("to_contain_text");
+        have.expect("to_have_text");
+        contain.expect("to_contain_text");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn a_br_adds_nothing_to_text_content() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_content(r#"<div id="steps">Scan<br>→<br>Group</div>"#, None)
-        .await
-        .expect("set_content");
+    crate::common::with_page(async |page| {
+        page.set_content(r#"<div id="steps">Scan<br>→<br>Group</div>"#, None)
+            .await
+            .expect("set_content");
 
-    let outcome = expect(page.locator("#steps"))
-        .to_have_text("Scan→Group")
-        .await;
+        let outcome = expect(page.locator("#steps"))
+            .to_have_text("Scan→Group")
+            .await;
 
-    browser.close().await.expect("Failed to close browser");
-    outcome.expect("textContent joins the words");
+        outcome.expect("textContent joins the words");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn a_text_pattern_sees_the_text_unnormalized() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_content(r#"<pre id="spaced">Hello    world</pre>"#, None)
-        .await
-        .expect("set_content");
-    let spaced = page.locator("#spaced");
+    crate::common::with_page(async |page| {
+        page.set_content(r#"<pre id="spaced">Hello    world</pre>"#, None)
+            .await
+            .expect("set_content");
+        let spaced = page.locator("#spaced");
 
-    let collapsed = expect(spaced.clone()).to_have_text("Hello world").await;
-    let raw = expect(spaced).to_have_text_regex("^Hello {4}world$").await;
+        let collapsed = expect(spaced.clone()).to_have_text("Hello world").await;
+        let raw = expect(spaced).to_have_text_regex("^Hello {4}world$").await;
 
-    browser.close().await.expect("Failed to close browser");
-    collapsed.expect("the string form collapses the run");
-    raw.expect("the pattern sees the run");
+        collapsed.expect("the string form collapses the run");
+        raw.expect("the pattern sees the run");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn a_negated_text_assertion_fails_on_the_normalized_text() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_content(r#"<pre id="spaced">Hello    world</pre>"#, None)
-        .await
-        .expect("set_content");
+    crate::common::with_page(async |page| {
+        page.set_content(r#"<pre id="spaced">Hello    world</pre>"#, None)
+            .await
+            .expect("set_content");
 
-    let negated = expect(page.locator("#spaced"))
-        .not()
-        .with_timeout(std::time::Duration::from_millis(500))
-        .to_contain_text("Hello world")
-        .await;
+        let negated = expect(page.locator("#spaced"))
+            .not()
+            .with_timeout(std::time::Duration::from_millis(500))
+            .to_contain_text("Hello world")
+            .await;
 
-    browser.close().await.expect("Failed to close browser");
-    assert!(
-        matches!(negated, Err(playwright_rs::Error::AssertionTimeout(_))),
-        "{negated:?}"
-    );
+        assert!(
+            matches!(negated, Err(playwright_rs::Error::AssertionTimeout(_))),
+            "{negated:?}"
+        );
+    })
+    .await;
 }
 
 // ============================================================================
@@ -769,35 +790,36 @@ async fn a_negated_text_assertion_fails_on_the_normalized_text() {
 
 #[tokio::test]
 async fn to_contain_text_assertions() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
 
-    page.goto(&format!("{}/text.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
+        page.goto(&format!("{}/text.html", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    // Test 1: Substring match
-    let paragraph = page.locator("#long-text");
-    expect(paragraph.clone())
-        .to_contain_text("middle of the text")
-        .await
-        .expect("Should contain substring");
+        // Test 1: Substring match
+        let paragraph = page.locator("#long-text");
+        expect(paragraph.clone())
+            .to_contain_text("middle of the text")
+            .await
+            .expect("Should contain substring");
 
-    // Test 2: Non-existent substring should fail
-    let result = expect(paragraph.clone())
-        .with_timeout(std::time::Duration::from_millis(500))
-        .to_contain_text("nonexistent text")
-        .await;
-    assert!(result.is_err(), "Should fail for missing substring");
+        // Test 2: Non-existent substring should fail
+        let result = expect(paragraph.clone())
+            .with_timeout(std::time::Duration::from_millis(500))
+            .to_contain_text("nonexistent text")
+            .await;
+        assert!(result.is_err(), "Should fail for missing substring");
 
-    // Test 3: Regex pattern for substring
-    expect(paragraph)
-        .to_contain_text_regex(r"middle of .* text")
-        .await
-        .expect("Should contain regex pattern");
+        // Test 3: Regex pattern for substring
+        expect(paragraph)
+            .to_contain_text_regex(r"middle of .* text")
+            .await
+            .expect("Should contain regex pattern");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 // ============================================================================
@@ -806,40 +828,40 @@ async fn to_contain_text_assertions() {
 
 #[tokio::test]
 async fn to_have_value_assertions() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
 
-    page.goto(&format!("{}/text.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
+        page.goto(&format!("{}/text.html", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    // Test 1: Input with value should match
-    let input = page.locator("#name-input");
-    expect(input.clone())
-        .to_have_value("John Doe")
-        .await
-        .expect("Input should have value");
+        // Test 1: Input with value should match
+        let input = page.locator("#name-input");
+        expect(input.clone())
+            .to_have_value("John Doe")
+            .await
+            .expect("Input should have value");
 
-    // Test 2: Empty input should have empty value
-    let empty_input = page.locator("#empty-input");
-    expect(empty_input)
-        .to_have_value("")
-        .await
-        .expect("Empty input should have empty value");
+        // Test 2: Empty input should have empty value
+        let empty_input = page.locator("#empty-input");
+        expect(empty_input)
+            .to_have_value("")
+            .await
+            .expect("Empty input should have empty value");
 
-    // Test 3: Regex pattern for input value
-    expect(input)
-        .to_have_value_regex(r"John .*")
-        .await
-        .expect("Should match value regex pattern");
+        // Test 3: Regex pattern for input value
+        expect(input)
+            .to_have_value_regex(r"John .*")
+            .await
+            .expect("Should match value regex pattern");
 
-    // Test 4: Auto-retry behavior (delayed value change)
-    page.goto(&format!("{}/", server.url()), None)
-        .await
-        .expect("Failed to navigate");
+        // Test 4: Auto-retry behavior (delayed value change)
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    page.evaluate_expression(
-        r#"
+        page.evaluate_expression(
+            r#"
         const input = document.createElement('input');
         input.id = 'changing-input';
         input.value = 'initial';
@@ -849,18 +871,19 @@ async fn to_have_value_assertions() {
             input.value = 'updated';
         }, 100);
         "#,
-    )
-    .await
-    .expect("Failed to inject script");
-
-    let changing_input = page.locator("#changing-input");
-    expect(changing_input)
-        .to_have_value("updated")
+        )
         .await
-        .expect("Should eventually have updated value");
+        .expect("Failed to inject script");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        let changing_input = page.locator("#changing-input");
+        expect(changing_input)
+            .to_have_value("updated")
+            .await
+            .expect("Should eventually have updated value");
+
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -884,29 +907,30 @@ async fn to_have_value_on_an_element_that_is_no_form_control_fails_without_waiti
 
 #[tokio::test]
 async fn a_zero_timeout_waits_as_long_as_it_takes() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_content("<button id='late' disabled>late</button>", None)
-        .await
-        .expect("set_content");
+    crate::common::with_page(async |page| {
+        page.set_content("<button id='late' disabled>late</button>", None)
+            .await
+            .expect("set_content");
 
-    page.evaluate_expression("setTimeout(() => late.disabled = false, 1000)")
-        .await
-        .expect("arm the timer");
-    let outcome = tokio::time::timeout(
-        std::time::Duration::from_secs(10),
-        expect(page.locator("#late"))
-            .with_timeout(std::time::Duration::ZERO)
-            .to_be_enabled(),
-    )
+        page.evaluate_expression("setTimeout(() => late.disabled = false, 1000)")
+            .await
+            .expect("arm the timer");
+        let outcome = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            expect(page.locator("#late"))
+                .with_timeout(std::time::Duration::ZERO)
+                .to_be_enabled(),
+        )
+        .await;
+
+        assert!(matches!(outcome, Ok(Ok(()))), "{outcome:?}");
+    })
     .await;
-
-    browser.close().await.expect("Failed to close browser");
-    assert!(matches!(outcome, Ok(Ok(()))), "{outcome:?}");
 }
 
 #[tokio::test]
 async fn a_state_the_element_cannot_hold_fails_without_waiting() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
     page.set_content("<div id='plain'>plain</div>", None)
         .await
         .expect("set_content");
@@ -917,13 +941,14 @@ async fn a_state_the_element_cannot_hold_fails_without_waiting() {
     let editable =
         tokio::time::timeout(std::time::Duration::from_secs(10), plain().to_be_editable()).await;
 
-    browser.close().await.expect("Failed to close browser");
     for (name, outcome) in [("checked", checked), ("editable", editable)] {
         assert!(
             matches!(&outcome, Ok(Err(playwright_rs::Error::AssertionFailed(message))) if message.contains("'#plain'")),
             "{name}: {outcome:?}"
         );
     }
+    })
+    .await;
 }
 
 // ============================================================================
@@ -1001,21 +1026,21 @@ async fn an_invalid_attribute_pattern_fails_without_waiting() {
 
 #[tokio::test]
 async fn a_sub_millisecond_timeout_still_times_out() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        let outcome = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            expect(page.locator("#missing"))
+                .with_timeout(std::time::Duration::from_micros(500))
+                .to_be_visible(),
+        )
+        .await;
 
-    let outcome = tokio::time::timeout(
-        std::time::Duration::from_secs(2),
-        expect(page.locator("#missing"))
-            .with_timeout(std::time::Duration::from_micros(500))
-            .to_be_visible(),
-    )
+        assert!(
+            matches!(&outcome, Ok(Err(playwright_rs::Error::AssertionTimeout(_)))),
+            "{outcome:?}"
+        );
+    })
     .await;
-    browser.close().await.ok();
-
-    assert!(
-        matches!(&outcome, Ok(Err(playwright_rs::Error::AssertionTimeout(_)))),
-        "{outcome:?}"
-    );
 }
 
 #[tokio::test]
@@ -1057,7 +1082,7 @@ async fn a_page_closed_during_an_assertion_is_no_assertion_failure() {
 
 #[tokio::test]
 async fn to_have_class_assertions() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     page.goto(
         "data:text/html,<div id='a' class='primary'>A</div><div id='b' class='primary large'>B</div>",
@@ -1087,77 +1112,79 @@ async fn to_have_class_assertions() {
         .await
         .expect("Class regex should match");
 
-    browser.close().await.expect("Failed to close browser");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn a_class_attribute_is_compared_whitespace_and_all() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_content("<div id='padded' class=' primary '>A</div>", None)
-        .await
-        .expect("set_content");
+    crate::common::with_page(async |page| {
+        page.set_content("<div id='padded' class=' primary '>A</div>", None)
+            .await
+            .expect("set_content");
 
-    let outcome = expect(page.locator("#padded"))
-        .to_have_class(" primary ")
-        .await;
+        let outcome = expect(page.locator("#padded"))
+            .to_have_class(" primary ")
+            .await;
 
-    browser.close().await.expect("Failed to close browser");
-    outcome.expect("the untrimmed class");
+        outcome.expect("the untrimmed class");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn a_missing_class_attribute_reads_as_empty() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_content("<div id='plain'>A</div>", None)
-        .await
-        .expect("set_content");
+    crate::common::with_page(async |page| {
+        page.set_content("<div id='plain'>A</div>", None)
+            .await
+            .expect("set_content");
 
-    let outcome = expect(page.locator("#plain")).to_have_class("").await;
+        let outcome = expect(page.locator("#plain")).to_have_class("").await;
 
-    browser.close().await.expect("Failed to close browser");
-    outcome.expect("an empty class");
+        outcome.expect("an empty class");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn to_have_css_assertions() {
-    let (_pw, browser, page) = crate::common::setup().await;
-
-    page.goto(
+    crate::common::with_page(async |page| {
+        page.goto(
         "data:text/html,<div id='styled' style='color: rgb(255, 0, 0); font-weight: 700;'>X</div>",
         None,
     )
     .await
     .expect("Failed to navigate");
 
-    let el = page.locator("#styled");
+        let el = page.locator("#styled");
 
-    expect(el.clone())
-        .to_have_css("color", "rgb(255, 0, 0)")
-        .await
-        .expect("Color should match computed style");
+        expect(el.clone())
+            .to_have_css("color", "rgb(255, 0, 0)")
+            .await
+            .expect("Color should match computed style");
 
-    expect(el.clone())
-        .to_have_css("font-weight", "700")
-        .await
-        .expect("Font weight should be normalized to numeric");
+        expect(el.clone())
+            .to_have_css("font-weight", "700")
+            .await
+            .expect("Font weight should be normalized to numeric");
 
-    expect(el.clone())
-        .to_have_css_regex("color", r"^rgb")
-        .await
-        .expect("CSS regex should match");
+        expect(el.clone())
+            .to_have_css_regex("color", r"^rgb")
+            .await
+            .expect("CSS regex should match");
 
-    let result = expect(el)
-        .with_timeout(std::time::Duration::from_millis(300))
-        .to_have_css("color", "rgb(0, 255, 0)")
-        .await;
-    assert!(result.is_err(), "Wrong CSS value should time out");
-
-    browser.close().await.expect("Failed to close browser");
+        let result = expect(el)
+            .with_timeout(std::time::Duration::from_millis(300))
+            .to_have_css("color", "rgb(0, 255, 0)")
+            .await;
+        assert!(result.is_err(), "Wrong CSS value should time out");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn to_have_count_assertions() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     page.goto(
         "data:text/html,<ul><li class='item'>A</li><li class='item'>B</li><li class='item'>C</li></ul>",
@@ -1201,7 +1228,8 @@ async fn to_have_count_assertions() {
         .await
         .expect("Should auto-retry until count reaches 4");
 
-    browser.close().await.expect("Failed to close browser");
+    })
+    .await;
 }
 
 // ============================================================================
@@ -1278,39 +1306,38 @@ async fn text_assertions_cross_browser_smoke() {
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
 async fn to_have_screenshot_creates_baseline() {
-    let (_pw, browser, page) = crate::common::setup().await;
-
-    page.set_content(
-        "<h1 style='color:red;font-family:monospace'>Hello Screenshot</h1>",
-        None,
-    )
-    .await
-    .expect("Failed to set content");
-
-    let temp_dir = tempfile::TempDir::new().expect("Failed to create temp dir");
-    let baseline_path = temp_dir.path().join("baseline.png");
-
-    // First run: no baseline exists, should create it
-    let locator = page.locator("h1");
-    expect(locator)
-        .to_have_screenshot(&baseline_path, None)
+    crate::common::with_page(async |page| {
+        page.set_content(
+            "<h1 style='color:red;font-family:monospace'>Hello Screenshot</h1>",
+            None,
+        )
         .await
-        .expect("First run should create baseline");
+        .expect("Failed to set content");
 
-    assert!(baseline_path.exists(), "Baseline file should be created");
-    let baseline_bytes = std::fs::read(&baseline_path).expect("Failed to read baseline");
-    assert!(baseline_bytes.len() > 100, "Baseline should be a valid PNG");
-    // PNG magic bytes
-    assert_eq!(&baseline_bytes[..4], &[0x89, 0x50, 0x4E, 0x47]);
-    tracing::info!("✓ Baseline created ({} bytes)", baseline_bytes.len());
+        let temp_dir = tempfile::TempDir::new().expect("Failed to create temp dir");
+        let baseline_path = temp_dir.path().join("baseline.png");
 
-    browser.close().await.expect("Failed to close browser");
+        // First run: no baseline exists, should create it
+        let locator = page.locator("h1");
+        expect(locator)
+            .to_have_screenshot(&baseline_path, None)
+            .await
+            .expect("First run should create baseline");
+
+        assert!(baseline_path.exists(), "Baseline file should be created");
+        let baseline_bytes = std::fs::read(&baseline_path).expect("Failed to read baseline");
+        assert!(baseline_bytes.len() > 100, "Baseline should be a valid PNG");
+        // PNG magic bytes
+        assert_eq!(&baseline_bytes[..4], &[0x89, 0x50, 0x4E, 0x47]);
+        tracing::info!("✓ Baseline created ({} bytes)", baseline_bytes.len());
+    })
+    .await;
 }
 
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
 async fn to_have_screenshot_matches_baseline() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     page.set_content(
         "<div id='test' style='width:100px;height:100px;background:blue;font-family:monospace'>Test</div>",
@@ -1338,13 +1365,14 @@ async fn to_have_screenshot_matches_baseline() {
 
     tracing::info!("✓ Screenshot matches baseline");
 
-    browser.close().await.expect("Failed to close browser");
+    })
+    .await;
 }
 
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
 async fn to_have_screenshot_detects_difference() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     // Create baseline with blue background
     page.set_content(
@@ -1386,13 +1414,14 @@ async fn to_have_screenshot_detects_difference() {
     assert!(diff_path.exists(), "Diff image should be saved");
     tracing::info!("✓ Screenshot difference detected, diff saved");
 
-    browser.close().await.expect("Failed to close browser");
+    })
+    .await;
 }
 
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
 async fn to_have_screenshot_max_diff_pixels() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     // Create baseline
     page.set_content(
@@ -1427,13 +1456,14 @@ async fn to_have_screenshot_max_diff_pixels() {
         .expect("Should pass with max_diff_pixels tolerance");
     tracing::info!("✓ max_diff_pixels tolerance works");
 
-    browser.close().await.expect("Failed to close browser");
+    })
+    .await;
 }
 
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
 async fn to_have_screenshot_update_snapshots() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     // Create baseline with blue
     page.set_content(
@@ -1472,13 +1502,14 @@ async fn to_have_screenshot_update_snapshots() {
     assert!(baseline_path.exists(), "Baseline should still exist");
     tracing::info!("✓ update_snapshots works");
 
-    browser.close().await.expect("Failed to close browser");
+    })
+    .await;
 }
 
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
 async fn to_have_screenshot_animations_disabled() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     // Page with CSS animation
     page.set_content(
@@ -1514,13 +1545,14 @@ async fn to_have_screenshot_animations_disabled() {
 
     tracing::info!("✓ animations: disabled works");
 
-    browser.close().await.expect("Failed to close browser");
+    })
+    .await;
 }
 
 #[cfg(feature = "screenshot-diff")]
 #[tokio::test]
 async fn expect_page_to_have_screenshot() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     page.set_content(
         "<body style='margin:0;background:white;font-family:monospace'><h1>Page Screenshot</h1></body>",
@@ -1533,7 +1565,7 @@ async fn expect_page_to_have_screenshot() {
     let baseline_path = temp_dir.path().join("page.png");
 
     // Page-level screenshot assertion
-    playwright_rs::expect_page(&page)
+    playwright_rs::expect_page(page)
         .to_have_screenshot(&baseline_path, None)
         .await
         .expect("Should create page baseline");
@@ -1541,42 +1573,44 @@ async fn expect_page_to_have_screenshot() {
     assert!(baseline_path.exists(), "Page baseline should be created");
 
     // Second run should match
-    playwright_rs::expect_page(&page)
+    playwright_rs::expect_page(page)
         .to_have_screenshot(&baseline_path, None)
         .await
         .expect("Page screenshot should match");
 
     tracing::info!("✓ expect_page().to_have_screenshot() works");
 
-    browser.close().await.expect("Failed to close browser");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn to_have_css_pseudo() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_content(
-        "<style>#x::before { content: 'x'; color: rgb(1, 2, 3); }</style><div id='x'>d</div>",
-        None,
-    )
-    .await
-    .expect("set content");
-    expect(page.locator("#x"))
-        .to_have_css_pseudo("color", "rgb(1, 2, 3)", "::before")
+    crate::common::with_page(async |page| {
+        page.set_content(
+            "<style>#x::before { content: 'x'; color: rgb(1, 2, 3); }</style><div id='x'>d</div>",
+            None,
+        )
         .await
-        .expect("pseudo-element CSS should match");
-    expect(page.locator("#x"))
-        .to_have_css_pseudo("color", "rgb(1, 2, 3)", "before")
-        .await
-        .expect("the bare name Playwright's docs use should match too");
-    assert!(
+        .expect("set content");
         expect(page.locator("#x"))
-            .not()
-            .with_timeout(std::time::Duration::from_millis(100))
+            .to_have_css_pseudo("color", "rgb(1, 2, 3)", "::before")
+            .await
+            .expect("pseudo-element CSS should match");
+        expect(page.locator("#x"))
             .to_have_css_pseudo("color", "rgb(1, 2, 3)", "before")
             .await
-            .is_err()
-    );
-    browser.close().await.expect("close");
+            .expect("the bare name Playwright's docs use should match too");
+        assert!(
+            expect(page.locator("#x"))
+                .not()
+                .with_timeout(std::time::Duration::from_millis(100))
+                .to_have_css_pseudo("color", "rgb(1, 2, 3)", "before")
+                .await
+                .is_err()
+        );
+    })
+    .await;
 }
 
 #[tokio::test]

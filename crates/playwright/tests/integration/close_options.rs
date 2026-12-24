@@ -43,48 +43,55 @@ async fn interrupted_error(
 #[tokio::test]
 async fn a_page_close_reason_reaches_the_operation_it_interrupts()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let pending = hang_an_evaluation(&page).await?;
+    crate::common::with_page(async |page| -> Result<(), Box<dyn std::error::Error>> {
+        let pending = hang_an_evaluation(page).await?;
 
-    page.close_with_options(PageCloseOptions::default().reason("page done here"))
-        .await?;
-    let error = interrupted_error(pending).await;
+        page.close_with_options(PageCloseOptions::default().reason("page done here"))
+            .await?;
+        let error = interrupted_error(pending).await;
 
-    browser.close().await?;
-    assert!(error.contains("page done here"), "got: {error}");
-    Ok(())
+        assert!(error.contains("page done here"), "got: {error}");
+        Ok(())
+    })
+    .await
 }
 
 #[tokio::test]
 async fn a_context_close_reason_reaches_the_operation_it_interrupts()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (_pw, browser, context) = crate::common::setup_context().await;
-    let page = context.new_page().await?;
-    let pending = hang_an_evaluation(&page).await?;
+    crate::common::with_page(async |page| -> Result<(), Box<dyn std::error::Error>> {
+        let context = page.context().expect("context");
+        let page = context.new_page().await?;
+        let pending = hang_an_evaluation(&page).await?;
 
-    context
-        .close_with_options(BrowserContextCloseOptions::default().reason("context done here"))
-        .await?;
-    let error = interrupted_error(pending).await;
+        context
+            .close_with_options(BrowserContextCloseOptions::default().reason("context done here"))
+            .await?;
+        let error = interrupted_error(pending).await;
 
-    browser.close().await?;
-    assert!(error.contains("context done here"), "got: {error}");
-    Ok(())
+        assert!(error.contains("context done here"), "got: {error}");
+        Ok(())
+    })
+    .await
 }
 
 #[tokio::test]
 async fn a_browser_close_reason_reaches_the_operation_it_interrupts()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let pending = hang_an_evaluation(&page).await?;
+    crate::common::with_launched_page(
+        async |_, browser, page| -> Result<(), Box<dyn std::error::Error>> {
+            let pending = hang_an_evaluation(page).await?;
 
-    browser
-        .close_with_options(BrowserCloseOptions::default().reason("browser done here"))
-        .await?;
-    let error = interrupted_error(pending).await;
+            browser
+                .close_with_options(BrowserCloseOptions::default().reason("browser done here"))
+                .await?;
+            let error = interrupted_error(pending).await;
 
-    assert!(error.contains("browser done here"), "got: {error}");
-    Ok(())
+            assert!(error.contains("browser done here"), "got: {error}");
+            Ok(())
+        },
+    )
+    .await
 }
 
 async fn page_that_asks_before_unloading() -> Result<

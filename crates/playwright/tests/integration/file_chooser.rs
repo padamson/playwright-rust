@@ -36,30 +36,29 @@ fn single_chooser_html() -> &'static str {
 
 #[tokio::test]
 async fn on_filechooser_single_fires() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        page.set_content(single_chooser_html(), None)
+            .await
+            .expect("Failed to set content");
 
-    page.set_content(single_chooser_html(), None)
-        .await
-        .expect("Failed to set content");
+        let waiter = page
+            .expect_file_chooser(Some(5000.0))
+            .await
+            .expect("Failed to create waiter");
 
-    let waiter = page
-        .expect_file_chooser(Some(5000.0))
-        .await
-        .expect("Failed to create waiter");
+        page.locator("#single-file")
+            .click(None)
+            .await
+            .expect("Failed to click file input");
 
-    page.locator("#single-file")
-        .click(None)
-        .await
-        .expect("Failed to click file input");
+        let chooser = waiter.wait().await.expect("FileChooser event did not fire");
 
-    let chooser = waiter.wait().await.expect("FileChooser event did not fire");
-
-    assert!(
-        !chooser.is_multiple(),
-        "Expected is_multiple=false for single file input"
-    );
-
-    browser.close().await.expect("Failed to close browser");
+        assert!(
+            !chooser.is_multiple(),
+            "Expected is_multiple=false for single file input"
+        );
+    })
+    .await;
 }
 
 // ============================================================================
@@ -68,30 +67,29 @@ async fn on_filechooser_single_fires() {
 
 #[tokio::test]
 async fn on_filechooser_multiple_flag() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        page.set_content(single_chooser_html(), None)
+            .await
+            .expect("Failed to set content");
 
-    page.set_content(single_chooser_html(), None)
-        .await
-        .expect("Failed to set content");
+        let waiter = page
+            .expect_file_chooser(Some(5000.0))
+            .await
+            .expect("Failed to create waiter");
 
-    let waiter = page
-        .expect_file_chooser(Some(5000.0))
-        .await
-        .expect("Failed to create waiter");
+        page.locator("#multi-file")
+            .click(None)
+            .await
+            .expect("Failed to click multi-file input");
 
-    page.locator("#multi-file")
-        .click(None)
-        .await
-        .expect("Failed to click multi-file input");
+        let chooser = waiter.wait().await.expect("FileChooser event did not fire");
 
-    let chooser = waiter.wait().await.expect("FileChooser event did not fire");
-
-    assert!(
-        chooser.is_multiple(),
-        "Expected is_multiple=true for multiple file input"
-    );
-
-    browser.close().await.expect("Failed to close browser");
+        assert!(
+            chooser.is_multiple(),
+            "Expected is_multiple=true for multiple file input"
+        );
+    })
+    .await;
 }
 
 // ============================================================================
@@ -100,45 +98,44 @@ async fn on_filechooser_multiple_flag() {
 
 #[tokio::test]
 async fn filechooser_set_files() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        page.set_content(single_chooser_html(), None)
+            .await
+            .expect("Failed to set content");
 
-    page.set_content(single_chooser_html(), None)
-        .await
-        .expect("Failed to set content");
+        let temp_dir = tempfile::tempdir().expect("create temp dir");
+        let test_file = temp_dir.path().join("playwright_fc_test.txt");
+        {
+            let mut f = fs::File::create(&test_file).expect("Failed to create temp file");
+            f.write_all(b"hello from filechooser test")
+                .expect("Failed to write");
+        }
 
-    let temp_dir = tempfile::tempdir().expect("create temp dir");
-    let test_file = temp_dir.path().join("playwright_fc_test.txt");
-    {
-        let mut f = fs::File::create(&test_file).expect("Failed to create temp file");
-        f.write_all(b"hello from filechooser test")
-            .expect("Failed to write");
-    }
+        let waiter = page
+            .expect_file_chooser(Some(5000.0))
+            .await
+            .expect("Failed to create waiter");
 
-    let waiter = page
-        .expect_file_chooser(Some(5000.0))
-        .await
-        .expect("Failed to create waiter");
+        page.locator("#single-file")
+            .click(None)
+            .await
+            .expect("Failed to click");
 
-    page.locator("#single-file")
-        .click(None)
-        .await
-        .expect("Failed to click");
+        let chooser = waiter.wait().await.expect("FileChooser event did not fire");
 
-    let chooser = waiter.wait().await.expect("FileChooser event did not fire");
+        chooser
+            .set_files(std::slice::from_ref(&test_file))
+            .await
+            .expect("set_files returned an error");
 
-    chooser
-        .set_files(std::slice::from_ref(&test_file))
-        .await
-        .expect("set_files returned an error");
-
-    // Auto-retry text assertion until the JS change handler updates the DOM
-    let info = page.locator("#file-info");
-    playwright_rs::expect(info.clone())
-        .to_contain_text("playwright_fc_test.txt")
-        .await
-        .expect("DOM #file-info did not update with uploaded filename");
-
-    browser.close().await.expect("Failed to close browser");
+        // Auto-retry text assertion until the JS change handler updates the DOM
+        let info = page.locator("#file-info");
+        playwright_rs::expect(info.clone())
+            .to_contain_text("playwright_fc_test.txt")
+            .await
+            .expect("DOM #file-info did not update with uploaded filename");
+    })
+    .await;
 }
 
 // ============================================================================
@@ -147,28 +144,27 @@ async fn filechooser_set_files() {
 
 #[tokio::test]
 async fn filechooser_page_back_reference() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        page.set_content(single_chooser_html(), None)
+            .await
+            .expect("Failed to set content");
 
-    page.set_content(single_chooser_html(), None)
-        .await
-        .expect("Failed to set content");
+        let waiter = page
+            .expect_file_chooser(Some(5000.0))
+            .await
+            .expect("Failed to create waiter");
 
-    let waiter = page
-        .expect_file_chooser(Some(5000.0))
-        .await
-        .expect("Failed to create waiter");
+        page.locator("#single-file")
+            .click(None)
+            .await
+            .expect("Failed to click");
 
-    page.locator("#single-file")
-        .click(None)
-        .await
-        .expect("Failed to click");
+        let chooser = waiter.wait().await.expect("FileChooser event did not fire");
 
-    let chooser = waiter.wait().await.expect("FileChooser event did not fire");
-
-    // Access the page — just verify it doesn't panic
-    let _p = chooser.page();
-
-    browser.close().await.expect("Failed to close browser");
+        // Access the page — just verify it doesn't panic
+        let _p = chooser.page();
+    })
+    .await;
 }
 
 // ============================================================================
@@ -177,31 +173,30 @@ async fn filechooser_page_back_reference() {
 
 #[tokio::test]
 async fn expect_file_chooser() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        page.set_content(single_chooser_html(), None)
+            .await
+            .expect("Failed to set content");
 
-    page.set_content(single_chooser_html(), None)
-        .await
-        .expect("Failed to set content");
+        // Set up the waiter BEFORE triggering the action
+        let waiter = page
+            .expect_file_chooser(Some(5000.0))
+            .await
+            .expect("Failed to create waiter");
 
-    // Set up the waiter BEFORE triggering the action
-    let waiter = page
-        .expect_file_chooser(Some(5000.0))
-        .await
-        .expect("Failed to create waiter");
+        // Click file input to trigger the file chooser event
+        page.locator("#single-file")
+            .click(None)
+            .await
+            .expect("Failed to click");
 
-    // Click file input to trigger the file chooser event
-    page.locator("#single-file")
-        .click(None)
-        .await
-        .expect("Failed to click");
+        // Resolve the waiter
+        let chooser = waiter.wait().await.expect("expect_file_chooser timed out");
 
-    // Resolve the waiter
-    let chooser = waiter.wait().await.expect("expect_file_chooser timed out");
-
-    // Verify we got a valid FileChooser
-    assert!(!chooser.is_multiple(), "Expected is_multiple=false");
-
-    browser.close().await.expect("Failed to close browser");
+        // Verify we got a valid FileChooser
+        assert!(!chooser.is_multiple(), "Expected is_multiple=false");
+    })
+    .await;
 }
 
 // ============================================================================
@@ -210,48 +205,47 @@ async fn expect_file_chooser() {
 
 #[tokio::test]
 async fn expect_file_chooser_set_files() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        page.set_content(single_chooser_html(), None)
+            .await
+            .expect("Failed to set content");
 
-    page.set_content(single_chooser_html(), None)
-        .await
-        .expect("Failed to set content");
+        let temp_dir = tempfile::tempdir().expect("create temp dir");
+        let test_file = temp_dir.path().join("playwright_expect_fc_test.txt");
+        {
+            let mut f = fs::File::create(&test_file).expect("Failed to create temp file");
+            f.write_all(b"expect_file_chooser test content")
+                .expect("Failed to write");
+        }
 
-    let temp_dir = tempfile::tempdir().expect("create temp dir");
-    let test_file = temp_dir.path().join("playwright_expect_fc_test.txt");
-    {
-        let mut f = fs::File::create(&test_file).expect("Failed to create temp file");
-        f.write_all(b"expect_file_chooser test content")
-            .expect("Failed to write");
-    }
+        // Set up waiter before triggering
+        let waiter = page
+            .expect_file_chooser(Some(5000.0))
+            .await
+            .expect("Failed to create waiter");
 
-    // Set up waiter before triggering
-    let waiter = page
-        .expect_file_chooser(Some(5000.0))
-        .await
-        .expect("Failed to create waiter");
+        // Trigger file chooser by clicking
+        page.locator("#single-file")
+            .click(None)
+            .await
+            .expect("Failed to click");
 
-    // Trigger file chooser by clicking
-    page.locator("#single-file")
-        .click(None)
-        .await
-        .expect("Failed to click");
+        let chooser = waiter.wait().await.expect("expect_file_chooser timed out");
 
-    let chooser = waiter.wait().await.expect("expect_file_chooser timed out");
+        // Set files via the chooser
+        chooser
+            .set_files(std::slice::from_ref(&test_file))
+            .await
+            .expect("set_files failed");
 
-    // Set files via the chooser
-    chooser
-        .set_files(std::slice::from_ref(&test_file))
-        .await
-        .expect("set_files failed");
-
-    // Auto-retry text assertion until the JS change handler updates the DOM
-    let info = page.locator("#file-info");
-    playwright_rs::expect(info.clone())
-        .to_contain_text("playwright_expect_fc_test.txt")
-        .await
-        .expect("DOM #file-info did not update with uploaded filename");
-
-    browser.close().await.expect("Failed to close browser");
+        // Auto-retry text assertion until the JS change handler updates the DOM
+        let info = page.locator("#file-info");
+        playwright_rs::expect(info.clone())
+            .to_contain_text("playwright_expect_fc_test.txt")
+            .await
+            .expect("DOM #file-info did not update with uploaded filename");
+    })
+    .await;
 }
 
 // ============================================================================

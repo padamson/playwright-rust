@@ -29,43 +29,51 @@ async fn is_released(token: &Arc<()>) -> bool {
 
 #[tokio::test]
 async fn a_closed_page_is_released() -> Result<(), Box<dyn std::error::Error>> {
-    let (_pw, browser, context) = crate::common::setup_context().await;
-    let page = context.new_page().await?;
-    let token = token_held_by_a_handler_of(&page).await;
+    crate::common::with_launched_page(
+        async |_, browser, _| -> Result<(), Box<dyn std::error::Error>> {
+            let context = browser.new_context().await?;
+            let page = context.new_page().await?;
+            let token = token_held_by_a_handler_of(&page).await;
 
-    context.close().await?;
-    drop((page, context));
+            context.close().await?;
+            drop((page, context));
 
-    let released = is_released(&token).await;
-    browser.close().await?;
-    assert!(released, "the closed page is still held");
-    Ok(())
+            let released = is_released(&token).await;
+            assert!(released, "the closed page is still held");
+            Ok(())
+        },
+    )
+    .await
 }
 
 #[tokio::test]
 async fn a_closed_page_that_logged_to_the_console_is_released()
 -> Result<(), Box<dyn std::error::Error>> {
-    let (_pw, browser, context) = crate::common::setup_context().await;
-    let page = context.new_page().await?;
-    let token = token_held_by_a_handler_of(&page).await;
+    crate::common::with_launched_page(
+        async |_, browser, _| -> Result<(), Box<dyn std::error::Error>> {
+            let context = browser.new_context().await?;
+            let page = context.new_page().await?;
+            let token = token_held_by_a_handler_of(&page).await;
 
-    let logged = page.expect_console_message(Some(5000.0)).await?;
-    page.evaluate_expression("console.log('kept')").await?;
-    logged.wait().await?;
-    let messages = page.console_messages();
-    assert_eq!(messages.len(), 1);
-    assert_eq!(messages[0].text(), "kept");
-    assert!(
-        messages[0].page().is_some(),
-        "a logged message still names its page"
-    );
-    drop(messages);
+            let logged = page.expect_console_message(Some(5000.0)).await?;
+            page.evaluate_expression("console.log('kept')").await?;
+            logged.wait().await?;
+            let messages = page.console_messages();
+            assert_eq!(messages.len(), 1);
+            assert_eq!(messages[0].text(), "kept");
+            assert!(
+                messages[0].page().is_some(),
+                "a logged message still names its page"
+            );
+            drop(messages);
 
-    context.close().await?;
-    drop((page, context));
+            context.close().await?;
+            drop((page, context));
 
-    let released = is_released(&token).await;
-    browser.close().await?;
-    assert!(released, "the closed page is still held by its console log");
-    Ok(())
+            let released = is_released(&token).await;
+            assert!(released, "the closed page is still held by its console log");
+            Ok(())
+        },
+    )
+    .await
 }

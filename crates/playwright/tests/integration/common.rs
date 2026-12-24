@@ -207,27 +207,6 @@ pub async fn setup() -> (Playwright, Browser, Page) {
     (playwright, browser, page)
 }
 
-/// Launch Playwright + Chromium browser + new context (without creating a page).
-///
-/// Use this when you need to configure the context before creating pages,
-/// or when testing context-level features like `on_page` or `expect_page`.
-pub async fn setup_context() -> (Playwright, Browser, BrowserContext) {
-    init_tracing();
-    let playwright = Playwright::launch()
-        .await
-        .expect("setup_context: failed to launch Playwright — is the driver installed?");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("setup_context: failed to launch Chromium — are browsers installed?");
-    let context = browser
-        .new_context()
-        .await
-        .expect("setup_context: failed to create new context");
-    (playwright, browser, context)
-}
-
 /// Launches Chromium and opens a page in a context created with `base_url`.
 pub async fn setup_with_base_url(base_url: String) -> (Playwright, Browser, BrowserContext, Page) {
     init_tracing();

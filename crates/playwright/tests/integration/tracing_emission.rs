@@ -53,39 +53,37 @@ fn install_subscriber(level: &str) -> (Capture, tracing::subscriber::DefaultGuar
 #[tokio::test]
 async fn tracing_info_span_emitted_for_top_level_op() {
     let (cap, _guard) = install_subscriber("playwright_rs=info");
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        page.goto("data:text/html,<h1>hello</h1>", None)
+            .await
+            .expect("goto failed");
 
-    page.goto("data:text/html,<h1>hello</h1>", None)
-        .await
-        .expect("goto failed");
-
-    browser.close().await.expect("close failed");
-
-    let out = cap.dump();
-    assert!(
-        out.contains("page::goto") || out.contains("goto"),
-        "expected a goto span in output:\n{out}"
-    );
+        let out = cap.dump();
+        assert!(
+            out.contains("page::goto") || out.contains("goto"),
+            "expected a goto span in output:\n{out}"
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn tracing_debug_span_emitted_for_interior_op() {
     let (cap, _guard) = install_subscriber("playwright_rs=debug");
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        page.set_content("<html><body><p id='x'>hi</p></body></html>", None)
+            .await
+            .expect("set_content failed");
 
-    page.set_content("<html><body><p id='x'>hi</p></body></html>", None)
-        .await
-        .expect("set_content failed");
+        let _ = page.locator("#x").text_content().await;
 
-    let _ = page.locator("#x").text_content().await;
-
-    browser.close().await.expect("close failed");
-
-    let out = cap.dump();
-    assert!(
-        out.contains("locator") && out.contains("text_content"),
-        "expected a debug-level locator/text_content span in output:\n{out}"
-    );
+        let out = cap.dump();
+        assert!(
+            out.contains("locator") && out.contains("text_content"),
+            "expected a debug-level locator/text_content span in output:\n{out}"
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -94,44 +92,42 @@ async fn tracing_records_completion_field_via_span_record() {
     // (Goto would also record `status`, but data: URLs return None — no Response, no record —
     // and standing up a real HTTP server here would be overkill for a single field check.)
     let (cap, _guard) = install_subscriber("playwright_rs=debug");
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        page.set_content("<ul><li>a</li><li>b</li><li>c</li></ul>", None)
+            .await
+            .expect("set_content failed");
 
-    page.set_content("<ul><li>a</li><li>b</li><li>c</li></ul>", None)
-        .await
-        .expect("set_content failed");
+        let n = page.locator("li").count().await.expect("count failed");
+        assert_eq!(n, 3);
 
-    let n = page.locator("li").count().await.expect("count failed");
-    assert_eq!(n, 3);
-
-    browser.close().await.expect("close failed");
-
-    let out = cap.dump();
-    assert!(
-        out.contains("count=3"),
-        "expected count=3 recorded on locator.count span:\n{out}"
-    );
+        let out = cap.dump();
+        assert!(
+            out.contains("count=3"),
+            "expected count=3 recorded on locator.count span:\n{out}"
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn tracing_trace_spans_cover_rpc_layer() {
     let (cap, _guard) = install_subscriber("playwright_rs=trace");
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        page.goto("data:text/html,<h1>hi</h1>", None)
+            .await
+            .expect("goto failed");
 
-    page.goto("data:text/html,<h1>hi</h1>", None)
-        .await
-        .expect("goto failed");
-
-    browser.close().await.expect("close failed");
-
-    let out = cap.dump();
-    assert!(
-        out.contains("send_message") && out.contains("method="),
-        "expected a trace-level send_message span carrying the RPC method:\n{out}"
-    );
-    assert!(
-        out.contains("transport_send") && out.contains("bytes_len="),
-        "expected a trace-level transport_send span carrying the frame size:\n{out}"
-    );
+        let out = cap.dump();
+        assert!(
+            out.contains("send_message") && out.contains("method="),
+            "expected a trace-level send_message span carrying the RPC method:\n{out}"
+        );
+        assert!(
+            out.contains("transport_send") && out.contains("bytes_len="),
+            "expected a trace-level transport_send span carrying the frame size:\n{out}"
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -165,36 +161,10 @@ fn record_current_span(seen: &SeenSpan) {
 #[tokio::test]
 async fn page_close_handler_runs_inside_the_dispatch_span() {
     let (_cap, _guard) = install_subscriber(DISPATCH_ONLY);
-    let (_pw, browser, page) = crate::common::setup().await;
-
-    let seen = SeenSpan::default();
-    let sink = seen.clone();
-    page.on_close(move || {
-        let sink = sink.clone();
-        async move {
-            record_current_span(&sink);
-            Ok(())
-        }
-    })
-    .await
-    .expect("on_close failed");
-
-    page.close().await.expect("page close failed");
-    crate::common::poll_until(std::time::Duration::from_secs(5), || seen.lock().is_some()).await;
-    browser.close().await.expect("close failed");
-
-    assert_eq!(*seen.lock(), Some(Some("dispatch")));
-}
-
-#[tokio::test]
-async fn context_page_handler_runs_inside_the_dispatch_span() {
-    let (_cap, _guard) = install_subscriber(DISPATCH_ONLY);
-    let (_pw, browser, context) = crate::common::setup_context().await;
-
-    let seen = SeenSpan::default();
-    let sink = seen.clone();
-    context
-        .on_page(move |_page| {
+    crate::common::with_page(async |page| {
+        let seen = SeenSpan::default();
+        let sink = seen.clone();
+        page.on_close(move || {
             let sink = sink.clone();
             async move {
                 record_current_span(&sink);
@@ -202,11 +172,41 @@ async fn context_page_handler_runs_inside_the_dispatch_span() {
             }
         })
         .await
-        .expect("on_page failed");
+        .expect("on_close failed");
 
-    context.new_page().await.expect("new_page failed");
-    crate::common::poll_until(std::time::Duration::from_secs(5), || seen.lock().is_some()).await;
-    browser.close().await.expect("close failed");
+        page.close().await.expect("page close failed");
+        crate::common::poll_until(std::time::Duration::from_secs(5), || seen.lock().is_some())
+            .await;
 
-    assert_eq!(*seen.lock(), Some(Some("dispatch")));
+        assert_eq!(*seen.lock(), Some(Some("dispatch")));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn context_page_handler_runs_inside_the_dispatch_span() {
+    let (_cap, _guard) = install_subscriber(DISPATCH_ONLY);
+    crate::common::with_page(async |page| {
+        let context = page.context().expect("context");
+
+        let seen = SeenSpan::default();
+        let sink = seen.clone();
+        context
+            .on_page(move |_page| {
+                let sink = sink.clone();
+                async move {
+                    record_current_span(&sink);
+                    Ok(())
+                }
+            })
+            .await
+            .expect("on_page failed");
+
+        context.new_page().await.expect("new_page failed");
+        crate::common::poll_until(std::time::Duration::from_secs(5), || seen.lock().is_some())
+            .await;
+
+        assert_eq!(*seen.lock(), Some(Some("dispatch")));
+    })
+    .await;
 }

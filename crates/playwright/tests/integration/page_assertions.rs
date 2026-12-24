@@ -11,34 +11,33 @@ use playwright_rs::expect_page;
 #[tokio::test]
 async fn page_assertion_matches() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_launched_page(
+        async |_, _browser, page| -> Result<(), Box<dyn std::error::Error>> {
+            let url = server.url();
+            page.goto(&url, None).await?;
 
-    let url = server.url();
-    page.goto(&url, None).await?;
+            // to_have_title: exact match
+            expect_page(page).to_have_title("Test Index").await?;
 
-    // to_have_title: exact match
-    expect_page(&page).to_have_title("Test Index").await?;
+            // to_have_title: negation
+            expect_page(page).not().to_have_title("Wrong Title").await?;
 
-    // to_have_title: negation
-    expect_page(&page)
-        .not()
-        .to_have_title("Wrong Title")
-        .await?;
+            // to_have_title: regex
+            expect_page(page).to_have_title_regex("Test.*").await?;
 
-    // to_have_title: regex
-    expect_page(&page).to_have_title_regex("Test.*").await?;
+            // to_have_url: exact match (browser adds trailing slash)
+            expect_page(page).to_have_url(&format!("{}/", url)).await?;
 
-    // to_have_url: exact match (browser adds trailing slash)
-    expect_page(&page).to_have_url(&format!("{}/", url)).await?;
+            // to_have_url: regex
+            expect_page(page)
+                .to_have_url_regex("http://127\\.0\\.0\\.1:\\d+/")
+                .await?;
 
-    // to_have_url: regex
-    expect_page(&page)
-        .to_have_url_regex("http://127\\.0\\.0\\.1:\\d+/")
-        .await?;
-
-    browser.close().await?;
-    server.shutdown();
-    Ok(())
+            server.shutdown();
+            Ok(())
+        },
+    )
+    .await
 }
 
 // ============================================================================
@@ -49,27 +48,27 @@ async fn page_assertion_matches() -> Result<(), Box<dyn std::error::Error>> {
 #[tokio::test]
 async fn page_assertion_mismatches() -> Result<(), Box<dyn std::error::Error>> {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| -> Result<(), Box<dyn std::error::Error>> {
+        page.goto(&server.url(), None).await?;
 
-    page.goto(&server.url(), None).await?;
+        // to_have_title: should fail when title doesn't match
+        let result = expect_page(page)
+            .with_timeout(std::time::Duration::from_millis(500))
+            .to_have_title("Wrong Title")
+            .await;
+        assert!(result.is_err(), "Should fail when title doesn't match");
 
-    // to_have_title: should fail when title doesn't match
-    let result = expect_page(&page)
-        .with_timeout(std::time::Duration::from_millis(500))
-        .to_have_title("Wrong Title")
-        .await;
-    assert!(result.is_err(), "Should fail when title doesn't match");
+        // to_have_url: should fail when URL doesn't match
+        let result = expect_page(page)
+            .with_timeout(std::time::Duration::from_millis(500))
+            .to_have_url("https://wrong.example.com")
+            .await;
+        assert!(result.is_err(), "Should fail when URL doesn't match");
 
-    // to_have_url: should fail when URL doesn't match
-    let result = expect_page(&page)
-        .with_timeout(std::time::Duration::from_millis(500))
-        .to_have_url("https://wrong.example.com")
-        .await;
-    assert!(result.is_err(), "Should fail when URL doesn't match");
-
-    browser.close().await?;
-    server.shutdown();
-    Ok(())
+        server.shutdown();
+        Ok(())
+    })
+    .await
 }
 
 #[tokio::test]
@@ -114,47 +113,49 @@ async fn to_have_url_reports_the_resolved_url_it_expected() {
 
 #[tokio::test]
 async fn a_page_assertion_failure_names_the_page_what_it_expected_and_what_it_found() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_content("<title>Found</title>", None)
-        .await
-        .expect("set_content");
+    crate::common::with_page(async |page| {
+        page.set_content("<title>Found</title>", None)
+            .await
+            .expect("set_content");
 
-    let outcome = expect_page(&page)
-        .with_timeout(std::time::Duration::from_millis(300))
-        .to_have_title("Wanted")
-        .await;
+        let outcome = expect_page(page)
+            .with_timeout(std::time::Duration::from_millis(300))
+            .to_have_title("Wanted")
+            .await;
 
-    browser.close().await.expect("close");
-    let Err(playwright_rs::Error::AssertionTimeout(message)) = &outcome else {
-        panic!("expected an AssertionTimeout, got {outcome:?}");
-    };
-    assert!(message.starts_with("Page "), "{message}");
-    for token in ["'Wanted'", "\"Found\""] {
-        assert!(message.contains(token), "{token} in {message}");
-    }
+        let Err(playwright_rs::Error::AssertionTimeout(message)) = &outcome else {
+            panic!("expected an AssertionTimeout, got {outcome:?}");
+        };
+        assert!(message.starts_with("Page "), "{message}");
+        for token in ["'Wanted'", "\"Found\""] {
+            assert!(message.contains(token), "{token} in {message}");
+        }
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn whitespace_runs_in_an_expected_title_collapse() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    page.set_content("<title>Two words</title>", None)
-        .await
-        .expect("set_content");
+    crate::common::with_page(async |page| {
+        page.set_content("<title>Two words</title>", None)
+            .await
+            .expect("set_content");
 
-    let outcome = expect_page(&page).to_have_title("  Two   words ").await;
+        let outcome = expect_page(page).to_have_title("  Two   words ").await;
 
-    browser.close().await.expect("close");
-    outcome.expect("the collapsed title");
+        outcome.expect("the collapsed title");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn a_url_pattern_is_a_javascript_regex() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        let outcome = expect_page(page)
+            .to_have_url_regex("^(?!.*login)about:")
+            .await;
 
-    let outcome = expect_page(&page)
-        .to_have_url_regex("^(?!.*login)about:")
-        .await;
-
-    browser.close().await.expect("close");
-    outcome.expect("a lookahead");
+        outcome.expect("a lookahead");
+    })
+    .await;
 }

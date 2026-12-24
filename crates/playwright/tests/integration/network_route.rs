@@ -14,65 +14,65 @@ async fn notified_or_timeout(notify: &Notify, ms: u64, what: &str) {
 #[tokio::test]
 async fn route_abort_blocks_fetch() {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Set up route to abort image requests
+        page.route("**/*.png", |route| async move { route.abort(None).await })
+            .await
+            .expect("Failed to set up route");
 
-    // Set up route to abort image requests
-    page.route("**/*.png", |route| async move { route.abort(None).await })
-        .await
-        .expect("Failed to set up route");
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    page.goto(&format!("{}/", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    // Try to fetch an image - should fail due to abort
-    let result = page
-        .evaluate_value(
-            r#"
+        // Try to fetch an image - should fail due to abort
+        let result = page
+            .evaluate_value(
+                r#"
         fetch('/image.png')
             .then(() => 'success')
             .catch(() => 'failed')
         "#,
-        )
-        .await
-        .expect("Failed to evaluate");
+            )
+            .await
+            .expect("Failed to evaluate");
 
-    assert_eq!(result, "failed", "Image request should have been aborted");
+        assert_eq!(result, "failed", "Image request should have been aborted");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn route_continue_allows_fetch() {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Set up route that continues all requests
+        page.route("**/*", |route| async move { route.continue_(None).await })
+            .await
+            .expect("Failed to set up route");
 
-    // Set up route that continues all requests
-    page.route("**/*", |route| async move { route.continue_(None).await })
-        .await
-        .expect("Failed to set up route");
+        let response = page
+            .goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("Failed to navigate")
+            .expect("Expected a response");
 
-    let response = page
-        .goto(&format!("{}/", server.url()), None)
-        .await
-        .expect("Failed to navigate")
-        .expect("Expected a response");
+        assert_eq!(
+            response.status(),
+            200,
+            "Request should succeed when continued"
+        );
 
-    assert_eq!(
-        response.status(),
-        200,
-        "Request should succeed when continued"
-    );
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn route_keeps_preflighted_cross_origin_redirect() {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     page.goto(&server.url().replace("127.0.0.1", "localhost"), None)
         .await
@@ -97,117 +97,118 @@ async fn route_keeps_preflighted_cross_origin_redirect() {
 
     assert_eq!(result, "200 file contents");
 
-    browser.close().await.expect("Failed to close browser");
     server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn route_conditional_abort() {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
-
-    // Conditionally abort based on URL
-    page.route("**/*", |route| async move {
-        let request = route.request();
-        if request.url().contains("block-me") {
-            route.abort(None).await
-        } else {
-            route.continue_(None).await
-        }
-    })
-    .await
-    .expect("Failed to set up route");
-
-    page.goto(&format!("{}/", server.url()), None)
+    crate::common::with_page(async |page| {
+        // Conditionally abort based on URL
+        page.route("**/*", |route| async move {
+            let request = route.request();
+            if request.url().contains("block-me") {
+                route.abort(None).await
+            } else {
+                route.continue_(None).await
+            }
+        })
         .await
-        .expect("Failed to navigate");
+        .expect("Failed to set up route");
 
-    // Request with "block-me" should fail
-    let blocked = page
-        .evaluate_value(
-            r#"
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("Failed to navigate");
+
+        // Request with "block-me" should fail
+        let blocked = page
+            .evaluate_value(
+                r#"
         fetch('/block-me')
             .then(() => 'success')
             .catch(() => 'failed')
         "#,
-        )
-        .await
-        .expect("Failed to evaluate");
-    assert_eq!(
-        blocked, "failed",
-        "Request with 'block-me' should be blocked"
-    );
+            )
+            .await
+            .expect("Failed to evaluate");
+        assert_eq!(
+            blocked, "failed",
+            "Request with 'block-me' should be blocked"
+        );
 
-    // Normal request should succeed
-    let allowed = page
-        .evaluate_value(
-            r#"
+        // Normal request should succeed
+        let allowed = page
+            .evaluate_value(
+                r#"
         fetch('/allowed')
             .then(() => 'success')
             .catch(() => 'failed')
         "#,
-        )
-        .await
-        .expect("Failed to evaluate");
-    assert_eq!(allowed, "success", "Normal request should succeed");
+            )
+            .await
+            .expect("Failed to evaluate");
+        assert_eq!(allowed, "success", "Normal request should succeed");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn route_pattern_specificity() {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Set up multiple routes with different patterns
+        page.route("**/*.css", |route| async move { route.abort(None).await })
+            .await
+            .expect("Failed to set up CSS route");
 
-    // Set up multiple routes with different patterns
-    page.route("**/*.css", |route| async move { route.abort(None).await })
+        page.route("**/*.js", |route| async move { route.abort(None).await })
+            .await
+            .expect("Failed to set up JS route");
+
+        page.route(
+            "**/*.html",
+            |route| async move { route.continue_(None).await },
+        )
         .await
-        .expect("Failed to set up CSS route");
+        .expect("Failed to set up HTML route");
 
-    page.route("**/*.js", |route| async move { route.abort(None).await })
-        .await
-        .expect("Failed to set up JS route");
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    page.route(
-        "**/*.html",
-        |route| async move { route.continue_(None).await },
-    )
-    .await
-    .expect("Failed to set up HTML route");
-
-    page.goto(&format!("{}/", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    // CSS should be blocked
-    let css_result = page
-        .evaluate_value(
-            r#"
+        // CSS should be blocked
+        let css_result = page
+            .evaluate_value(
+                r#"
         fetch('/style.css')
             .then(() => 'success')
             .catch(() => 'failed')
         "#,
-        )
-        .await
-        .expect("Failed to evaluate");
-    assert_eq!(css_result, "failed", "CSS should be blocked");
+            )
+            .await
+            .expect("Failed to evaluate");
+        assert_eq!(css_result, "failed", "CSS should be blocked");
 
-    // JS should be blocked
-    let js_result = page
-        .evaluate_value(
-            r#"
+        // JS should be blocked
+        let js_result = page
+            .evaluate_value(
+                r#"
         fetch('/script.js')
             .then(() => 'success')
             .catch(() => 'failed')
         "#,
-        )
-        .await
-        .expect("Failed to evaluate");
-    assert_eq!(js_result, "failed", "JS should be blocked");
+            )
+            .await
+            .expect("Failed to evaluate");
+        assert_eq!(js_result, "failed", "JS should be blocked");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 // Cross-browser route tests are in network_route_cross_browser_test.rs
@@ -219,231 +220,231 @@ async fn route_pattern_specificity() {
 #[tokio::test]
 async fn route_pattern_matching_wildcard() {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Track which handlers were called
+        let png_called = Arc::new(Mutex::new(false));
+        let js_called = Arc::new(Mutex::new(false));
+        let all_called = Arc::new(Mutex::new(false));
 
-    // Track which handlers were called
-    let png_called = Arc::new(Mutex::new(false));
-    let js_called = Arc::new(Mutex::new(false));
-    let all_called = Arc::new(Mutex::new(false));
+        let png_called_clone = png_called.clone();
+        let js_called_clone = js_called.clone();
+        let all_called_clone = all_called.clone();
 
-    let png_called_clone = png_called.clone();
-    let js_called_clone = js_called.clone();
-    let all_called_clone = all_called.clone();
+        // Notify fires when the wildcard handler runs (covers the HTML navigation request)
+        let notify = Arc::new(Notify::new());
+        let notify_clone = notify.clone();
 
-    // Notify fires when the wildcard handler runs (covers the HTML navigation request)
-    let notify = Arc::new(Notify::new());
-    let notify_clone = notify.clone();
+        // Register handlers for different patterns
+        // Note: Last registered wins, so order matters
 
-    // Register handlers for different patterns
-    // Note: Last registered wins, so order matters
-
-    // Handler for all requests (should NOT be called if more specific handler matches)
-    page.route("**/*", move |route| {
-        let all_called = all_called_clone.clone();
-        let n = notify_clone.clone();
-        async move {
-            *all_called.lock().unwrap() = true;
-            n.notify_one();
-            route.continue_(None).await
-        }
-    })
-    .await
-    .expect("Failed to set up wildcard route");
-
-    // Handler for PNG images (more specific, registered last, should win)
-    page.route("**/*.png", move |route| {
-        let png_called = png_called_clone.clone();
-        async move {
-            *png_called.lock().unwrap() = true;
-            route.abort(None).await
-        }
-    })
-    .await
-    .expect("Failed to set up PNG route");
-
-    // Handler for JS files
-    page.route("**/*.js", move |route| {
-        let js_called = js_called_clone.clone();
-        async move {
-            *js_called.lock().unwrap() = true;
-            route.abort(None).await
-        }
-    })
-    .await
-    .expect("Failed to set up JS route");
-
-    // Navigate - HTML should match wildcard and continue
-    page.goto(&format!("{}/", server.url()), None)
+        // Handler for all requests (should NOT be called if more specific handler matches)
+        page.route("**/*", move |route| {
+            let all_called = all_called_clone.clone();
+            let n = notify_clone.clone();
+            async move {
+                *all_called.lock().unwrap() = true;
+                n.notify_one();
+                route.continue_(None).await
+            }
+        })
         .await
-        .expect("Failed to navigate");
+        .expect("Failed to set up wildcard route");
 
-    notified_or_timeout(&notify, 5000, "wildcard route handler").await;
+        // Handler for PNG images (more specific, registered last, should win)
+        page.route("**/*.png", move |route| {
+            let png_called = png_called_clone.clone();
+            async move {
+                *png_called.lock().unwrap() = true;
+                route.abort(None).await
+            }
+        })
+        .await
+        .expect("Failed to set up PNG route");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        // Handler for JS files
+        page.route("**/*.js", move |route| {
+            let js_called = js_called_clone.clone();
+            async move {
+                *js_called.lock().unwrap() = true;
+                route.abort(None).await
+            }
+        })
+        .await
+        .expect("Failed to set up JS route");
 
-    // Verify wildcard handler was called for HTML (most general pattern wins for this URL)
-    tracing::info!(
-        "Handler calls - all: {}, png: {}, js: {}",
-        *all_called.lock().unwrap(),
-        *png_called.lock().unwrap(),
-        *js_called.lock().unwrap()
-    );
+        // Navigate - HTML should match wildcard and continue
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("Failed to navigate");
+
+        notified_or_timeout(&notify, 5000, "wildcard route handler").await;
+
+        server.shutdown();
+
+        // Verify wildcard handler was called for HTML (most general pattern wins for this URL)
+        tracing::info!(
+            "Handler calls - all: {}, png: {}, js: {}",
+            *all_called.lock().unwrap(),
+            *png_called.lock().unwrap(),
+            *js_called.lock().unwrap()
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn route_pattern_priority() {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Track handler calls
+        let first_called = Arc::new(Mutex::new(0));
+        let second_called = Arc::new(Mutex::new(0));
 
-    // Track handler calls
-    let first_called = Arc::new(Mutex::new(0));
-    let second_called = Arc::new(Mutex::new(0));
+        let first_called_clone = first_called.clone();
+        let second_called_clone = second_called.clone();
 
-    let first_called_clone = first_called.clone();
-    let second_called_clone = second_called.clone();
+        // Notify fires when the second (last-registered) handler runs
+        let notify = Arc::new(Notify::new());
+        let notify_clone = notify.clone();
 
-    // Notify fires when the second (last-registered) handler runs
-    let notify = Arc::new(Notify::new());
-    let notify_clone = notify.clone();
-
-    // Register first handler
-    page.route("**/*", move |route| {
-        let first_called = first_called_clone.clone();
-        async move {
-            *first_called.lock().unwrap() += 1;
-            route.continue_(None).await
-        }
-    })
-    .await
-    .expect("Failed to set up first route");
-
-    // Register second handler with same pattern (should win due to last-registered-wins)
-    page.route("**/*", move |route| {
-        let second_called = second_called_clone.clone();
-        let n = notify_clone.clone();
-        async move {
-            *second_called.lock().unwrap() += 1;
-            n.notify_one();
-            route.continue_(None).await
-        }
-    })
-    .await
-    .expect("Failed to set up second route");
-
-    // Navigate
-    page.goto(&format!("{}/", server.url()), None)
+        // Register first handler
+        page.route("**/*", move |route| {
+            let first_called = first_called_clone.clone();
+            async move {
+                *first_called.lock().unwrap() += 1;
+                route.continue_(None).await
+            }
+        })
         .await
-        .expect("Failed to navigate");
+        .expect("Failed to set up first route");
 
-    notified_or_timeout(&notify, 5000, "second route handler").await;
+        // Register second handler with same pattern (should win due to last-registered-wins)
+        page.route("**/*", move |route| {
+            let second_called = second_called_clone.clone();
+            let n = notify_clone.clone();
+            async move {
+                *second_called.lock().unwrap() += 1;
+                n.notify_one();
+                route.continue_(None).await
+            }
+        })
+        .await
+        .expect("Failed to set up second route");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        // Navigate
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    // Last registered handler should be called
-    assert_eq!(
-        *first_called.lock().unwrap(),
-        0,
-        "First handler should NOT be called (last registered wins)"
-    );
-    assert!(
-        *second_called.lock().unwrap() > 0,
-        "Second handler should be called (last registered wins)"
-    );
+        notified_or_timeout(&notify, 5000, "second route handler").await;
+
+        server.shutdown();
+
+        // Last registered handler should be called
+        assert_eq!(
+            *first_called.lock().unwrap(),
+            0,
+            "First handler should NOT be called (last registered wins)"
+        );
+        assert!(
+            *second_called.lock().unwrap() > 0,
+            "Second handler should be called (last registered wins)"
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn route_conditional_matching() {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Test: Handler can inspect URL and conditionally abort
+        let abort_count = Arc::new(Mutex::new(0));
+        let continue_count = Arc::new(Mutex::new(0));
 
-    // Test: Handler can inspect URL and conditionally abort
-    let abort_count = Arc::new(Mutex::new(0));
-    let continue_count = Arc::new(Mutex::new(0));
+        let abort_count_clone = abort_count.clone();
+        let continue_count_clone = continue_count.clone();
 
-    let abort_count_clone = abort_count.clone();
-    let continue_count_clone = continue_count.clone();
+        let notify = Arc::new(Notify::new());
+        let notify_clone = notify.clone();
 
-    let notify = Arc::new(Notify::new());
-    let notify_clone = notify.clone();
+        page.route("**/*", move |route| {
+            let abort_count = abort_count_clone.clone();
+            let continue_count = continue_count_clone.clone();
+            let n = notify_clone.clone();
+            async move {
+                let request = route.request();
+                let url = request.url();
 
-    page.route("**/*", move |route| {
-        let abort_count = abort_count_clone.clone();
-        let continue_count = continue_count_clone.clone();
-        let n = notify_clone.clone();
-        async move {
-            let request = route.request();
-            let url = request.url();
-
-            if url.contains("image") || url.contains(".png") || url.contains(".jpg") {
-                *abort_count.lock().unwrap() += 1;
-                route.abort(None).await
-            } else {
-                *continue_count.lock().unwrap() += 1;
-                n.notify_one();
-                route.continue_(None).await
+                if url.contains("image") || url.contains(".png") || url.contains(".jpg") {
+                    *abort_count.lock().unwrap() += 1;
+                    route.abort(None).await
+                } else {
+                    *continue_count.lock().unwrap() += 1;
+                    n.notify_one();
+                    route.continue_(None).await
+                }
             }
-        }
-    })
-    .await
-    .expect("Failed to set up conditional route");
-
-    // Navigate (should continue)
-    page.goto(&format!("{}/", server.url()), None)
+        })
         .await
-        .expect("Failed to navigate");
+        .expect("Failed to set up conditional route");
 
-    notified_or_timeout(&notify, 5000, "conditional route continue handler").await;
+        // Navigate (should continue)
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        notified_or_timeout(&notify, 5000, "conditional route continue handler").await;
 
-    assert!(
-        *continue_count.lock().unwrap() > 0,
-        "Continue should be called for HTML"
-    );
+        server.shutdown();
+
+        assert!(
+            *continue_count.lock().unwrap() > 0,
+            "Continue should be called for HTML"
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn route_extension_patterns() {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        // Test file extension glob patterns
+        let html_called = Arc::new(Mutex::new(false));
+        let html_called_clone = html_called.clone();
 
-    // Test file extension glob patterns
-    let html_called = Arc::new(Mutex::new(false));
-    let html_called_clone = html_called.clone();
+        let notify = Arc::new(Notify::new());
+        let notify_clone = notify.clone();
 
-    let notify = Arc::new(Notify::new());
-    let notify_clone = notify.clone();
-
-    // Pattern: match .html files (but server returns / without extension)
-    // So use a pattern that matches URLs ending with /
-    page.route("**/", move |route| {
-        let html_called = html_called_clone.clone();
-        let n = notify_clone.clone();
-        async move {
-            *html_called.lock().unwrap() = true;
-            n.notify_one();
-            route.continue_(None).await
-        }
-    })
-    .await
-    .expect("Failed to set up root path route");
-
-    page.goto(&format!("{}/", server.url()), None)
+        // Pattern: match .html files (but server returns / without extension)
+        // So use a pattern that matches URLs ending with /
+        page.route("**/", move |route| {
+            let html_called = html_called_clone.clone();
+            let n = notify_clone.clone();
+            async move {
+                *html_called.lock().unwrap() = true;
+                n.notify_one();
+                route.continue_(None).await
+            }
+        })
         .await
-        .expect("Failed to navigate");
+        .expect("Failed to set up root path route");
 
-    notified_or_timeout(&notify, 5000, "extension pattern route handler").await;
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("Failed to navigate");
 
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
+        notified_or_timeout(&notify, 5000, "extension pattern route handler").await;
 
-    assert!(
-        *html_called.lock().unwrap(),
-        "Extension/path pattern should work"
-    );
+        server.shutdown();
+
+        assert!(
+            *html_called.lock().unwrap(),
+            "Extension/path pattern should work"
+        );
+    })
+    .await;
 }
 
 // ============================================================================

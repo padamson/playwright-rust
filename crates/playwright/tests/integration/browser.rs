@@ -189,15 +189,16 @@ async fn launch_all_three_browsers() {
 
 #[tokio::test]
 async fn browser_close() {
-    let (_pw, browser, _page) = crate::common::setup().await;
+    crate::common::with_launched_page(async |_, browser, _page| {
+        // Verify browser is open
+        assert_eq!(browser.name(), "chromium");
 
-    // Verify browser is open
-    assert_eq!(browser.name(), "chromium");
+        // Close browser
+        browser.close().await.expect("Failed to close browser");
 
-    // Close browser
-    browser.close().await.expect("Failed to close browser");
-
-    tracing::info!("✓ Browser closed successfully");
+        tracing::info!("✓ Browser closed successfully");
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -230,32 +231,33 @@ async fn close_multiple_browsers() {
 
 #[tokio::test]
 async fn browser_is_connected() {
-    let (_pw, browser, _page) = crate::common::setup().await;
+    crate::common::with_launched_page(async |_, browser, _page| {
+        // Should be connected initially
+        assert!(
+            browser.is_connected(),
+            "Browser should be connected after launch"
+        );
 
-    // Should be connected initially
-    assert!(
-        browser.is_connected(),
-        "Browser should be connected after launch"
-    );
+        // Close browser
+        browser.close().await.expect("Failed to close browser");
 
-    // Close browser
-    browser.close().await.expect("Failed to close browser");
+        // Should be disconnected after close
+        // Note: close() waits for the server to process the close command,
+        // which should trigger the "disconnected" event before returning or shortly after.
 
-    // Should be disconnected after close
-    // Note: close() waits for the server to process the close command,
-    // which should trigger the "disconnected" event before returning or shortly after.
+        // The "disconnected" event may arrive shortly after close(); poll for it
+        // rather than guessing a fixed delay.
+        crate::common::poll_until(std::time::Duration::from_secs(3), || {
+            !browser.is_connected()
+        })
+        .await;
 
-    // The "disconnected" event may arrive shortly after close(); poll for it
-    // rather than guessing a fixed delay.
-    crate::common::poll_until(std::time::Duration::from_secs(3), || {
-        !browser.is_connected()
+        assert!(
+            !browser.is_connected(),
+            "Browser should be disconnected after close"
+        );
     })
     .await;
-
-    assert!(
-        !browser.is_connected(),
-        "Browser should be disconnected after close"
-    );
 }
 
 /// Exercise Browser::bind / unbind — exposes the browser over WebSocket so
@@ -264,41 +266,40 @@ async fn browser_is_connected() {
 #[tokio::test]
 async fn browser_bind_and_unbind() {
     use playwright_rs::protocol::BindOptions;
-    let (_pw, browser, _page) = crate::common::setup().await;
+    crate::common::with_launched_page(async |_, browser, _page| {
+        // Bind on an ephemeral TCP port so we can verify the endpoint is reachable
+        let result = browser
+            .bind(
+                "playwright-rs-bind-test",
+                Some({
+                    let mut options = BindOptions::default().host("127.0.0.1");
+                    options.port = Some(0); // OS-assigned
+                    options
+                }),
+            )
+            .await
+            .expect("bind should succeed");
 
-    // Bind on an ephemeral TCP port so we can verify the endpoint is reachable
-    let result = browser
-        .bind(
-            "playwright-rs-bind-test",
-            Some({
-                let mut options = BindOptions::default().host("127.0.0.1");
-                options.port = Some(0); // OS-assigned
-                options
-            }),
-        )
-        .await
-        .expect("bind should succeed");
+        assert!(
+            result.endpoint.starts_with("ws://"),
+            "endpoint should be a WebSocket URL, got: {}",
+            result.endpoint
+        );
+        assert!(
+            result.endpoint.contains("127.0.0.1"),
+            "endpoint should reference the bound host, got: {}",
+            result.endpoint
+        );
 
-    assert!(
-        result.endpoint.starts_with("ws://"),
-        "endpoint should be a WebSocket URL, got: {}",
-        result.endpoint
-    );
-    assert!(
-        result.endpoint.contains("127.0.0.1"),
-        "endpoint should reference the bound host, got: {}",
-        result.endpoint
-    );
+        browser.unbind().await.expect("unbind should succeed");
 
-    browser.unbind().await.expect("unbind should succeed");
-
-    // unbind is idempotent — a second call must not error
-    browser
-        .unbind()
-        .await
-        .expect("second unbind should be a no-op");
-
-    browser.close().await.expect("Failed to close browser");
+        // unbind is idempotent — a second call must not error
+        browser
+            .unbind()
+            .await
+            .expect("second unbind should be a no-op");
+    })
+    .await;
 }
 
 /// Test that browser.contexts() returns all open browser contexts.
@@ -373,20 +374,19 @@ async fn browser_contexts() {
 /// - Executable path is non-empty
 #[tokio::test]
 async fn browser_type_property() {
-    let (_pw, browser, _page) = crate::common::setup().await;
-
-    let bt = browser.browser_type();
-    assert_eq!(
-        bt.name(),
-        "chromium",
-        "browser_type() should return chromium"
-    );
-    assert!(
-        !bt.executable_path().is_empty(),
-        "browser_type().executable_path() should be non-empty"
-    );
-
-    browser.close().await.expect("Failed to close browser");
+    crate::common::with_launched_page(async |_, browser, _page| {
+        let bt = browser.browser_type();
+        assert_eq!(
+            bt.name(),
+            "chromium",
+            "browser_type() should return chromium"
+        );
+        assert!(
+            !bt.executable_path().is_empty(),
+            "browser_type().executable_path() should be non-empty"
+        );
+    })
+    .await;
 }
 
 /// Test that browser.on_disconnected() handler fires when the browser closes.
@@ -400,37 +400,38 @@ async fn browser_on_disconnected() {
     use std::sync::atomic::{AtomicBool, Ordering};
     use tokio::sync::Notify;
 
-    let (_pw, browser, _page) = crate::common::setup().await;
+    crate::common::with_launched_page(async |_, browser, _page| {
+        let fired = Arc::new(AtomicBool::new(false));
+        let fired_clone = Arc::clone(&fired);
+        let notify = Arc::new(Notify::new());
+        let notify_clone = notify.clone();
 
-    let fired = Arc::new(AtomicBool::new(false));
-    let fired_clone = Arc::clone(&fired);
-    let notify = Arc::new(Notify::new());
-    let notify_clone = notify.clone();
+        browser
+            .on_disconnected(move || {
+                let f = Arc::clone(&fired_clone);
+                let n = notify_clone.clone();
+                async move {
+                    f.store(true, Ordering::SeqCst);
+                    n.notify_one();
+                    Ok(())
+                }
+            })
+            .await
+            .expect("Failed to register on_disconnected handler");
 
-    browser
-        .on_disconnected(move || {
-            let f = Arc::clone(&fired_clone);
-            let n = notify_clone.clone();
-            async move {
-                f.store(true, Ordering::SeqCst);
-                n.notify_one();
-                Ok(())
-            }
-        })
-        .await
-        .expect("Failed to register on_disconnected handler");
+        // Close the browser — this should trigger the disconnected event
+        browser.close().await.expect("Failed to close browser");
 
-    // Close the browser — this should trigger the disconnected event
-    browser.close().await.expect("Failed to close browser");
+        tokio::time::timeout(std::time::Duration::from_secs(5), notify.notified())
+            .await
+            .expect("on_disconnected handler did not fire");
 
-    tokio::time::timeout(std::time::Duration::from_secs(5), notify.notified())
-        .await
-        .expect("on_disconnected handler did not fire");
-
-    assert!(
-        fired.load(Ordering::SeqCst),
-        "on_disconnected handler should have fired after browser.close()"
-    );
+        assert!(
+            fired.load(Ordering::SeqCst),
+            "on_disconnected handler should have fired after browser.close()"
+        );
+    })
+    .await;
 }
 
 /// Test that start_tracing() and stop_tracing() work on Chromium.
@@ -442,62 +443,61 @@ async fn browser_on_disconnected() {
 /// Note: CDP tracing is Chromium-only.
 #[tokio::test]
 async fn browser_tracing() {
-    let (_pw, browser, _page) = crate::common::setup().await;
+    crate::common::with_launched_page(async |_, browser, _page| {
+        // Start tracing with screenshots enabled
+        use playwright_rs::protocol::StartTracingOptions;
+        let options = StartTracingOptions::default().screenshots(true);
+        browser
+            .start_tracing(Some(options))
+            .await
+            .expect("start_tracing should succeed on Chromium");
 
-    // Start tracing with screenshots enabled
-    use playwright_rs::protocol::StartTracingOptions;
-    let options = StartTracingOptions::default().screenshots(true);
-    browser
-        .start_tracing(Some(options))
-        .await
-        .expect("start_tracing should succeed on Chromium");
+        // Do some work in the browser
+        let context = browser
+            .new_context()
+            .await
+            .expect("Failed to create context");
+        let page = context.new_page().await.expect("Failed to create page");
+        page.goto("about:blank", None)
+            .await
+            .expect("Failed to navigate");
+        context.close().await.expect("Failed to close context");
 
-    // Do some work in the browser
-    let context = browser
-        .new_context()
-        .await
-        .expect("Failed to create context");
-    let page = context.new_page().await.expect("Failed to create page");
-    page.goto("about:blank", None)
-        .await
-        .expect("Failed to navigate");
-    context.close().await.expect("Failed to close context");
+        // Stop tracing — should return non-empty bytes
+        let trace_data = browser
+            .stop_tracing()
+            .await
+            .expect("stop_tracing should succeed on Chromium");
 
-    // Stop tracing — should return non-empty bytes
-    let trace_data = browser
-        .stop_tracing()
-        .await
-        .expect("stop_tracing should succeed on Chromium");
-
-    assert!(
-        !trace_data.is_empty(),
-        "stop_tracing should return non-empty trace data"
-    );
-
-    browser.close().await.expect("Failed to close browser");
+        assert!(
+            !trace_data.is_empty(),
+            "stop_tracing should return non-empty trace data"
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn browser_new_browser_cdp_session() {
-    let (_pw, browser, _page) = crate::common::setup().await;
+    crate::common::with_launched_page(async |_, browser, _page| {
+        let session = browser
+            .new_browser_cdp_session()
+            .await
+            .expect("new_browser_cdp_session should succeed on Chromium");
 
-    let session = browser
-        .new_browser_cdp_session()
-        .await
-        .expect("new_browser_cdp_session should succeed on Chromium");
+        let result = session
+            .send("Browser.getVersion", None)
+            .await
+            .expect("CDP Browser.getVersion should succeed");
 
-    let result = session
-        .send("Browser.getVersion", None)
-        .await
-        .expect("CDP Browser.getVersion should succeed");
+        assert!(
+            result.get("product").is_some() || result.get("result").is_some(),
+            "CDP response should contain version info"
+        );
 
-    assert!(
-        result.get("product").is_some() || result.get("result").is_some(),
-        "CDP response should contain version info"
-    );
-
-    session.detach().await.expect("detach should succeed");
-    browser.close().await.expect("Failed to close browser");
+        session.detach().await.expect("detach should succeed");
+    })
+    .await;
 }
 
 #[tokio::test]

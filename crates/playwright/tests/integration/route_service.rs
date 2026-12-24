@@ -76,11 +76,10 @@ async fn assert_cookie_round_trip(page: &playwright_rs::protocol::Page) {
 
 #[tokio::test]
 async fn cookies_the_service_sets_come_back_on_later_requests() {
-    let (_pw, browser, page) = crate::common::setup().await;
-
-    assert_cookie_round_trip(&page).await;
-
-    browser.close().await.expect("close browser");
+    crate::common::with_page(async |page| {
+        assert_cookie_round_trip(page).await;
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -115,7 +114,7 @@ async fn cookies_round_trip_on_webkit() {
 
 #[tokio::test]
 async fn page_route_service_serves_an_axum_app_on_a_made_up_origin() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
 
     page.route_service("http://app.test/**", app())
         .await
@@ -140,7 +139,8 @@ async fn page_route_service_serves_an_axum_app_on_a_made_up_origin() {
         .expect("fetch from the app");
     assert_eq!(todos, "application/json|write tests");
 
-    browser.close().await.expect("close browser");
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -180,7 +180,7 @@ async fn route_service_passes_the_service_status_through() {
 
 #[tokio::test]
 async fn route_service_serves_static_files_with_serve_dir() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
     let dist = tempfile::tempdir().expect("tempdir");
     std::fs::write(
         dist.path().join("index.html"),
@@ -210,107 +210,111 @@ async fn route_service_serves_static_files_with_serve_dir() {
         .expect("read title");
     assert_eq!(title, "Static");
 
-    browser.close().await.expect("close browser");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn route_service_works_on_an_https_origin_without_a_certificate() {
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        page.route_service("https://secure.test/**", app())
+            .await
+            .expect("register the app");
+        page.goto("https://secure.test/", None)
+            .await
+            .expect("navigate to the https origin");
 
-    page.route_service("https://secure.test/**", app())
-        .await
-        .expect("register the app");
-    page.goto("https://secure.test/", None)
-        .await
-        .expect("navigate to the https origin");
-
-    let secure = page
-        .evaluate_value("String(window.isSecureContext) + ':' + location.protocol")
-        .await
-        .expect("probe the security context");
-    assert_eq!(secure, "true:https:");
-
-    browser.close().await.expect("close browser");
+        let secure = page
+            .evaluate_value("String(window.isSecureContext) + ':' + location.protocol")
+            .await
+            .expect("probe the security context");
+        assert_eq!(secure, "true:https:");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn context_route_service_applies_to_every_page() {
-    let (_pw, browser, context) = crate::common::setup_context().await;
+    crate::common::with_page(async |page| {
+        let context = page.context().expect("context");
 
-    context
-        .route_service("http://app.test/**", app())
-        .await
-        .expect("register the app on the context");
-
-    for _ in 0..2 {
-        let page = context.new_page().await.expect("new page");
-        page.goto("http://app.test/", None).await.expect("navigate");
-        let title = page
-            .evaluate_value("document.title")
+        context
+            .route_service("http://app.test/**", app())
             .await
-            .expect("read title");
-        assert_eq!(title, "In-process");
-        page.close().await.expect("close page");
-    }
+            .expect("register the app on the context");
 
-    context.close().await.expect("close context");
-    browser.close().await.expect("close browser");
+        for _ in 0..2 {
+            let page = context.new_page().await.expect("new page");
+            page.goto("http://app.test/", None).await.expect("navigate");
+            let title = page
+                .evaluate_value("document.title")
+                .await
+                .expect("read title");
+            assert_eq!(title, "In-process");
+            page.close().await.expect("close page");
+        }
+
+        context.close().await.expect("close context");
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn a_failing_service_aborts_the_request() {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        let broken = tower::service_fn(|_request: ServiceRequest| async {
+            Err::<http::Response<http_body_util::Full<bytes::Bytes>>, _>(std::io::Error::other(
+                "boom",
+            ))
+        });
+        page.route_service("http://broken.test/**", broken)
+            .await
+            .expect("register the failing service");
 
-    let broken = tower::service_fn(|_request: ServiceRequest| async {
-        Err::<http::Response<http_body_util::Full<bytes::Bytes>>, _>(std::io::Error::other("boom"))
-    });
-    page.route_service("http://broken.test/**", broken)
-        .await
-        .expect("register the failing service");
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .expect("navigate to a real page");
+        let outcome = page
+            .evaluate_value(
+                "fetch('http://broken.test/x').then(() => 'fulfilled').catch(() => 'failed')",
+            )
+            .await
+            .expect("fetch from the failing service");
+        assert_eq!(outcome, "failed");
 
-    page.goto(&format!("{}/", server.url()), None)
-        .await
-        .expect("navigate to a real page");
-    let outcome = page
-        .evaluate_value(
-            "fetch('http://broken.test/x').then(() => 'fulfilled').catch(() => 'failed')",
-        )
-        .await
-        .expect("fetch from the failing service");
-    assert_eq!(outcome, "failed");
+        assert!(
+            page.goto("http://broken.test/", None).await.is_err(),
+            "a navigation the service fails should error, not hang"
+        );
 
-    assert!(
-        page.goto("http://broken.test/", None).await.is_err(),
-        "a navigation the service fails should error, not hang"
-    );
-
-    browser.close().await.expect("close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn requests_outside_the_pattern_reach_the_network() {
     let server = TestServer::start().await;
-    let (_pw, browser, page) = crate::common::setup().await;
+    crate::common::with_page(async |page| {
+        page.route_service("http://app.test/**", app())
+            .await
+            .expect("register the app");
 
-    page.route_service("http://app.test/**", app())
-        .await
-        .expect("register the app");
+        let response = page
+            .goto(&format!("{}/api/echo-request", server.url()), None)
+            .await
+            .expect("navigate to the real server")
+            .expect("a response");
+        assert_eq!(response.status(), 200);
+        assert_eq!(
+            crate::common::echoed_request(page).await["path"],
+            "/api/echo-request"
+        );
 
-    let response = page
-        .goto(&format!("{}/api/echo-request", server.url()), None)
-        .await
-        .expect("navigate to the real server")
-        .expect("a response");
-    assert_eq!(response.status(), 200);
-    assert_eq!(
-        crate::common::echoed_request(&page).await["path"],
-        "/api/echo-request"
-    );
-
-    browser.close().await.expect("close browser");
-    server.shutdown();
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]

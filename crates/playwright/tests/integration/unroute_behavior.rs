@@ -44,91 +44,97 @@ async fn fire_request(page: &playwright_rs::protocol::Page, started: &AtomicBool
 
 #[tokio::test]
 async fn context_unroute_all_wait_returns_after_the_running_handler() {
-    let (_pw, browser, context) = crate::common::setup_context().await;
-    let server = TestServer::start().await;
-    let (started, finished, handler) = slow_handler();
-    context.route("**/slow.txt", handler).await.unwrap();
-    let page = context.new_page().await.unwrap();
-    page.goto(&format!("{}/", server.url()), None)
-        .await
-        .unwrap();
-    fire_request(&page, &started).await;
+    crate::common::with_page(async |page| {
+        let context = page.context().expect("context");
+        let server = TestServer::start().await;
+        let (started, finished, handler) = slow_handler();
+        context.route("**/slow.txt", handler).await.unwrap();
+        let page = context.new_page().await.unwrap();
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .unwrap();
+        fire_request(&page, &started).await;
 
-    context
-        .unroute_all(Some(UnrouteBehavior::Wait))
-        .await
-        .unwrap();
+        context
+            .unroute_all(Some(UnrouteBehavior::Wait))
+            .await
+            .unwrap();
 
-    assert!(
-        finished.load(Ordering::SeqCst),
-        "unroute_all(Wait) returned before the running handler finished"
-    );
-    browser.close().await.unwrap();
-    server.shutdown();
+        assert!(
+            finished.load(Ordering::SeqCst),
+            "unroute_all(Wait) returned before the running handler finished"
+        );
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn context_unroute_all_default_does_not_wait() {
-    let (_pw, browser, context) = crate::common::setup_context().await;
-    let server = TestServer::start().await;
-    let (started, finished, handler) = slow_handler();
-    context.route("**/slow.txt", handler).await.unwrap();
-    let page = context.new_page().await.unwrap();
-    page.goto(&format!("{}/", server.url()), None)
-        .await
-        .unwrap();
-    fire_request(&page, &started).await;
+    crate::common::with_page(async |page| {
+        let context = page.context().expect("context");
+        let server = TestServer::start().await;
+        let (started, finished, handler) = slow_handler();
+        context.route("**/slow.txt", handler).await.unwrap();
+        let page = context.new_page().await.unwrap();
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .unwrap();
+        fire_request(&page, &started).await;
 
-    context.unroute_all(None).await.unwrap();
+        context.unroute_all(None).await.unwrap();
 
-    assert!(
-        !finished.load(Ordering::SeqCst),
-        "unroute_all(None) waited for the running handler"
-    );
-    assert!(poll_until(Duration::from_secs(5), || finished.load(Ordering::SeqCst)).await);
-    browser.close().await.unwrap();
-    server.shutdown();
+        assert!(
+            !finished.load(Ordering::SeqCst),
+            "unroute_all(None) waited for the running handler"
+        );
+        assert!(poll_until(Duration::from_secs(5), || finished.load(Ordering::SeqCst)).await);
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn page_unroute_all_wait_returns_after_the_running_handler() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
-    let (started, finished, handler) = slow_handler();
-    page.route("**/slow.txt", handler).await.unwrap();
-    page.goto(&format!("{}/", server.url()), None)
-        .await
-        .unwrap();
-    fire_request(&page, &started).await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
+        let (started, finished, handler) = slow_handler();
+        page.route("**/slow.txt", handler).await.unwrap();
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .unwrap();
+        fire_request(page, &started).await;
 
-    page.unroute_all(Some(UnrouteBehavior::Wait)).await.unwrap();
+        page.unroute_all(Some(UnrouteBehavior::Wait)).await.unwrap();
 
-    assert!(
-        finished.load(Ordering::SeqCst),
-        "unroute_all(Wait) returned before the running handler finished"
-    );
-    browser.close().await.unwrap();
-    server.shutdown();
+        assert!(
+            finished.load(Ordering::SeqCst),
+            "unroute_all(Wait) returned before the running handler finished"
+        );
+        server.shutdown();
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn page_unroute_all_default_does_not_wait() {
-    let (_pw, browser, page) = crate::common::setup().await;
-    let server = TestServer::start().await;
-    let (started, finished, handler) = slow_handler();
-    page.route("**/slow.txt", handler).await.unwrap();
-    page.goto(&format!("{}/", server.url()), None)
-        .await
-        .unwrap();
-    fire_request(&page, &started).await;
+    crate::common::with_page(async |page| {
+        let server = TestServer::start().await;
+        let (started, finished, handler) = slow_handler();
+        page.route("**/slow.txt", handler).await.unwrap();
+        page.goto(&format!("{}/", server.url()), None)
+            .await
+            .unwrap();
+        fire_request(page, &started).await;
 
-    page.unroute_all(None).await.unwrap();
+        page.unroute_all(None).await.unwrap();
 
-    assert!(
-        !finished.load(Ordering::SeqCst),
-        "unroute_all(None) waited for the running handler"
-    );
-    assert!(poll_until(Duration::from_secs(5), || finished.load(Ordering::SeqCst)).await);
-    browser.close().await.unwrap();
-    server.shutdown();
+        assert!(
+            !finished.load(Ordering::SeqCst),
+            "unroute_all(None) waited for the running handler"
+        );
+        assert!(poll_until(Duration::from_secs(5), || finished.load(Ordering::SeqCst)).await);
+        server.shutdown();
+    })
+    .await;
 }
