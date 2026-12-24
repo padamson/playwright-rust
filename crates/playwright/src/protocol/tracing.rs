@@ -171,48 +171,6 @@ impl From<bool> for TraceSnapshots {
     }
 }
 
-#[cfg(test)]
-mod to_json_tests {
-    use super::*;
-
-    #[test]
-    fn keys_are_the_driver_spellings() {
-        let params = TracingStartOptions::default()
-            .name("t")
-            .screenshots(true)
-            .snapshots(TraceSnapshots::default().dom(true).aria(false).screen(true))
-            .live(false)
-            .to_json();
-
-        assert_eq!(
-            params,
-            serde_json::json!({
-                "name": "t",
-                "screencast": true,
-                "snapshotDom": true,
-                "snapshotAria": false,
-                "snapshotScreen": true,
-                "live": false,
-            })
-        );
-    }
-
-    #[test]
-    fn a_bool_selects_the_dom_snapshot_alone() {
-        let params = TracingStartOptions::default().snapshots(true).to_json();
-
-        assert_eq!(params, serde_json::json!({ "snapshotDom": true }));
-    }
-
-    #[test]
-    fn unset_options_send_no_keys() {
-        assert_eq!(
-            TracingStartOptions::default().to_json(),
-            serde_json::json!({})
-        );
-    }
-}
-
 /// Options for stopping a trace recording.
 ///
 /// See: <https://playwright.dev/docs/api/class-tracing#tracing-stop>
@@ -566,5 +524,47 @@ impl std::fmt::Debug for Tracing {
         f.debug_struct("Tracing")
             .field("guid", &self.guid())
             .finish()
+    }
+}
+
+#[cfg(test)]
+mod to_json_tests {
+    use super::*;
+
+    #[test]
+    fn keys_are_the_driver_spellings() {
+        let params = TracingStartOptions::default()
+            .name("t")
+            .screenshots(true)
+            .snapshots(TraceSnapshots::default().dom(true).aria(false).screen(true))
+            .live(false)
+            .to_json();
+
+        assert_eq!(
+            params,
+            serde_json::json!({
+                "name": "t",
+                "screencast": true,
+                "snapshotDom": true,
+                "snapshotAria": false,
+                "snapshotScreen": true,
+                "live": false,
+            })
+        );
+    }
+
+    #[test]
+    fn a_bool_selects_the_dom_snapshot_alone() {
+        let params = TracingStartOptions::default().snapshots(true).to_json();
+
+        assert_eq!(params, serde_json::json!({ "snapshotDom": true }));
+    }
+
+    #[test]
+    fn unset_options_send_no_keys() {
+        assert_eq!(
+            TracingStartOptions::default().to_json(),
+            serde_json::json!({})
+        );
     }
 }
