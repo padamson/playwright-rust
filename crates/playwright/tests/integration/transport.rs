@@ -1,5 +1,4 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::Playwright;
 use playwright_rs::server::{playwright_server::PlaywrightServer, transport::PipeTransport};
 use serde_json::json;
 use tokio::io::AsyncWriteExt;
@@ -424,64 +423,50 @@ async fn odd_sized_messages() {
     let _ = read_task.await;
 }
 
-// Ideally we reuse the existing test_server.rs in tests/
-
 #[tokio::test]
 async fn websocket_interception() {
-    crate::common::init_tracing();
     let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-    let page = browser.new_page().await.expect("Failed to create page");
+    crate::common::with_page(async |page| {
+        // Setup WebSocket event handler
+        let ws_event_fired = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let ws_event_fired_clone = ws_event_fired.clone();
 
-    // Setup WebSocket event handler
-    // This API does not exist yet -> RED
-    let ws_event_fired = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let ws_event_fired_clone = ws_event_fired.clone();
+        page.on_websocket(move |ws| {
+            let fired = ws_event_fired_clone.clone();
+            Box::pin(async move {
+                fired.store(true, std::sync::atomic::Ordering::SeqCst);
+                println!("WebSocket opened: {}", ws.url());
 
-    page.on_websocket(move |ws| {
-        let fired = ws_event_fired_clone.clone();
-        Box::pin(async move {
-            fired.store(true, std::sync::atomic::Ordering::SeqCst);
-            println!("WebSocket opened: {}", ws.url());
+                // Verify URL
+                assert!(ws.url().contains("ws://"));
 
-            // Verify URL
-            assert!(ws.url().contains("ws://"));
-
-            // Listen for frames
-            ws.on_frame_sent(|data| {
-                Box::pin(async move {
-                    println!("Frame sent: {:?}", data);
-                    Ok(())
+                // Listen for frames
+                ws.on_frame_sent(|data| {
+                    Box::pin(async move {
+                        println!("Frame sent: {:?}", data);
+                        Ok(())
+                    })
                 })
+                .await
+                .unwrap();
+
+                Ok(())
             })
-            .await
-            .unwrap();
-
-            Ok(())
         })
-    })
-    .await
-    .expect("Failed to register websocket handler");
-
-    // Navigate to a page that opens a WebSocket
-    // We need to add a websocket test page to test_server
-    page.goto(&format!("{}/websocket.html", server.url()), None)
         .await
-        .expect("Failed to navigate");
+        .expect("Failed to register websocket handler");
 
-    let fired = crate::common::poll_until(std::time::Duration::from_secs(5), || {
-        ws_event_fired.load(std::sync::atomic::Ordering::SeqCst)
+        // Navigate to a page that opens a WebSocket
+        page.goto(&format!("{}/websocket.html", server.url()), None)
+            .await
+            .expect("Failed to navigate");
+
+        let fired = crate::common::poll_until(std::time::Duration::from_secs(5), || {
+            ws_event_fired.load(std::sync::atomic::Ordering::SeqCst)
+        })
+        .await;
+        assert!(fired, "on_websocket handler should have been called");
     })
     .await;
-    assert!(fired, "on_websocket handler should have been called");
-
-    browser.close().await.expect("Failed to close browser");
     server.shutdown();
 }

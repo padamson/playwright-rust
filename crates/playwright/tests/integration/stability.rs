@@ -766,50 +766,40 @@ async fn resource_limit_stress() {
 
 #[tokio::test]
 async fn error_quality_element_not_found() {
-    crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Quality: Element Not Found ===\n");
 
     let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-    let page = browser.new_page().await.expect("Failed to create page");
+    crate::common::with_page(async |page| {
+        page.goto(&format!("{}/locators.html", server.url()), None)
+            .await
+            .expect("Navigation failed");
 
-    page.goto(&format!("{}/locators.html", server.url()), None)
-        .await
-        .expect("Navigation failed");
+        // Test: Element not found error should include selector
+        let locator = page.locator("button.does-not-exist");
 
-    // Test: Element not found error should include selector
-    let locator = page.locator("button.does-not-exist");
+        // Use short timeout (1s instead of default 30s) to speed up test
+        let options = ClickOptions::builder().timeout(1000.0).build();
+        let result = locator.click(Some(options)).await;
 
-    // Use short timeout (1s instead of default 30s) to speed up test
-    let options = ClickOptions::builder().timeout(1000.0).build();
-    let result = locator.click(Some(options)).await;
+        assert!(result.is_err(), "Expected error for non-existent element");
 
-    assert!(result.is_err(), "Expected error for non-existent element");
+        let error_msg = format!("{:?}", result.unwrap_err());
+        tracing::info!("Error message: {}", error_msg);
 
-    let error_msg = format!("{:?}", result.unwrap_err());
-    tracing::info!("Error message: {}", error_msg);
+        // ASSERTION: Error should mention the selector
+        assert!(
+            error_msg.contains("does-not-exist") || error_msg.contains("button"),
+            "Error should include selector: {}",
+            error_msg
+        );
 
-    // ASSERTION: Error should mention the selector
-    assert!(
-        error_msg.contains("does-not-exist") || error_msg.contains("button"),
-        "Error should include selector: {}",
-        error_msg
-    );
+        // ASSERTION: Error should indicate what operation failed
+        // Expected improvement: "Failed to click: Element not found: button.does-not-exist"
+        // Current state might just say "Element not found"
 
-    // ASSERTION: Error should indicate what operation failed
-    // Expected improvement: "Failed to click: Element not found: button.does-not-exist"
-    // Current state might just say "Element not found"
-
-    tracing::info!("\n✓ Element not found error includes selector");
-
-    browser.close().await.expect("Failed to close browser");
+        tracing::info!("\n✓ Element not found error includes selector");
+    })
+    .await;
     server.shutdown();
 }
 
@@ -819,48 +809,38 @@ async fn error_quality_element_not_found() {
 
 #[tokio::test]
 async fn error_quality_navigation_timeout() {
-    crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Quality: Navigation Timeout ===\n");
 
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-    let page = browser.new_page().await.expect("Failed to create page");
+    crate::common::with_page(async |page| {
+        // Test: Timeout error should include duration and URL.
+        // 192.0.2.1 is in TEST-NET-1 (RFC 5737), reserved as never-routed; a
+        // private-space address like 10.x.x.x can be silently forwarded by a
+        // corporate/hotel gateway, which TCP-RSTs the connection instead of
+        // letting it hang for the timeout test.
+        let timeout_duration = Duration::from_millis(100);
+        let target_url = "http://192.0.2.1:9999/page.html";
+        let options = GotoOptions::new().timeout(timeout_duration);
+        let result = page.goto(target_url, Some(options)).await;
 
-    // Test: Timeout error should include duration and URL.
-    // 192.0.2.1 is in TEST-NET-1 (RFC 5737), reserved as never-routed; a
-    // private-space address like 10.x.x.x can be silently forwarded by a
-    // corporate/hotel gateway, which TCP-RSTs the connection instead of
-    // letting it hang for the timeout test.
-    let timeout_duration = Duration::from_millis(100);
-    let target_url = "http://192.0.2.1:9999/page.html";
-    let options = GotoOptions::new().timeout(timeout_duration);
-    let result = page.goto(target_url, Some(options)).await;
+        assert!(result.is_err(), "Expected timeout error");
 
-    assert!(result.is_err(), "Expected timeout error");
+        let error_msg = format!("{:?}", result.unwrap_err());
+        tracing::info!("Error message: {}", error_msg);
 
-    let error_msg = format!("{:?}", result.unwrap_err());
-    tracing::info!("Error message: {}", error_msg);
+        // ASSERTION: Error should mention timeout
+        assert!(
+            error_msg.contains("Timeout") || error_msg.contains("timeout"),
+            "Error should mention timeout: {}",
+            error_msg
+        );
 
-    // ASSERTION: Error should mention timeout
-    assert!(
-        error_msg.contains("Timeout") || error_msg.contains("timeout"),
-        "Error should mention timeout: {}",
-        error_msg
-    );
+        // ASSERTION: Error should ideally include URL
+        // Expected improvement: "Navigation timeout after 100ms navigating to http://192.0.2.1:9999/page.html"
+        // Current state might just say "Timeout: ..."
 
-    // ASSERTION: Error should ideally include URL
-    // Expected improvement: "Navigation timeout after 100ms navigating to http://192.0.2.1:9999/page.html"
-    // Current state might just say "Timeout: ..."
-
-    tracing::info!("\n✓ Navigation timeout error includes timeout duration");
-
-    browser.close().await.expect("Failed to close browser");
+        tracing::info!("\n✓ Navigation timeout error includes timeout duration");
+    })
+    .await;
 }
 
 // ============================================================================
@@ -869,37 +849,16 @@ async fn error_quality_navigation_timeout() {
 
 #[tokio::test]
 async fn error_quality_invalid_url() {
-    crate::common::init_tracing();
-    tracing::info!("\n=== Testing Error Quality: Invalid URL ===\n");
+    crate::common::with_page(async |page| {
+        let error = page
+            .goto("not-a-valid-url", None)
+            .await
+            .expect_err("a relative URL has nothing to resolve against")
+            .to_string();
 
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    // Test: Invalid URL error should be descriptive
-    let invalid_url = "not-a-valid-url";
-    let result = page.goto(invalid_url, None).await;
-
-    assert!(result.is_err(), "Expected error for invalid URL");
-
-    let error_msg = format!("{:?}", result.unwrap_err());
-    tracing::info!("Error message: {}", error_msg);
-
-    // ASSERTION: Error should indicate what was wrong with the URL
-    // Expected improvement: "Invalid URL: 'not-a-valid-url' is not a valid URL"
-    // or "Navigation failed: Cannot navigate to 'not-a-valid-url' (invalid URL format)"
-
-    assert!(!error_msg.is_empty(), "Error message should not be empty");
-
-    tracing::info!("\n✓ Invalid URL error is descriptive");
-
-    browser.close().await.expect("Failed to close browser");
+        assert!(error.contains("Cannot navigate to invalid URL"), "{error}");
+    })
+    .await;
 }
 
 // ============================================================================
@@ -908,36 +867,21 @@ async fn error_quality_invalid_url() {
 
 #[tokio::test]
 async fn error_quality_connection_failed() {
-    crate::common::init_tracing();
-    tracing::info!("\n=== Testing Error Quality: Connection Failed ===\n");
+    // Below the range test servers bind, and not a port Chromium blocks.
+    let url = "http://127.0.0.1:2/";
 
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-    let page = browser.new_page().await.expect("Failed to create page");
+    crate::common::with_page(async |page| {
+        let error = page
+            .goto(url, None)
+            .await
+            .expect_err("nothing listens there")
+            .to_string();
 
-    // Test: Connection refused error should be descriptive
-    let unreachable_url = "http://localhost:59999/";
-    let result = page.goto(unreachable_url, None).await;
-
-    assert!(result.is_err(), "Expected connection error");
-
-    let error_msg = format!("{:?}", result.unwrap_err());
-    tracing::info!("Error message: {}", error_msg);
-
-    // ASSERTION: Error should explain the connection failure
-    // Expected improvement: "Connection failed: Cannot connect to http://localhost:59999/ (connection refused)"
-
-    assert!(!error_msg.is_empty(), "Error message should not be empty");
-
-    tracing::info!("\n✓ Connection failed error is descriptive");
-
-    browser.close().await.expect("Failed to close browser");
+        for token in ["ERR_CONNECTION_REFUSED", url] {
+            assert!(error.contains(token), "{token} missing from {error}");
+        }
+    })
+    .await;
 }
 
 // ============================================================================
@@ -946,136 +890,33 @@ async fn error_quality_connection_failed() {
 
 #[tokio::test]
 async fn error_quality_operation_after_close() {
-    crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Quality: Operation After Close ===\n");
 
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-    let page = browser.new_page().await.expect("Failed to create page");
+    crate::common::with_page(async |page| {
+        // Close the page
+        page.close().await.expect("Failed to close page");
 
-    // Close the page
-    page.close().await.expect("Failed to close page");
+        // Test: Operating on closed page should give helpful error
+        let result = page.goto("https://example.com", None).await;
 
-    // Test: Operating on closed page should give helpful error
-    let result = page.goto("https://example.com", None).await;
-
-    assert!(result.is_err(), "Expected error for closed page");
-
-    let error_msg = format!("{:?}", result.unwrap_err());
-    tracing::info!("Error message: {}", error_msg);
-
-    // ASSERTION: Error should explain that the target was closed
-    // Expected improvement: "Page is closed: Cannot perform navigation on a closed page"
-    // Current state might say "Target closed" or "Channel closed"
-
-    assert!(
-        error_msg.contains("closed") || error_msg.contains("Closed"),
-        "Error should mention that page is closed: {}",
-        error_msg
-    );
-
-    tracing::info!("\n✓ Operation after close error is descriptive");
-
-    browser.close().await.expect("Failed to close browser");
-}
-
-// ============================================================================
-// Error Quality Test: Assertion Timeout
-// ============================================================================
-
-#[tokio::test]
-async fn error_quality_assertion_timeout() {
-    crate::common::init_tracing();
-    tracing::info!("\n=== Testing Error Quality: Assertion Timeout ===\n");
-
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/locators.html", server.url()), None)
-        .await
-        .expect("Navigation failed");
-
-    // Test: Assertion timeout should include what was being asserted
-    let locator = page.locator("button.does-not-exist");
-
-    // Try to click non-existent element with short timeout (1s instead of default 30s)
-    let options = ClickOptions::builder().timeout(1000.0).build();
-    let result = locator.click(Some(options)).await;
-
-    if let Err(e) = result {
-        let error_msg = format!("{:?}", e);
-        tracing::info!("Error message: {}", error_msg);
-
-        // ASSERTION: Error should mention what was waited for
-        // Expected improvement: "Timeout waiting for selector 'button.does-not-exist' to be visible"
-
-        assert!(!error_msg.is_empty(), "Error message should not be empty");
-    } else {
-        tracing::error!("Unexpected success (element should not exist)");
-    }
-
-    tracing::info!("\n✓ Assertion timeout error includes context");
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
-}
-
-// ============================================================================
-// Error Quality Test: Multiple Errors in Sequence
-// ============================================================================
-
-#[tokio::test]
-async fn error_quality_error_sequence() {
-    crate::common::init_tracing();
-    tracing::info!("\n=== Testing Error Quality: Multiple Errors ===\n");
-
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    // Test: Multiple errors should each be descriptive
-    let errors = [
-        ("invalid-url", "Invalid URL test"),
-        ("http://localhost:59999/", "Connection refused test"),
-        ("http://192.0.2.1:9999/timeout", "Timeout test"),
-    ];
-
-    for (url, test_name) in errors {
-        let options = GotoOptions::new().timeout(Duration::from_millis(100));
-        let result = page.goto(url, Some(options)).await;
-
-        assert!(result.is_err(), "{} should produce error", test_name);
+        assert!(result.is_err(), "Expected error for closed page");
 
         let error_msg = format!("{:?}", result.unwrap_err());
-        tracing::info!("{}: {}", test_name, error_msg);
+        tracing::info!("Error message: {}", error_msg);
 
-        // Each error should be non-empty and descriptive
-        assert!(!error_msg.is_empty(), "Error message should not be empty");
-    }
+        // ASSERTION: Error should explain that the target was closed
+        // Expected improvement: "Page is closed: Cannot perform navigation on a closed page"
+        // Current state might say "Target closed" or "Channel closed"
 
-    tracing::info!("\n✓ Multiple errors are each descriptive");
+        assert!(
+            error_msg.contains("closed") || error_msg.contains("Closed"),
+            "Error should mention that page is closed: {}",
+            error_msg
+        );
 
-    browser.close().await.expect("Failed to close browser");
+        tracing::info!("\n✓ Operation after close error is descriptive");
+    })
+    .await;
 }
 
 // ============================================================================
@@ -1161,41 +1002,31 @@ async fn graceful_shutdown_multiple_browsers() {
 
 #[tokio::test]
 async fn error_recovery_network_timeout() {
-    crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Recovery: Network Timeout ===\n");
 
     let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-    let page = browser.new_page().await.expect("Failed to create page");
+    crate::common::with_page(async |page| {
+        // Test: After a timeout error, page should still be usable
+        let options = GotoOptions::new().timeout(Duration::from_millis(100));
+        let result = page.goto("http://192.0.2.1:9999/", Some(options)).await;
 
-    // Test: After a timeout error, page should still be usable
-    let options = GotoOptions::new().timeout(Duration::from_millis(100));
-    let result = page.goto("http://192.0.2.1:9999/", Some(options)).await;
+        assert!(result.is_err(), "Expected timeout error");
+        tracing::info!("Timeout error occurred (expected)");
 
-    assert!(result.is_err(), "Expected timeout error");
-    tracing::info!("Timeout error occurred (expected)");
+        // Recovery: Page should still work for valid navigation
+        let recovery_result = page
+            .goto(&format!("{}/locators.html", server.url()), None)
+            .await;
 
-    // Recovery: Page should still work for valid navigation
-    let recovery_result = page
-        .goto(&format!("{}/locators.html", server.url()), None)
-        .await;
+        assert!(
+            recovery_result.is_ok(),
+            "Page should recover after timeout error: {:?}",
+            recovery_result
+        );
 
-    assert!(
-        recovery_result.is_ok(),
-        "Page should recover after timeout error: {:?}",
-        recovery_result
-    );
-
-    tracing::info!("✓ Page recovered after timeout");
-
-    browser.close().await.expect("Failed to close browser");
+        tracing::info!("✓ Page recovered after timeout");
+    })
+    .await;
     server.shutdown();
 }
 
@@ -1205,40 +1036,30 @@ async fn error_recovery_network_timeout() {
 
 #[tokio::test]
 async fn error_recovery_invalid_url() {
-    crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Recovery: Invalid URL ===\n");
 
     let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-    let page = browser.new_page().await.expect("Failed to create page");
+    crate::common::with_page(async |page| {
+        // Test: After invalid URL error, page should still be usable
+        let result = page.goto("not-a-valid-url", None).await;
 
-    // Test: After invalid URL error, page should still be usable
-    let result = page.goto("not-a-valid-url", None).await;
+        assert!(result.is_err(), "Expected invalid URL error");
+        tracing::info!("Invalid URL error occurred (expected)");
 
-    assert!(result.is_err(), "Expected invalid URL error");
-    tracing::info!("Invalid URL error occurred (expected)");
+        // Recovery: Page should still work for valid navigation
+        let recovery_result = page
+            .goto(&format!("{}/locators.html", server.url()), None)
+            .await;
 
-    // Recovery: Page should still work for valid navigation
-    let recovery_result = page
-        .goto(&format!("{}/locators.html", server.url()), None)
-        .await;
+        assert!(
+            recovery_result.is_ok(),
+            "Page should recover after invalid URL error: {:?}",
+            recovery_result
+        );
 
-    assert!(
-        recovery_result.is_ok(),
-        "Page should recover after invalid URL error: {:?}",
-        recovery_result
-    );
-
-    tracing::info!("✓ Page recovered after invalid URL");
-
-    browser.close().await.expect("Failed to close browser");
+        tracing::info!("✓ Page recovered after invalid URL");
+    })
+    .await;
     server.shutdown();
 }
 
@@ -1248,51 +1069,41 @@ async fn error_recovery_invalid_url() {
 
 #[tokio::test]
 async fn error_recovery_multiple_errors() {
-    crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Recovery: Multiple Errors ===\n");
 
     let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-    let page = browser.new_page().await.expect("Failed to create page");
+    crate::common::with_page(async |page| {
+        // Test: Page should handle multiple consecutive errors
+        let errors = [
+            "not-valid-url",
+            "http://localhost:59999/",
+            "http://192.0.2.1:9999/",
+        ];
 
-    // Test: Page should handle multiple consecutive errors
-    let errors = [
-        "not-valid-url",
-        "http://localhost:59999/",
-        "http://192.0.2.1:9999/",
-    ];
+        for (i, url) in errors.iter().enumerate() {
+            let options = GotoOptions::new().timeout(Duration::from_millis(100));
+            let result = page.goto(url, Some(options)).await;
 
-    for (i, url) in errors.iter().enumerate() {
-        let options = GotoOptions::new().timeout(Duration::from_millis(100));
-        let result = page.goto(url, Some(options)).await;
+            assert!(result.is_err(), "Error {} should fail", i + 1);
+            tracing::info!("Error {} handled (expected)", i + 1);
+        }
 
-        assert!(result.is_err(), "Error {} should fail", i + 1);
-        tracing::info!("Error {} handled (expected)", i + 1);
-    }
+        // Recovery: the page still works after those errors. The failed gotos
+        // above commit an error page, and a navigation that interrupts that
+        // commit is reported as a failure of its own, which is what made a bare
+        // goto here flake under load. `goto_recovering` retries only that
+        // interrupt and panics on anything else, so a real regression still
+        // fails the test.
+        crate::common::goto_recovering(
+            page,
+            &format!("{}/locators.html", server.url()),
+            "recovery after multiple errors",
+        )
+        .await;
 
-    // Recovery: the page still works after those errors. The failed gotos
-    // above commit an error page, and a navigation that interrupts that
-    // commit is reported as a failure of its own, which is what made a bare
-    // goto here flake under load. `goto_recovering` retries only that
-    // interrupt and panics on anything else, so a real regression still
-    // fails the test.
-    crate::common::goto_recovering(
-        &page,
-        &format!("{}/locators.html", server.url()),
-        "recovery after multiple errors",
-    )
+        tracing::info!("✓ Page recovered after multiple consecutive errors");
+    })
     .await;
-
-    tracing::info!("✓ Page recovered after multiple consecutive errors");
-
-    browser.close().await.expect("Failed to close browser");
     server.shutdown();
 }
 
@@ -1302,34 +1113,25 @@ async fn error_recovery_multiple_errors() {
 
 #[tokio::test]
 async fn error_recovery_page_creation() {
-    crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Recovery: Page Creation ===\n");
 
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
+    crate::common::with_launched_page(async |_, browser, _| {
+        // Create multiple pages, even if some operations fail
+        let page1 = browser.new_page().await.expect("Failed to create page 1");
 
-    // Create multiple pages, even if some operations fail
-    let page1 = browser.new_page().await.expect("Failed to create page 1");
+        // Try an operation that might fail
+        let _ = page1.goto("invalid-url", None).await;
 
-    // Try an operation that might fail
-    let _ = page1.goto("invalid-url", None).await;
+        // Should still be able to create more pages
+        let page2 = browser.new_page().await.expect("Failed to create page 2");
 
-    // Should still be able to create more pages
-    let page2 = browser.new_page().await.expect("Failed to create page 2");
+        // And use them (about:blank may not return a response, so just verify page is usable)
+        let _ = page2.goto("about:blank", None).await;
+        assert!(!page2.url().is_empty(), "Page 2 should have a URL");
 
-    // And use them (about:blank may not return a response, so just verify page is usable)
-    let _ = page2.goto("about:blank", None).await;
-    assert!(!page2.url().is_empty(), "Page 2 should have a URL");
-
-    tracing::info!("✓ Browser recovered and created new page after error");
-
-    browser.close().await.expect("Failed to close browser");
+        tracing::info!("✓ Browser recovered and created new page after error");
+    })
+    .await;
 }
 
 // ============================================================================
@@ -1338,45 +1140,30 @@ async fn error_recovery_page_creation() {
 
 #[tokio::test]
 async fn error_recovery_context() {
-    crate::common::init_tracing();
     tracing::info!("\n=== Testing Error Recovery: Context ===\n");
 
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
+    crate::common::with_page(async |page| {
+        let context = page.context().expect("context");
 
-    // Create context and page
-    let context = browser
-        .new_context()
-        .await
-        .expect("Failed to create context");
-    let page = context.new_page().await.expect("Failed to create page");
+        // Cause an error
+        let _ = page.goto("invalid-url", None).await;
 
-    // Cause an error
-    let _ = page.goto("invalid-url", None).await;
+        // Context should still be usable
+        let page2 = context
+            .new_page()
+            .await
+            .expect("Failed to create second page");
 
-    // Context should still be usable
-    let page2 = context
-        .new_page()
-        .await
-        .expect("Failed to create second page");
+        // Note: about:blank may not return a response, so we don't assert on the result
+        // The important thing is that we can create and use the page
+        let _ = page2.goto("about:blank", None).await;
 
-    // Note: about:blank may not return a response, so we don't assert on the result
-    // The important thing is that we can create and use the page
-    let _ = page2.goto("about:blank", None).await;
+        // Verify the page is usable by checking we can get its URL
+        assert!(!page2.url().is_empty(), "Page 2 should have a URL");
 
-    // Verify the page is usable by checking we can get its URL
-    assert!(!page2.url().is_empty(), "Page 2 should have a URL");
-
-    tracing::info!("✓ Context recovered after page error");
-
-    context.close().await.expect("Failed to close context");
-    browser.close().await.expect("Failed to close browser");
+        tracing::info!("✓ Context recovered after page error");
+    })
+    .await;
 }
 
 // ============================================================================
