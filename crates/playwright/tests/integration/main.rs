@@ -21,6 +21,7 @@ mod back_references;
 mod browser;
 mod browser_context;
 mod browser_orphans;
+mod browser_server;
 mod cdp_tracing;
 mod checkbox;
 #[cfg(feature = "cli")]

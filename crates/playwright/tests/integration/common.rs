@@ -1,3 +1,4 @@
+use crate::browser_server::TEST_ENDPOINT;
 use futures_util::FutureExt;
 use playwright_rs::protocol::{
     Browser, BrowserContextOptions, GotoOptions, Page, Playwright, WebSocket,
@@ -132,9 +133,6 @@ pub async fn open_page_in<T>(
 pub async fn close_quietly(close: impl Future<Output = playwright_rs::Result<()>>) {
     let _ = tokio::time::timeout(std::time::Duration::from_secs(5), close).await;
 }
-
-/// The variable that points [`with_page`] at a shared browser server.
-pub const TEST_ENDPOINT: &str = "PLAYWRIGHT_RS_TEST_ENDPOINT";
 
 /// Runs `body` on a page in a fresh context: of the shared browser when
 /// [`TEST_ENDPOINT`] is set, or of a newly launched Chromium when it is not.

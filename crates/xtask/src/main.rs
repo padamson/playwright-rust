@@ -32,6 +32,8 @@
 //!   playwright-python sends for each case in `crates/xtask/conformance.py`
 //!   into the fixture the `conformance` integration test compares
 //!   playwright-rust with. Run at a driver bump; needs `uv` and the network.
+//! - `test-shared` — runs nextest with the page-only integration tests
+//!   sharing one Chromium instead of launching one each.
 
 use anyhow::{Context as _, Result, bail};
 use axum::Router;
@@ -40,8 +42,11 @@ use clap::Parser;
 use playwright_rs::Playwright;
 use playwright_rs::protocol::{TracingStartOptions, TracingStopOptions};
 use std::collections::BTreeSet;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+#[path = "../../playwright/tests/integration/browser_server.rs"]
+mod browser_server;
 #[cfg_attr(
     not(test),
     expect(
@@ -124,11 +129,18 @@ enum Cmd {
         #[arg(long)]
         python: Option<String>,
     },
+    /// Run `cargo nextest run` with the page-only tests sharing one
+    /// Chromium, as CI does on macOS and Windows. The arguments go to
+    /// nextest, and its exit code comes back.
+    TestShared {
+        #[arg(last = true)]
+        args: Vec<String>,
+    },
 }
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    match Cmd::parse() {
+    match Cmd::parse_from(keep_nextest_args(std::env::args_os())) {
         Cmd::RegenerateTraceFixture { out } => regenerate_trace_fixture(&out).await,
         Cmd::VerifyAgentDocs => verify_agent_docs(),
         Cmd::VerifySiteSnippets => verify_site_snippets(),
@@ -138,6 +150,7 @@ async fn main() -> Result<()> {
         Cmd::VerifyProtocolMethods => verify_protocol_methods(),
         Cmd::VerifySpanFields => verify_span_fields(),
         Cmd::CaptureConformance { python } => capture_conformance(python).await,
+        Cmd::TestShared { args } => test_shared(&args).await,
     }
 }
 
@@ -153,7 +166,7 @@ async fn capture_conformance(python: Option<String>) -> Result<()> {
     std::fs::create_dir_all(&log_dir).context("create target/conformance")?;
     let log = log_dir.join("python-server.log");
     let package = cli_js.parent().context("cli.js has a parent directory")?;
-    let server = conformance::Server::start(&node, package, &log)
+    let server = browser_server::Server::start(&node, package, &log, Some("pw:server:channel"))
         .await
         .map_err(anyhow::Error::msg)?;
 
@@ -190,6 +203,75 @@ async fn capture_conformance(python: Option<String>) -> Result<()> {
         cases.len()
     );
     Ok(())
+}
+
+/// `args` with a `--` put after `test-shared`. clap drops the first `--` it
+/// sees, and a caller's own has to reach nextest.
+fn keep_nextest_args(args: impl Iterator<Item = OsString>) -> Vec<OsString> {
+    let mut args: Vec<OsString> = args.collect();
+    if args.get(1).is_some_and(|command| command == "test-shared") {
+        args.insert(2, "--".into());
+    }
+    args
+}
+
+async fn test_shared(args: &[String]) -> Result<()> {
+    let root = workspace_root();
+    let (node, cli_js) =
+        playwright_rs::server::driver::get_driver_executable().context("locate the driver")?;
+    let package = cli_js.parent().context("cli.js has a parent directory")?;
+    let log_dir = root.join("target/test-shared");
+    std::fs::create_dir_all(&log_dir).context("create target/test-shared")?;
+    let log = log_dir.join("server.log");
+    let mut server = browser_server::Server::start(&node, package, &log, None)
+        .await
+        .map_err(anyhow::Error::msg)?;
+
+    let mut command = tokio::process::Command::new(env!("CARGO"));
+    command
+        .args(["nextest", "run"])
+        .args(args)
+        .env(browser_server::TEST_ENDPOINT, &server.endpoint);
+    for (name, _) in std::env::vars_os() {
+        if name.to_str().is_some_and(is_set_by_cargo_run) {
+            command.env_remove(name);
+        }
+    }
+    let mut nextest = command.spawn().context("run `cargo nextest`")?;
+
+    // Ctrl-C reaches nextest and the server too: nextest winds its tests
+    // down, and the server closes its browser.
+    let mut interrupted = false;
+    let mut server_exit = None;
+    let status = loop {
+        tokio::select! {
+            biased;
+            _ = tokio::signal::ctrl_c(), if !interrupted => interrupted = true,
+            status = nextest.wait() => break status,
+            exit = server.exited(), if server_exit.is_none() => server_exit = Some(exit),
+        }
+    };
+    server.stop().await;
+    if let Some(exit) = server_exit.filter(|_| !interrupted) {
+        let exit = exit.map_or_else(|e| e.to_string(), |status| status.to_string());
+        eprintln!(
+            "test-shared: the shared browser server exited during the run ({exit}), so every \
+             later test that needed it failed; its stderr is in {}",
+            log.display()
+        );
+    }
+    let status = status.context("wait for `cargo nextest`")?;
+    if !status.success() {
+        std::process::exit(status.code().unwrap_or(1));
+    }
+    Ok(())
+}
+
+/// Whether `cargo run` sets this variable for the program it runs. Some
+/// build scripts (ring's) rerun when one changes, so passing xtask's on to
+/// nextest would rebuild dependencies on every switch of command.
+fn is_set_by_cargo_run(name: &str) -> bool {
+    name.starts_with("CARGO_PKG_") || name.starts_with("CARGO_MANIFEST_")
 }
 
 async fn regenerate_trace_fixture(out: &Path) -> Result<()> {
@@ -1897,5 +1979,50 @@ mod snippet_crate_staging_tests {
             err.to_string().contains("Cargo.lock"),
             "expected error naming Cargo.lock, got: {err:#}"
         );
+    }
+}
+
+#[cfg(test)]
+mod test_shared_tests {
+    use super::{Cmd, is_set_by_cargo_run, keep_nextest_args};
+    use clap::Parser as _;
+
+    fn parse(nextest: &[&str]) -> Cmd {
+        let args = ["xtask", "test-shared"].iter().chain(nextest);
+        Cmd::try_parse_from(keep_nextest_args(args.map(Into::into)))
+            .unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    #[test]
+    fn nextest_flags_pass_through_without_a_separator() {
+        let parsed = parse(&["--profile", "ci", "-E", "test(x)"]);
+        let Cmd::TestShared { args } = parsed else {
+            panic!("parsed as another command");
+        };
+        assert_eq!(args, ["--profile", "ci", "-E", "test(x)"]);
+    }
+
+    #[test]
+    fn a_separator_reaches_nextest() {
+        let parsed = parse(&["--", "--skip", "slow"]);
+        let Cmd::TestShared { args } = parsed else {
+            panic!("parsed as another command");
+        };
+        assert_eq!(args, ["--", "--skip", "slow"]);
+    }
+
+    #[test]
+    fn only_the_variables_of_the_running_package_are_dropped() {
+        for name in ["CARGO_PKG_VERSION", "CARGO_MANIFEST_DIR"] {
+            assert!(is_set_by_cargo_run(name), "{name}");
+        }
+        for name in [
+            "CARGO_HOME",
+            "CARGO_TARGET_DIR",
+            "CARGO_PROFILE_TEST_DEBUG",
+            "PATH",
+        ] {
+            assert!(!is_set_by_cargo_run(name), "{name}");
+        }
     }
 }

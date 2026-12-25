@@ -1,6 +1,7 @@
+use crate::browser_server::{Server, TEST_ENDPOINT};
 use crate::common::{
-    close_quietly, connect_shared, connect_shared_within, launch_chromium, with_launched_page,
-    with_page, with_page_in, with_page_with,
+    close_quietly, connect_shared, connect_shared_within, driver_node_and_package, launch_chromium,
+    with_launched_page, with_page, with_page_in, with_page_with,
 };
 use futures_util::FutureExt;
 use playwright_rs::protocol::{BrowserContext, BrowserContextOptions, Cookie};
@@ -117,13 +118,7 @@ async fn with_page_with_opens_its_page_in_a_context_made_from_the_options() {
 
 #[tokio::test]
 async fn a_page_opens_in_a_shared_browser_without_a_driver() {
-    let dir = tempfile::tempdir().expect("temp dir");
-    let (node, package) = crate::common::driver_node_and_package();
-    let server =
-        crate::conformance_capture::Server::start(&node, &package, &dir.path().join("log"))
-            .await
-            .unwrap_or_else(|e| panic!("{e}"));
-
+    let (_log, server) = start_server().await;
     let browser = connect_shared(&server.endpoint).await;
     let text = with_page_in(&browser, async |page| {
         page.set_content("<p>shared</p>", None)
@@ -167,4 +162,115 @@ async fn a_shared_endpoint_that_never_answers_is_given_up() {
         .map(String::as_str)
         .unwrap_or_default();
     assert!(message.contains(&endpoint), "{message}");
+}
+
+/// A server, and the directory its log is in, which has to outlive it.
+async fn start_server() -> (tempfile::TempDir, Server) {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let (node, package) = driver_node_and_package();
+    let server = Server::start(&node, &package, &dir.path().join("log"), None)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
+    (dir, server)
+}
+
+/// Runs `with_page_gives_a_blank_page` in a process of its own, pointed at
+/// `endpoint`. Returns whether it passed, and what it printed.
+async fn blank_page_test_in_a_child(
+    endpoint: &str,
+    browsers: Option<&std::path::Path>,
+) -> (bool, String) {
+    let mut child = tokio::process::Command::new(std::env::current_exe().expect("test binary"));
+    child
+        .args(["--exact", "fixtures::with_page_gives_a_blank_page"])
+        .env(TEST_ENDPOINT, endpoint)
+        .kill_on_drop(true);
+    if let Some(browsers) = browsers {
+        child.env("PLAYWRIGHT_BROWSERS_PATH", browsers);
+    }
+    let output = child.output().await.expect("run the child test");
+    let text = [output.stdout, output.stderr].concat();
+    let text = String::from_utf8_lossy(&text).into_owned();
+    assert!(text.contains("running 1 test"), "{text}");
+    (output.status.success(), text)
+}
+
+#[tokio::test]
+async fn with_page_uses_the_shared_browser_and_needs_none_installed() {
+    let (_log, server) = start_server().await;
+    let empty = tempfile::tempdir().expect("temp dir");
+
+    let (passed, output) =
+        blank_page_test_in_a_child(&server.endpoint, Some(&empty.path().join("none"))).await;
+
+    assert!(passed, "{output}");
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn with_page_fails_when_the_shared_browser_cannot_be_reached() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let endpoint = format!("ws://{}/", listener.local_addr().expect("address"));
+    drop(listener);
+
+    let (passed, output) = blank_page_test_in_a_child(&endpoint, None).await;
+
+    assert!(!passed, "{output}");
+    let expected = format!("connect to the shared browser at {endpoint}");
+    assert!(output.contains(&expected), "{output}");
+}
+
+#[tokio::test]
+async fn a_stopped_server_refuses_connections() {
+    let (_log, server) = start_server().await;
+    let address = server
+        .endpoint
+        .trim_start_matches("ws://")
+        .split('/')
+        .next()
+        .expect("host and port")
+        .to_owned();
+    tokio::net::TcpStream::connect(&address)
+        .await
+        .expect("a running server accepts");
+
+    server.stop().await;
+
+    let error = tokio::net::TcpStream::connect(&address)
+        .await
+        .expect_err("a stopped server accepted a connection");
+    assert_eq!(error.kind(), std::io::ErrorKind::ConnectionRefused);
+}
+
+#[tokio::test]
+async fn watching_a_server_for_an_early_exit_leaves_it_running() {
+    let (_log, mut server) = start_server().await;
+
+    let watch = tokio::time::timeout(std::time::Duration::from_secs(1), server.exited()).await;
+
+    assert!(watch.is_err(), "the server exited: {watch:?}");
+    server.stop().await;
+}
+
+#[tokio::test]
+async fn a_server_exits_when_its_browser_dies() {
+    let (_log, mut server) = start_server().await;
+    let browser = connect_shared(&server.endpoint).await;
+    let session = browser
+        .new_browser_cdp_session()
+        .await
+        .expect("open a CDP session");
+
+    // The browser can be gone before it answers.
+    let _ = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        session.send("Browser.close", None),
+    )
+    .await;
+
+    let status = tokio::time::timeout(std::time::Duration::from_secs(10), server.exited())
+        .await
+        .expect("the server outlived its browser")
+        .expect("wait for the server");
+    assert_eq!(status.code(), Some(1));
 }

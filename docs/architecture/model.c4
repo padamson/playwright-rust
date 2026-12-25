@@ -1067,6 +1067,13 @@ contents lazily.'
       path 'crates/xtask'
     }
     link ../../crates/xtask
+    browser_server = component 'browser_server' {
+      description 'A Chromium served over a WebSocket by the driver\'s `launchServer`.'
+      metadata {
+        path 'crates/playwright/tests/integration/browser_server.rs'
+      }
+      link ../../crates/playwright/tests/integration/browser_server.rs
+    }
     conformance = component 'conformance' {
       description 'Capture and compare the protocol messages a client sends to the driver.'
       metadata {

@@ -1,5 +1,6 @@
+use crate::browser_server::Server;
 use crate::conformance_capture::{
-    PAGE, Server, cases, differing_paths, end_marker, received_messages, start_marker,
+    PAGE, cases, differing_paths, end_marker, received_messages, start_marker,
 };
 use playwright_rs::protocol::{Page, Playwright, PressSequentiallyOptions, Viewport};
 use playwright_rs::{PLAYWRIGHT_VERSION, expect, expect_page};
@@ -109,7 +110,7 @@ async fn capture() -> BTreeMap<String, Vec<Value>> {
     let dir = tempfile::tempdir().expect("temp dir");
     let log = dir.path().join("server.log");
     let (node, package) = crate::common::driver_node_and_package();
-    let server = Server::start(&node, &package, &log)
+    let server = Server::start(&node, &package, &log, Some("pw:server:channel"))
         .await
         .unwrap_or_else(|e| panic!("{e}"));
 
