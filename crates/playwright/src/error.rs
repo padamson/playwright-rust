@@ -6,6 +6,10 @@ use thiserror::Error;
 pub type Result<T> = std::result::Result<T, Error>;
 
 /// Errors that can occur when using playwright-core
+///
+/// A message can include the driver's call log, which quotes text passed to
+/// calls such as [`Locator::fill`](crate::protocol::Locator::fill). Redact it
+/// before logging errors from a page that takes passwords or other secrets.
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum Error {
