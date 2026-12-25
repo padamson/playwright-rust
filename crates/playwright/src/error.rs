@@ -7,9 +7,13 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 /// Errors that can occur when using playwright-core
 ///
-/// A message can include the driver's call log, which quotes text passed to
-/// calls such as [`Locator::fill`](crate::protocol::Locator::fill). Redact it
-/// before logging errors from a page that takes passwords or other secrets.
+/// A message can quote secrets a page handles. The driver's call log includes
+/// text passed to calls such as
+/// [`Locator::fill`](crate::protocol::Locator::fill), and a failed assertion
+/// includes the value it found. Redact messages before logging them. An error
+/// that an event or route handler returns is logged by this crate as a
+/// `tracing` warning, message included, so handle it inside the handler when
+/// it could hold a secret.
 #[derive(Debug, Error)]
 #[non_exhaustive]
 pub enum Error {
