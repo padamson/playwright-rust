@@ -104,7 +104,8 @@ pub async fn with_page_in<T>(browser: &Browser, body: impl AsyncFnOnce(&Page) ->
     open_page_in(browser, None, body).await
 }
 
-async fn open_page_in<T>(
+/// Like [`with_page_in`], with the context created from `options`.
+pub async fn open_page_in<T>(
     browser: &Browser,
     options: Option<BrowserContextOptions>,
     body: impl AsyncFnOnce(&Page) -> T,
