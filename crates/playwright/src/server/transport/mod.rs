@@ -31,6 +31,9 @@ pub(crate) const MESSAGE_CHANNEL_CAPACITY: usize = 256;
 /// recursing, so the call gets an error and the connection reads on. An event
 /// that cannot be read is skipped with a warning naming it, and a frame that
 /// is not JSON at all ends the connection.
+///
+/// A lone surrogate becomes U+FFFD. The driver does that itself over stdio,
+/// but its browser server, which [`WebSocketTransport`] reads, does not.
 pub(crate) fn parse_message(bytes: &[u8]) -> Result<Option<JsonValue>> {
     #[derive(Deserialize)]
     struct Envelope {
@@ -45,6 +48,11 @@ pub(crate) fn parse_message(bytes: &[u8]) -> Result<Option<JsonValue>> {
         Ok(message) => return Ok(Some(message)),
         Err(e) => e,
     };
+    if let Some(repaired) = replace_lone_surrogates(bytes)
+        && let Ok(message) = serde_json::from_slice(&repaired)
+    {
+        return Ok(Some(message));
+    }
     match serde_json::from_slice::<Envelope>(bytes) {
         Ok(Envelope { id: Some(id), .. }) => Ok(Some(serde_json::json!({
             "id": id,
@@ -64,6 +72,39 @@ pub(crate) fn parse_message(bytes: &[u8]) -> Result<Option<JsonValue>> {
             "Failed to parse JSON: {error}"
         ))),
     }
+}
+
+/// `json` with each `\u` escape of a lone surrogate changed to `\ufffd`, or
+/// `None` when it has none.
+fn replace_lone_surrogates(json: &[u8]) -> Option<Vec<u8>> {
+    /// The code unit of the `\uXXXX` escape that `json` starts with.
+    fn escaped_unit(json: &[u8]) -> Option<u16> {
+        let hex = json.strip_prefix(b"\\u")?.get(..4)?;
+        u16::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok()
+    }
+
+    let mut repaired: Option<Vec<u8>> = None;
+    let mut next = 0;
+    for at in 0..json.len() {
+        if at < next || json[at] != b'\\' {
+            continue;
+        }
+        // Past a second backslash, which does not start an escape.
+        next = at + 2;
+        match escaped_unit(&json[at..]) {
+            Some(0xD800..=0xDBFF)
+                if matches!(escaped_unit(&json[at + 6..]), Some(0xDC00..=0xDFFF)) =>
+            {
+                next = at + 12;
+            }
+            Some(0xD800..=0xDFFF) => {
+                repaired.get_or_insert_with(|| json.to_vec())[at + 2..at + 6]
+                    .copy_from_slice(b"fffd");
+            }
+            _ => {}
+        }
+    }
+    repaired
 }
 
 pub use pipe::{PipeTransport, PipeTransportReceiver, send_message};
@@ -102,6 +143,34 @@ mod tests {
             message.expect("it parses"),
             Some(serde_json::json!({ "id": "abcd@1", "result": { "value": { "n": 1 } } }))
         );
+    }
+
+    #[test]
+    fn a_lone_surrogate_parses_as_a_replacement_character() {
+        for (escaped, text) in [
+            (r"a\ud800b", "a\u{FFFD}b"),
+            (r"a\udc00b", "a\u{FFFD}b"),
+            (r"\uD800", "\u{FFFD}"),
+            (r"\ud800\ud83d\ude00", "\u{FFFD}\u{1F600}"),
+            (r"\udbff\u0041", "\u{FFFD}A"),
+            (r"\udfff\n", "\u{FFFD}\n"),
+            (r"\n\ud800", "\n\u{FFFD}"),
+            (
+                r"\\ud800 \udbff\udfff \ud800",
+                "\\ud800 \u{10FFFF} \u{FFFD}",
+            ),
+        ] {
+            let frame = format!(r#"{{"id":"1","result":"{escaped}"}}"#);
+            let message = parse_message(frame.as_bytes()).unwrap().unwrap();
+            assert_eq!(message["result"], text, "{escaped}");
+        }
+    }
+
+    #[test]
+    fn a_frame_cut_off_inside_an_escape_is_an_error() {
+        for frame in [r#"{"id":"1","result":"\ud8"#, r#"{"id":"1","result":"\"#] {
+            assert!(parse_message(frame.as_bytes()).is_err(), "{frame}");
+        }
     }
 
     #[test]
