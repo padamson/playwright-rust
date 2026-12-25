@@ -58,6 +58,11 @@ pub(crate) fn parse_protocol_error(
         {
             return Error::ProtocolError(message.to_string());
         }
+        // Once a check has run, the message is that check's result, and only
+        // the call log's last line says that the target closed.
+        if log.last().is_some_and(|line| line.ends_with(TARGET_CLOSED)) {
+            return Error::ProtocolError(TARGET_CLOSED.to_string());
+        }
         let timed_out = details.timed_out.unwrap_or(false);
         let message = assertion_message(details, log).unwrap_or(payload.message);
         return if timed_out {
@@ -269,6 +274,40 @@ mod tests {
             matches!(&err, Error::ProtocolError(msg) if msg == closed),
             "{err:?}"
         );
+    }
+
+    #[test]
+    fn a_target_closed_after_a_first_check_is_a_protocol_error() {
+        let received = serde_json::json!({ "ariaSnapshot": "- link" });
+        let details = details(None, Some("element(s) not found"), Some(received));
+
+        let err = parse_protocol_error(
+            payload("Expect failed"),
+            Some(details),
+            &[
+                "  - waiting for locator('#a')".to_string(),
+                "  - Target page, context or browser has been closed".to_string(),
+            ],
+        );
+
+        assert!(
+            matches!(&err, Error::ProtocolError(msg) if msg == TARGET_CLOSED),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn a_value_that_quotes_the_closed_message_is_still_an_assertion() {
+        let err = parse_protocol_error(
+            payload("Expect failed"),
+            Some(details(Some(true), Some("nope"), None)),
+            &[
+                "    unexpected value \"Target page, context or browser has been closed\""
+                    .to_string(),
+            ],
+        );
+
+        assert!(matches!(err, Error::AssertionTimeout(_)), "{err:?}");
     }
 
     #[test]
