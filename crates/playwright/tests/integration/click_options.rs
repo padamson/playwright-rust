@@ -1,5 +1,4 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::Playwright;
 use playwright_rs::protocol::click::{ClickOptions, KeyboardModifier, MouseButton, Position};
 
 #[tokio::test]
@@ -206,80 +205,4 @@ async fn dblclick_with_options() {
         server.shutdown();
     })
     .await;
-}
-
-#[tokio::test]
-#[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn click_options_firefox() {
-    crate::common::init_tracing();
-    // Cross-browser test: Firefox
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/click_options.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let button = page.locator("#button");
-    let options = ClickOptions::builder().button(MouseButton::Right).build();
-    button
-        .click(Some(options))
-        .await
-        .expect("Failed to right-click in Firefox");
-
-    let result = page.locator("#result").inner_text().await.unwrap();
-    assert!(
-        result.contains("contextmenu") || result.contains("right") || result.contains("auxclick"),
-        "Firefox should register right click: {}",
-        result
-    );
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
-}
-
-#[tokio::test]
-#[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn click_options_webkit() {
-    crate::common::init_tracing();
-    // Cross-browser test: WebKit
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/click_options.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let button = page.locator("#button");
-    let options = ClickOptions::builder().button(MouseButton::Right).build();
-    button
-        .click(Some(options))
-        .await
-        .expect("Failed to right-click in WebKit");
-
-    let result = page.locator("#result").inner_text().await.unwrap();
-    assert!(
-        result.contains("contextmenu") || result.contains("right") || result.contains("auxclick"),
-        "WebKit should register right click: {}",
-        result
-    );
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
 }

@@ -1,5 +1,4 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::Playwright;
 use playwright_rs::protocol::screenshot::{ScreenshotClip, ScreenshotOptions, ScreenshotType};
 
 #[tokio::test]
@@ -104,70 +103,6 @@ async fn locator_screenshot() {
         server.shutdown();
     })
     .await;
-}
-
-// Cross-browser tests
-
-#[tokio::test]
-#[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn screenshot_firefox() {
-    crate::common::init_tracing();
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/locators.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let bytes = page
-        .screenshot(None)
-        .await
-        .expect("Failed to take screenshot");
-
-    assert!(!bytes.is_empty());
-    assert_eq!(&bytes[0..4], &[0x89, 0x50, 0x4E, 0x47]);
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
-}
-
-#[tokio::test]
-#[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn screenshot_webkit() {
-    crate::common::init_tracing();
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/locators.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let bytes = page
-        .screenshot(None)
-        .await
-        .expect("Failed to take screenshot");
-
-    assert!(!bytes.is_empty());
-    assert_eq!(&bytes[0..4], &[0x89, 0x50, 0x4E, 0x47]);
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
 }
 
 #[tokio::test]
@@ -307,76 +242,6 @@ async fn screenshot_element_and_locator_with_options() {
         server.shutdown();
     })
     .await;
-}
-
-#[tokio::test]
-#[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn screenshot_options_firefox() {
-    crate::common::init_tracing();
-    // Cross-browser test: Firefox
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/locators.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let options = ScreenshotOptions::builder()
-        .screenshot_type(ScreenshotType::Jpeg)
-        .quality(80)
-        .build();
-    let bytes = page
-        .screenshot(Some(options))
-        .await
-        .expect("Failed to take JPEG screenshot");
-    assert!(!bytes.is_empty());
-    assert_eq!(&bytes[0..2], &[0xFF, 0xD8]);
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
-}
-
-#[tokio::test]
-#[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn screenshot_options_webkit() {
-    crate::common::init_tracing();
-    // Cross-browser test: WebKit
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/locators.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let options = ScreenshotOptions::builder()
-        .screenshot_type(ScreenshotType::Jpeg)
-        .quality(80)
-        .build();
-    let bytes = page
-        .screenshot(Some(options))
-        .await
-        .expect("Failed to take JPEG screenshot");
-    assert!(!bytes.is_empty());
-    assert_eq!(&bytes[0..2], &[0xFF, 0xD8]);
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
 }
 
 #[tokio::test]

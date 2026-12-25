@@ -1,7 +1,7 @@
 //! What `firefox.rs` and `webkit.rs` both run, so the two engines are held to
 //! the same behavior.
 
-use crate::common::{open_page_in, with_page_in};
+use crate::common::{open_page_in, poll_until, with_page_in};
 use crate::test_server::TestServer;
 use playwright_rs::expect;
 use playwright_rs::protocol::click::{ClickOptions, MouseButton};
@@ -45,19 +45,24 @@ pub async fn page_and_context(engine: &str) {
     with_engine(engine, async |browser| {
         let server = TestServer::start().await;
         with_page_in(browser, async |page| navigates(page, &server).await).await;
-        with_page_in(browser, async |page| {
-            let context = page.context().unwrap();
-            assert_eq!(context.pages().len(), 1);
-            let owner = context.browser().expect("the context's browser");
-            assert_eq!(owner.name(), browser.name());
-            assert_eq!(owner.version(), browser.version());
-        })
-        .await;
+        knows_its_pages_and_browser(browser).await;
         context_options_apply(browser).await;
         storage_state_is_restored(browser).await;
         server.shutdown();
     })
     .await;
+}
+
+async fn knows_its_pages_and_browser(browser: &Browser) {
+    let context = browser.new_context().await.unwrap();
+    assert_eq!(context.pages().len(), 0);
+    let page = context.new_page().await.unwrap();
+    assert_eq!(context.pages().len(), 1);
+    let owner = context.browser().expect("the context's browser");
+    assert_eq!(owner.name(), browser.name());
+    assert_eq!(owner.version(), browser.version());
+    page.close().await.unwrap();
+    context.close().await.unwrap();
 }
 
 async fn navigates(page: &Page, server: &TestServer) {
@@ -69,6 +74,12 @@ async fn navigates(page: &Page, server: &TestServer) {
     assert_eq!(page.title().await.unwrap(), "Test Index");
     let content = page.content().await.unwrap();
     assert!(content.contains("<title>Test Index</title>"), "{content}");
+
+    page.goto("data:text/html,<title>From a data URL</title>", None)
+        .await
+        .unwrap();
+    let content = page.content().await.unwrap();
+    assert!(content.contains("From a data URL"), "{content}");
 
     open(page, server, "/anchors.html").await;
     let navigated = page
@@ -205,10 +216,12 @@ async fn fills_and_clicks(page: &Page, server: &TestServer) {
     page.locator("#button").click(Some(right)).await.unwrap();
     // Engines differ on whether contextmenu or auxclick comes last; the page
     // writes "right" for both.
-    expect(page.locator("#result"))
+    let result = page.locator("#result");
+    expect(result.clone())
         .to_contain_text("right")
         .await
         .unwrap();
+    assert!(result.inner_text().await.unwrap().contains("right"));
 }
 
 async fn checks_a_checkbox(page: &Page, server: &TestServer) {
@@ -218,6 +231,9 @@ async fn checks_a_checkbox(page: &Page, server: &TestServer) {
     assert!(checkbox.is_checked().await.unwrap());
     checkbox.set_checked(false, None).await.unwrap();
     assert!(!checkbox.is_checked().await.unwrap());
+    checkbox.set_checked(true, None).await.unwrap();
+    assert!(checkbox.is_checked().await.unwrap());
+    checkbox.set_checked(false, None).await.unwrap();
     let force = CheckOptions::builder().force(true).build();
     checkbox.check(Some(force)).await.unwrap();
     assert!(checkbox.is_checked().await.unwrap());
@@ -427,6 +443,13 @@ async fn routes(page: &Page, server: &TestServer) {
         assert!(seen.contains(&request), "no {request} in {seen:?}");
     }
 
+    page.route("**/denied.json", |route| async move {
+        route.abort(Some("accessdenied")).await
+    })
+    .await
+    .unwrap();
+    assert_eq!(fetched("/denied.json").await, "failed");
+
     let url = format!("{}/fulfilled", server.url());
     let headers = HashMap::from([("set-cookie".to_string(), "from=route; Path=/".to_string())]);
     fulfill(
@@ -473,10 +496,23 @@ async fn downloads(page: &Page) {
     )
     .await
     .unwrap();
+    let handled = Arc::new(Mutex::new(None));
+    let name = Arc::clone(&handled);
+    page.on_download(move |download| {
+        let name = Arc::clone(&name);
+        async move {
+            *name.lock().unwrap() = Some(download.suggested_filename().to_string());
+            Ok(())
+        }
+    })
+    .await
+    .unwrap();
     let waiter = page.expect_download(Some(5000.0)).await.unwrap();
     page.locator("a").click(None).await.unwrap();
     let download = waiter.wait().await.expect("a download");
     assert_eq!(download.suggested_filename(), "test.txt");
+    let handler_ran = || handled.lock().unwrap().as_deref() == Some("test.txt");
+    assert!(poll_until(Duration::from_secs(5), handler_ran).await);
     let path = download.path().await.unwrap().expect("a saved file");
     assert_eq!(std::fs::read_to_string(path).unwrap(), "saved");
 }

@@ -131,63 +131,6 @@ async fn launch_with_headless_option() {
 }
 
 #[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn launch_all_three_browsers() {
-    crate::common::init_tracing();
-    tracing::debug!("[TEST] launch_all_three_browsers: Starting");
-
-    tracing::debug!("[TEST] Launching Playwright server...");
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    tracing::debug!("[TEST] Playwright server launched successfully");
-
-    // Test Chromium
-    tracing::debug!("[TEST] === Testing Chromium ===");
-    let chromium = playwright.chromium();
-    tracing::debug!("[TEST] Launching Chromium browser...");
-    let chromium_browser = chromium.launch().await.expect("Failed to launch Chromium");
-    assert_eq!(chromium_browser.name(), "chromium");
-    tracing::info!("✓ Chromium: {}", chromium_browser.version());
-    tracing::debug!("[TEST] Closing Chromium...");
-    chromium_browser
-        .close()
-        .await
-        .expect("Failed to close Chromium");
-    tracing::debug!("[TEST] Chromium closed successfully");
-
-    // Test Firefox
-    tracing::debug!("[TEST] === Testing Firefox ===");
-    let firefox = playwright.firefox();
-    tracing::debug!("[TEST] Launching Firefox browser...");
-    let firefox_browser = firefox.launch().await.expect("Failed to launch Firefox");
-    assert_eq!(firefox_browser.name(), "firefox");
-    tracing::info!("✓ Firefox: {}", firefox_browser.version());
-    tracing::debug!("[TEST] Closing Firefox...");
-    firefox_browser
-        .close()
-        .await
-        .expect("Failed to close Firefox");
-    tracing::debug!("[TEST] Firefox closed successfully");
-
-    // Test WebKit
-    tracing::debug!("[TEST] === Testing WebKit ===");
-    let webkit = playwright.webkit();
-    tracing::debug!("[TEST] Launching WebKit browser...");
-    let webkit_browser = webkit.launch().await.expect("Failed to launch WebKit");
-    assert_eq!(webkit_browser.name(), "webkit");
-    tracing::info!("✓ WebKit: {}", webkit_browser.version());
-    tracing::debug!("[TEST] Closing WebKit...");
-    webkit_browser
-        .close()
-        .await
-        .expect("Failed to close WebKit");
-    tracing::debug!("[TEST] WebKit closed successfully");
-
-    tracing::debug!("[TEST] launch_all_three_browsers: Complete");
-}
-
-#[tokio::test]
 async fn browser_close() {
     crate::common::with_launched_page(async |_, browser, _page| {
         // Verify browser is open

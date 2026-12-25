@@ -1,5 +1,4 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::Playwright;
 
 /// Exercises ElementHandle and query selector methods in a single browser session:
 /// query_selector (found), query_selector (not found), query_selector_all,
@@ -121,81 +120,5 @@ async fn element_handle_content_frame() {
         );
     })
     .await;
-    server.shutdown();
-}
-
-// Cross-browser tests
-
-#[tokio::test]
-#[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn element_handle_screenshot_firefox() {
-    crate::common::init_tracing();
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/locators.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let element = page
-        .query_selector("h1")
-        .await
-        .expect("Failed to query selector")
-        .expect("h1 should exist");
-
-    let bytes = element
-        .screenshot(None)
-        .await
-        .expect("Failed to take element screenshot");
-
-    assert!(!bytes.is_empty());
-    assert_eq!(&bytes[0..4], &[0x89, 0x50, 0x4E, 0x47]);
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
-}
-
-#[tokio::test]
-#[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn element_handle_screenshot_webkit() {
-    crate::common::init_tracing();
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/locators.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let element = page
-        .query_selector("h1")
-        .await
-        .expect("Failed to query selector")
-        .expect("h1 should exist");
-
-    let bytes = element
-        .screenshot(None)
-        .await
-        .expect("Failed to take element screenshot");
-
-    assert!(!bytes.is_empty());
-    assert_eq!(&bytes[0..4], &[0x89, 0x50, 0x4E, 0x47]);
-
-    browser.close().await.expect("Failed to close browser");
     server.shutdown();
 }

@@ -1,5 +1,5 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::{Playwright, SelectOption};
+use playwright_rs::protocol::SelectOption;
 use std::fs;
 use std::io::Write;
 
@@ -152,93 +152,5 @@ async fn file_upload_methods() {
         // Cleanup
     })
     .await;
-    server.shutdown();
-}
-
-// ============================================================================
-// Cross-browser Smoke Test
-// ============================================================================
-
-#[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn cross_browser_smoke() {
-    // Smoke test to verify select and upload work in Firefox and WebKit
-    // (Rust bindings use the same protocol layer for all browsers,
-    //  so we don't need exhaustive cross-browser testing for each feature)
-
-    crate::common::init_tracing();
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    // Test Firefox - select options
-    let firefox = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-    let firefox_page = firefox.new_page().await.expect("Failed to create page");
-
-    firefox_page
-        .goto(&format!("{}/select.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let firefox_select = firefox_page.locator("#single-select");
-    let selected = firefox_select
-        .select_option("cherry", None)
-        .await
-        .expect("Failed to select option");
-    assert_eq!(selected, vec!["cherry"]);
-
-    let selected = firefox_select
-        .select_option(SelectOption::Label("Apple".to_string()), None)
-        .await
-        .expect("Failed to select option by label in Firefox");
-    assert_eq!(selected, vec!["apple"]);
-
-    firefox.close().await.expect("Failed to close Firefox");
-
-    // Test WebKit - select and file upload
-    let webkit = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-    let webkit_page = webkit.new_page().await.expect("Failed to create page");
-
-    webkit_page
-        .goto(&format!("{}/select.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let webkit_select = webkit_page.locator("#single-select");
-    let selected = webkit_select
-        .select_option(SelectOption::Index(2), None)
-        .await
-        .expect("Failed to select option by index in WebKit");
-    assert_eq!(selected, vec!["banana"]);
-
-    // Test file upload in WebKit
-    webkit_page
-        .goto(&format!("{}/upload.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let temp_dir = tempfile::tempdir().expect("create temp dir");
-    let test_file = temp_dir.path().join("playwright_webkit_test.txt");
-    let mut file = fs::File::create(&test_file).expect("Failed to create test file");
-    file.write_all(b"WebKit test content")
-        .expect("Failed to write to test file");
-
-    let webkit_input = webkit_page.locator("#single-file");
-    webkit_input
-        .set_input_files(&test_file, None)
-        .await
-        .expect("Failed to set input file");
-
-    // Cleanup
-    webkit.close().await.expect("Failed to close WebKit");
     server.shutdown();
 }

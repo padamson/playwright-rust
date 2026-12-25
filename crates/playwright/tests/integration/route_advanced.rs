@@ -1,5 +1,5 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::{ContinueOptions, FulfillOptions, Playwright, RouteFromHarOptions};
+use playwright_rs::protocol::{ContinueOptions, FulfillOptions, RouteFromHarOptions};
 use std::collections::HashMap;
 
 /// Fulfill the main document and assert the browser rendered it, not the server's page.
@@ -240,48 +240,6 @@ async fn route_fulfill_main_document() {
         server.shutdown();
     })
     .await;
-}
-
-#[tokio::test]
-#[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn route_fulfill_main_document_firefox() {
-    crate::common::init_tracing();
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    assert_fulfilled_document(&page, &server, 200, "Firefox Fulfilled").await;
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
-}
-
-#[tokio::test]
-#[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn route_fulfill_main_document_webkit() {
-    crate::common::init_tracing();
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    assert_fulfilled_document(&page, &server, 200, "WebKit Fulfilled").await;
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
 }
 
 #[tokio::test]

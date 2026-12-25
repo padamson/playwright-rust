@@ -1,5 +1,4 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::Playwright;
 
 // ============================================================================
 // Locator Query Methods
@@ -743,69 +742,6 @@ async fn locator_filter_selector_composition() {
     let _opts = FilterOptions::default().has_text("foo");
     assert!(_opts.has_text.is_some());
     assert!(_opts.has_not_text.is_none());
-}
-
-// ============================================================================
-// Cross-browser Smoke Test
-// ============================================================================
-
-#[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn cross_browser_smoke() {
-    crate::common::init_tracing();
-    // Smoke test to verify locators work in Firefox and WebKit
-    // (Rust bindings use the same protocol layer for all browsers,
-    //  so we don't need exhaustive cross-browser testing for each method)
-
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    // Test Firefox
-    let firefox = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-    let firefox_page = firefox.new_page().await.expect("Failed to create page");
-
-    firefox_page
-        .goto(&format!("{}/locator.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let firefox_heading = firefox_page.locator("h1");
-    let text = firefox_heading
-        .text_content()
-        .await
-        .expect("Failed to get text content");
-    assert_eq!(text, Some("Test Page".to_string()));
-
-    firefox.close().await.expect("Failed to close Firefox");
-
-    // Test WebKit
-    let webkit = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-    let webkit_page = webkit.new_page().await.expect("Failed to create page");
-
-    webkit_page
-        .goto(&format!("{}/locator.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let webkit_heading = webkit_page.locator("h1");
-    let visible = webkit_heading
-        .is_visible()
-        .await
-        .expect("Failed to check visibility");
-    assert!(visible);
-
-    webkit.close().await.expect("Failed to close WebKit");
-    server.shutdown();
 }
 
 // ============================================================================

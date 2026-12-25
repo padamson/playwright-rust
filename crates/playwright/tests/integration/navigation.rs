@@ -1,5 +1,5 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::{Frame, FulfillOptions, GotoOptions, Page, Playwright, WaitUntil};
+use playwright_rs::protocol::{Frame, FulfillOptions, GotoOptions, Page, WaitUntil};
 use std::time::Duration;
 
 // ============================================================================
@@ -156,89 +156,6 @@ async fn multiple_pages_independent_urls() {
         server.shutdown();
     })
     .await;
-}
-
-// ============================================================================
-// Cross-browser Smoke Test
-// ============================================================================
-
-#[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn cross_browser_smoke() {
-    crate::common::init_tracing();
-    // Smoke test to verify navigation works in Firefox and WebKit
-    // (Rust bindings use the same protocol layer for all browsers,
-    //  so we don't need exhaustive cross-browser testing for each method)
-
-    let server = TestServer::start().await;
-    let index_url = format!("{}/", server.url());
-
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    // Test Firefox
-    let firefox = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-
-    let firefox_page = firefox.new_page().await.expect("Failed to create page");
-
-    let response = firefox_page
-        .goto(&index_url, None)
-        .await
-        .expect("Failed to navigate")
-        .expect("Expected a response from the test server");
-
-    assert!(response.ok(), "Response should be successful");
-    assert_eq!(response.status(), 200, "Status should be 200");
-    assert_eq!(response.url(), index_url);
-    assert_eq!(firefox_page.url(), index_url);
-
-    let title = firefox_page.title().await.expect("Failed to get title");
-    assert_eq!(title, "Test Index");
-
-    tracing::info!("✓ Firefox navigation successful");
-
-    firefox_page
-        .close()
-        .await
-        .expect("Failed to close Firefox page");
-    firefox.close().await.expect("Failed to close Firefox");
-
-    // Test WebKit
-    let webkit = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-
-    let webkit_page = webkit.new_page().await.expect("Failed to create page");
-
-    let response = webkit_page
-        .goto(&index_url, None)
-        .await
-        .expect("Failed to navigate")
-        .expect("Expected a response from the test server");
-
-    assert!(response.ok(), "Response should be successful");
-    assert_eq!(response.status(), 200, "Status should be 200");
-    assert_eq!(response.url(), index_url);
-    assert_eq!(webkit_page.url(), index_url);
-
-    let title = webkit_page.title().await.expect("Failed to get title");
-    assert_eq!(title, "Test Index");
-
-    tracing::info!("✓ WebKit navigation successful");
-
-    webkit_page
-        .close()
-        .await
-        .expect("Failed to close WebKit page");
-    webkit.close().await.expect("Failed to close WebKit");
-    server.shutdown();
 }
 
 // ============================================================================
@@ -402,61 +319,6 @@ async fn wait_until_options() {
     .await;
 }
 
-// ============================================================================
-// Cross-browser Smoke Test
-// ============================================================================
-
-#[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn navigation_errors_cross_browser_smoke() {
-    crate::common::init_tracing();
-    // Smoke test to verify navigation errors work in Firefox and WebKit
-    // (Rust bindings use the same protocol layer for all browsers,
-    //  so we don't need exhaustive cross-browser testing for each method)
-
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    // Test Firefox
-    let firefox = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-    let firefox_page = firefox.new_page().await.expect("Failed to create page");
-
-    let options = GotoOptions::new().timeout(Duration::from_millis(100));
-    let result = firefox_page
-        .goto("http://192.0.2.1:9999/", Some(options))
-        .await;
-
-    assert!(result.is_err(), "Expected timeout error in Firefox");
-
-    tracing::info!("✓ Firefox timeout error works");
-
-    firefox.close().await.expect("Failed to close Firefox");
-
-    // Test WebKit
-    let webkit = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-    let webkit_page = webkit.new_page().await.expect("Failed to create page");
-
-    let options = GotoOptions::new().timeout(Duration::from_millis(100));
-    let result = webkit_page
-        .goto("http://192.0.2.1:9999/", Some(options))
-        .await;
-
-    assert!(result.is_err(), "Expected timeout error in WebKit");
-
-    tracing::info!("✓ WebKit timeout error works");
-
-    webkit.close().await.expect("Failed to close WebKit");
-}
-
 // Test for page.url() hash navigation behavior (Issue #26)
 //
 // Verifies that page.url() correctly reflects URL changes when navigating
@@ -576,69 +438,6 @@ async fn url_includes_hash_after_js_navigation() {
         server.shutdown();
     })
     .await;
-}
-
-/// Test cross-browser: Hash navigation works on Chromium, Firefox, and WebKit
-#[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn url_hash_cross_browser() {
-    crate::common::init_tracing();
-
-    let server = TestServer::start().await;
-    let base_url = server.url();
-
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    // Test on all three browser engines
-    for browser_name in ["chromium", "firefox", "webkit"] {
-        tracing::info!("Testing hash navigation on {}", browser_name);
-
-        let browser = match browser_name {
-            "chromium" => playwright.chromium().launch().await,
-            "firefox" => playwright.firefox().launch().await,
-            "webkit" => playwright.webkit().launch().await,
-            _ => unreachable!(),
-        }
-        .unwrap_or_else(|_| panic!("Failed to launch {}", browser_name));
-
-        let page = browser.new_page().await.expect("Failed to create page");
-
-        // Navigate to test page
-        let url = format!("{}/anchors.html", base_url);
-        page.goto(&url, None).await.expect("Failed to navigate");
-
-        // Click anchor link
-        let anchor = page.locator("#link-to-section1");
-        let nav_waiter = page
-            .expect_event("framenavigated", Some(5000.0))
-            .await
-            .expect("Failed to create framenavigated waiter");
-        anchor.click(None).await.expect("Failed to click anchor");
-        nav_waiter
-            .wait()
-            .await
-            .expect("framenavigated did not fire after anchor click");
-
-        // Verify URL includes hash on this browser
-        let expected_url = format!("{}#section1", url);
-        let actual_url = page.url();
-
-        assert_eq!(
-            actual_url, expected_url,
-            "Hash navigation failed on {}: expected '{}' but got '{}'",
-            browser_name, expected_url, actual_url
-        );
-
-        tracing::info!("✓ {} hash navigation works", browser_name);
-
-        // Cleanup
-        page.close().await.expect("Failed to close page");
-        browser.close().await.expect("Failed to close browser");
-    }
-
-    server.shutdown();
 }
 
 // ============================================================================

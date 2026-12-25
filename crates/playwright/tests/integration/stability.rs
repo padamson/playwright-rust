@@ -957,48 +957,6 @@ async fn graceful_shutdown_explicit_close() {
 }
 
 // ============================================================================
-// Graceful Shutdown Test: Multiple Browsers
-// ============================================================================
-
-#[tokio::test]
-#[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn graceful_shutdown_multiple_browsers() {
-    crate::common::init_tracing();
-    tracing::info!("\n=== Testing Graceful Shutdown: Multiple Browsers ===\n");
-
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    // Launch multiple browsers
-    let browser1 = playwright
-        .chromium()
-        .launch()
-        .await
-        .expect("Failed to launch browser 1");
-
-    let browser2 = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch browser 2");
-
-    tracing::info!("Two browsers launched");
-
-    // Close both
-    tracing::info!("Closing browser 1...");
-    browser1.close().await.expect("Failed to close browser 1");
-
-    tracing::info!("Closing browser 2...");
-    browser2.close().await.expect("Failed to close browser 2");
-
-    tracing::info!("Dropping playwright...");
-    drop(playwright);
-
-    tracing::info!("\n✓ Multiple browsers shut down successfully");
-}
-
-// ============================================================================
 // Error Recovery Test: Network Timeout Recovery
 // ============================================================================
 

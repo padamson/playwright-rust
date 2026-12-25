@@ -3,9 +3,7 @@ use playwright_rs::protocol::action_options::{
     CheckOptions, FillOptions, HoverOptions, KeyboardOptions, MouseOptions, PressOptions,
     SelectOptions,
 };
-use playwright_rs::protocol::{
-    ClickOptions, GotoOptions, MouseButton, Playwright, Position, Scroll,
-};
+use playwright_rs::protocol::{ClickOptions, MouseButton, Position, Scroll};
 
 // ============================================================================
 // Click Actions
@@ -145,86 +143,6 @@ async fn keyboard_actions() {
         server.shutdown();
     })
     .await;
-}
-
-// ============================================================================
-// Cross-browser Smoke Test
-// ============================================================================
-
-#[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn cross_browser_smoke() {
-    crate::common::init_tracing();
-    // Smoke test to verify actions work in Firefox and WebKit
-    // (Rust bindings use the same protocol layer for all browsers,
-    //  so we don't need exhaustive cross-browser testing for each action)
-
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    // Test Firefox
-    let firefox = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-    let firefox_page = firefox.new_page().await.expect("Failed to create page");
-
-    firefox_page
-        .goto(
-            &format!("{}/button.html", server.url()),
-            Some(GotoOptions::new().timeout(std::time::Duration::from_secs(60))),
-        )
-        .await
-        .expect("Failed to navigate");
-
-    let firefox_button = firefox_page.locator("#btn");
-    firefox_button
-        .click(None)
-        .await
-        .expect("Failed to click button");
-
-    let text = firefox_button
-        .text_content()
-        .await
-        .expect("Failed to get text");
-    assert_eq!(text, Some("clicked".to_string()));
-
-    firefox.close().await.expect("Failed to close Firefox");
-
-    // Test WebKit
-    let webkit = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-    let webkit_page = webkit.new_page().await.expect("Failed to create page");
-
-    webkit_page
-        .goto(
-            &format!("{}/form.html", server.url()),
-            Some(GotoOptions::new().timeout(std::time::Duration::from_secs(60))),
-        )
-        .await
-        .expect("Failed to navigate");
-
-    let webkit_input = webkit_page.locator("#name");
-    webkit_input
-        .fill("Test", None)
-        .await
-        .expect("Failed to fill input");
-
-    // Verify the input value
-    let value = webkit_input
-        .input_value(None)
-        .await
-        .expect("Failed to get input value");
-    assert_eq!(value, "Test");
-
-    webkit.close().await.expect("Failed to close WebKit");
-    server.shutdown();
 }
 
 // ============================================================================
@@ -380,87 +298,6 @@ async fn action_options_methods() {
         server.shutdown();
     })
     .await;
-}
-
-// ============================================================================
-// Cross-browser Smoke Test
-// ============================================================================
-
-#[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn action_options_cross_browser_smoke() {
-    crate::common::init_tracing();
-    // Smoke test to verify action options work in Firefox and WebKit
-    // (Rust bindings use the same protocol layer for all browsers,
-    //  so we don't need exhaustive cross-browser testing for each method)
-
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    // Test Firefox - fill with options
-    let firefox = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-    let firefox_page = firefox.new_page().await.expect("Failed to create page");
-
-    firefox_page
-        .goto(
-            &format!("{}/input.html", server.url()),
-            Some(GotoOptions::new().timeout(std::time::Duration::from_secs(60))),
-        )
-        .await
-        .expect("Failed to navigate");
-
-    let firefox_input = firefox_page.locator("#input");
-    let options = FillOptions::builder().force(true).build();
-    firefox_input
-        .fill("Firefox Test", Some(options))
-        .await
-        .expect("Failed to fill in Firefox");
-
-    let value = firefox_input.input_value(None).await.unwrap();
-    assert_eq!(value, "Firefox Test");
-
-    tracing::info!("✓ Firefox action options work");
-
-    firefox.close().await.expect("Failed to close Firefox");
-
-    // Test WebKit - check with options
-    let webkit = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-    let webkit_page = webkit.new_page().await.expect("Failed to create page");
-
-    webkit_page
-        .goto(
-            &format!("{}/checkbox.html", server.url()),
-            Some(GotoOptions::new().timeout(std::time::Duration::from_secs(60))),
-        )
-        .await
-        .expect("Failed to navigate");
-
-    let webkit_checkbox = webkit_page.locator("#checkbox");
-    let options = CheckOptions::builder().force(true).build();
-    webkit_checkbox
-        .check(Some(options))
-        .await
-        .expect("Failed to check in WebKit");
-
-    assert!(
-        webkit_checkbox.is_checked().await.unwrap(),
-        "Checkbox should be checked in WebKit"
-    );
-
-    tracing::info!("✓ WebKit action options work");
-
-    webkit.close().await.expect("Failed to close WebKit");
-    server.shutdown();
 }
 
 #[tokio::test]

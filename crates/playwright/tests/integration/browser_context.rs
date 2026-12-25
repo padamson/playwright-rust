@@ -214,53 +214,6 @@ async fn context_no_viewport() {
     .await;
 }
 
-#[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn context_cross_browser_options() {
-    crate::common::init_tracing();
-    // Verify context options work across Chromium, Firefox, and WebKit
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    for browser_name in &["chromium", "firefox", "webkit"] {
-        let browser = match *browser_name {
-            "chromium" => playwright.chromium().launch().await.unwrap(),
-            "firefox" => playwright.firefox().launch().await.unwrap(),
-            "webkit" => playwright.webkit().launch().await.unwrap(),
-            _ => unreachable!(),
-        };
-
-        let options = BrowserContextOptions::builder()
-            .viewport(Viewport {
-                width: 640,
-                height: 480,
-            })
-            .locale("en-US".to_string())
-            .build();
-
-        let context = browser
-            .new_context_with_options(options)
-            .await
-            .unwrap_or_else(|e| panic!("Failed to create context in {}: {}", browser_name, e));
-
-        let page = context
-            .new_page()
-            .await
-            .unwrap_or_else(|e| panic!("Failed to create page in {}: {}", browser_name, e));
-
-        // Verify viewport works in all browsers
-        let width = page
-            .evaluate_value("window.innerWidth")
-            .await
-            .unwrap_or_else(|e| panic!("Failed to evaluate in {}: {}", browser_name, e));
-        assert_eq!(width.parse::<i32>().unwrap(), 640);
-
-        context.close().await.unwrap();
-        browser.close().await.unwrap();
-    }
-}
-
 // ============================================================================
 // StorageState Tests (Issue #6)
 // ============================================================================
@@ -403,80 +356,6 @@ async fn context_storage_state_invalid_file() {
 }
 
 #[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn context_storage_state_cross_browser() {
-    use playwright_rs::protocol::{Cookie, LocalStorageItem, Origin, StorageState};
-    crate::common::init_tracing();
-
-    // Verify storage state works across Chromium, Firefox, and WebKit
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    for browser_name in &["chromium", "firefox", "webkit"] {
-        let browser = match *browser_name {
-            "chromium" => playwright.chromium().launch().await.unwrap(),
-            "firefox" => playwright.firefox().launch().await.unwrap(),
-            "webkit" => playwright.webkit().launch().await.unwrap(),
-            _ => unreachable!(),
-        };
-
-        // Create storage state with cookies
-        let storage_state = StorageState::default()
-            .cookies(vec![
-                Cookie::new("browser_test_cookie", format!("{}_value", browser_name))
-                    .domain(".example.com")
-                    .same_site("Lax"),
-            ])
-            .origins(vec![Origin::new(
-                "https://example.com",
-                vec![LocalStorageItem::new(
-                    "browser_key",
-                    format!("{}_storage", browser_name),
-                )],
-            )]);
-
-        let options = BrowserContextOptions::builder()
-            .storage_state(storage_state)
-            .build();
-
-        let context = browser
-            .new_context_with_options(options)
-            .await
-            .unwrap_or_else(|e| {
-                panic!(
-                    "Failed to create context with storage state in {}: {}",
-                    browser_name, e
-                )
-            });
-
-        let page = context
-            .new_page()
-            .await
-            .unwrap_or_else(|e| panic!("Failed to create page in {}: {}", browser_name, e));
-
-        // Navigate to example.com
-        page.goto("https://example.com", None)
-            .await
-            .unwrap_or_else(|e| panic!("Failed to navigate in {}: {}", browser_name, e));
-
-        // Verify cookie was set
-        let cookie_value = page
-            .evaluate_value("document.cookie")
-            .await
-            .unwrap_or_else(|e| panic!("Failed to evaluate cookie in {}: {}", browser_name, e));
-        assert!(
-            cookie_value.contains(&format!("browser_test_cookie={}_value", browser_name)),
-            "Cookie should be set in {}",
-            browser_name
-        );
-
-        context.close().await.unwrap();
-        browser.close().await.unwrap();
-    }
-}
-
-#[tokio::test]
 async fn context_storage_state_empty() {
     use playwright_rs::protocol::StorageState;
 
@@ -505,7 +384,6 @@ async fn context_storage_state_empty() {
 // - context.pages() includes initial page in persistent context with --app
 // - context.browser() returns Browser for regular contexts
 // - context.browser() returns None for persistent contexts (Playwright behavior)
-// - Cross-browser compatibility
 
 #[tokio::test]
 async fn context_pages_empty_initially() {
@@ -666,40 +544,6 @@ async fn context_browser_returns_browser_for_persistent_context() {
 }
 
 #[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn context_pages_cross_browser() {
-    let playwright = Playwright::launch().await.unwrap();
-
-    // Test on all three browsers
-    let browser_types = vec![
-        ("chromium", playwright.chromium()),
-        ("firefox", playwright.firefox()),
-        ("webkit", playwright.webkit()),
-    ];
-
-    for (name, browser_type) in browser_types {
-        println!("Testing context.pages() on {}", name);
-
-        let browser = browser_type.launch().await.unwrap();
-        let context = browser.new_context().await.unwrap();
-
-        // Empty initially
-        let pages = context.pages();
-        assert_eq!(pages.len(), 0, "New {} context should have no pages", name);
-
-        // Create page
-        let _page = context.new_page().await.unwrap();
-
-        // Should include page
-        let pages = context.pages();
-        assert_eq!(pages.len(), 1, "{} context should have 1 page", name);
-
-        context.close().await.unwrap();
-        browser.close().await.unwrap();
-    }
-}
-
-#[tokio::test]
 async fn browser_context_is_closed() {
     crate::common::with_page(async |page| {
         let context = page.context().expect("context");
@@ -739,20 +583,6 @@ async fn assert_context_browser(browser_type: &BrowserType, name: &str) {
 async fn context_browser_chromium() {
     let pw = Playwright::launch().await.unwrap();
     assert_context_browser(pw.chromium(), "chromium").await;
-}
-
-#[tokio::test]
-#[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn context_browser_firefox() {
-    let pw = Playwright::launch().await.unwrap();
-    assert_context_browser(pw.firefox(), "firefox").await;
-}
-
-#[tokio::test]
-#[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn context_browser_webkit() {
-    let pw = Playwright::launch().await.unwrap();
-    assert_context_browser(pw.webkit(), "webkit").await;
 }
 
 /// HTTP credentials are matched per request origin, so a context can hold

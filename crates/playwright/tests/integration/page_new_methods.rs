@@ -1,7 +1,5 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::{
-    AddScriptTagOptions, ColorScheme, EmulateMediaOptions, Media, Playwright,
-};
+use playwright_rs::protocol::{AddScriptTagOptions, ColorScheme, EmulateMediaOptions, Media};
 
 // ============================================================================
 // page.set_extra_http_headers()
@@ -266,82 +264,6 @@ async fn page_add_script_tag() {
         server.shutdown();
     })
     .await;
-}
-
-#[tokio::test]
-#[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn page_add_script_tag_cross_browser_firefox() {
-    crate::common::init_tracing();
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/input.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    page.add_script_tag(Some(
-        AddScriptTagOptions::builder()
-            .content("window.firefoxScriptRan = true;")
-            .build(),
-    ))
-    .await
-    .expect("Failed to add script tag in Firefox");
-
-    let value = page
-        .evaluate_value("window.firefoxScriptRan")
-        .await
-        .expect("Failed to evaluate");
-
-    assert_eq!(value.trim(), "true", "Script should have run in Firefox");
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
-}
-
-#[tokio::test]
-#[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn page_add_script_tag_cross_browser_webkit() {
-    crate::common::init_tracing();
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch browser");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/input.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    page.add_script_tag(Some(
-        AddScriptTagOptions::builder()
-            .content("window.webkitScriptRan = true;")
-            .build(),
-    ))
-    .await
-    .expect("Failed to add script tag in WebKit");
-
-    let value = page
-        .evaluate_value("window.webkitScriptRan")
-        .await
-        .expect("Failed to evaluate");
-
-    assert_eq!(value.trim(), "true", "Script should have run in WebKit");
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
 }
 
 #[tokio::test]

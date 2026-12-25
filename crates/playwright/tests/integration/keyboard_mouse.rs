@@ -1,5 +1,4 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::Playwright;
 
 // ============================================================================
 // Keyboard Tests
@@ -226,84 +225,4 @@ async fn page_touchscreen_tap() {
         );
     })
     .await;
-}
-
-// ============================================================================
-// Cross-browser Smoke Test
-// ============================================================================
-
-#[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn cross_browser_smoke() {
-    crate::common::init_tracing();
-    // Smoke test to verify keyboard and mouse work in Firefox and WebKit
-    // (Rust bindings use the same protocol layer for all browsers,
-    //  so we don't need exhaustive cross-browser testing for each method)
-
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    // Test Firefox - keyboard
-    let firefox = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-    let firefox_page = firefox.new_page().await.expect("Failed to create page");
-
-    firefox_page
-        .goto(&format!("{}/keyboard_mouse.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let firefox_input = firefox_page.locator("#keyboard-input");
-    firefox_input
-        .click(None)
-        .await
-        .expect("Failed to focus input");
-
-    let firefox_keyboard = firefox_page.keyboard();
-    firefox_keyboard
-        .type_text("Firefox test", None)
-        .await
-        .expect("Failed to type text");
-
-    let value = firefox_input
-        .input_value(None)
-        .await
-        .expect("Failed to get input value");
-    assert_eq!(value, "Firefox test");
-
-    firefox.close().await.expect("Failed to close Firefox");
-
-    // Test WebKit - mouse
-    let webkit = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-    let webkit_page = webkit.new_page().await.expect("Failed to create page");
-
-    webkit_page
-        .goto(&format!("{}/keyboard_mouse.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let webkit_mouse = webkit_page.mouse();
-    webkit_mouse
-        .click(150.0, 200.0, None)
-        .await
-        .expect("Failed to click mouse");
-
-    let webkit_result = webkit_page.locator("#mouse-result");
-    let text = webkit_result
-        .text_content()
-        .await
-        .expect("Failed to get text");
-    assert_eq!(text, Some("Clicked".to_string()));
-
-    webkit.close().await.expect("Failed to close WebKit");
-    server.shutdown();
 }

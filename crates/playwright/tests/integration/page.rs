@@ -1,4 +1,4 @@
-use playwright_rs::protocol::{Playwright, Viewport};
+use playwright_rs::protocol::Viewport;
 
 #[tokio::test]
 async fn context_new_page() {
@@ -197,86 +197,6 @@ async fn page_content_with_dynamic_changes() {
 }
 
 #[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn page_content_cross_browser() {
-    crate::common::init_tracing();
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    let html = r#"<!DOCTYPE html>
-<html>
-<head><title>Cross-Browser Test</title></head>
-<body><h1>Test</h1></body>
-</html>"#;
-
-    let data_url = format!("data:text/html,{}", urlencoding::encode(html));
-
-    // Test on Chromium
-    {
-        let browser = playwright
-            .chromium()
-            .launch()
-            .await
-            .expect("Failed to launch Chromium");
-        let page = browser.new_page().await.expect("Failed to create page");
-        page.goto(&data_url, None)
-            .await
-            .expect("Failed to navigate");
-
-        let content = page.content().await.expect("Failed to get content");
-        assert!(
-            content.contains("Cross-Browser Test"),
-            "Chromium: content should contain title"
-        );
-        browser.close().await.expect("Failed to close browser");
-        tracing::info!("✓ page.content() works on Chromium");
-    }
-
-    // Test on Firefox
-    {
-        let browser = playwright
-            .firefox()
-            .launch()
-            .await
-            .expect("Failed to launch Firefox");
-        let page = browser.new_page().await.expect("Failed to create page");
-        page.goto(&data_url, None)
-            .await
-            .expect("Failed to navigate");
-
-        let content = page.content().await.expect("Failed to get content");
-        assert!(
-            content.contains("Cross-Browser Test"),
-            "Firefox: content should contain title"
-        );
-        browser.close().await.expect("Failed to close browser");
-        tracing::info!("✓ page.content() works on Firefox");
-    }
-
-    // Test on WebKit
-    {
-        let browser = playwright
-            .webkit()
-            .launch()
-            .await
-            .expect("Failed to launch WebKit");
-        let page = browser.new_page().await.expect("Failed to create page");
-        page.goto(&data_url, None)
-            .await
-            .expect("Failed to navigate");
-
-        let content = page.content().await.expect("Failed to get content");
-        assert!(
-            content.contains("Cross-Browser Test"),
-            "WebKit: content should contain title"
-        );
-        browser.close().await.expect("Failed to close browser");
-        tracing::info!("✓ page.content() works on WebKit");
-    }
-}
-
-#[tokio::test]
 async fn page_set_content() {
     crate::common::with_page(async |page| {
         // Set content and verify
@@ -442,67 +362,6 @@ async fn set_viewport_size_different_dimensions() {
         page.close().await.expect("Failed to close page");
     })
     .await;
-}
-
-#[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn set_viewport_size_cross_browser() {
-    crate::common::init_tracing();
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    // Test on Chromium, Firefox, and WebKit
-    let browser_types = vec![
-        ("chromium", playwright.chromium()),
-        ("firefox", playwright.firefox()),
-        ("webkit", playwright.webkit()),
-    ];
-
-    for (name, browser_type) in browser_types {
-        let browser = browser_type
-            .launch()
-            .await
-            .unwrap_or_else(|_| panic!("Failed to launch {}", name));
-
-        let page = browser.new_page().await.expect("Failed to create page");
-
-        page.goto(
-            "data:text/html,<html><body><h1>Test</h1></body></html>",
-            None,
-        )
-        .await
-        .expect("Failed to navigate");
-
-        // Set viewport to mobile size
-        let viewport = Viewport {
-            width: 375,
-            height: 667,
-        };
-
-        page.set_viewport_size(viewport)
-            .await
-            .unwrap_or_else(|_| panic!("Failed to set viewport size on {}", name));
-
-        // Verify viewport changed
-        let width: u32 = page
-            .evaluate("window.innerWidth", ())
-            .await
-            .expect("Failed to evaluate width");
-        let height: u32 = page
-            .evaluate("window.innerHeight", ())
-            .await
-            .expect("Failed to evaluate height");
-
-        assert_eq!(width, 375, "Viewport width should be 375 on {}", name);
-        assert_eq!(height, 667, "Viewport height should be 667 on {}", name);
-
-        tracing::info!("✓ {} - Set viewport to 375x667", name);
-
-        // Cleanup
-        page.close().await.expect("Failed to close page");
-        browser.close().await.expect("Failed to close browser");
-    }
 }
 
 #[tokio::test]

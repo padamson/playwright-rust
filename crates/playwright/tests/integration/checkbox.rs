@@ -1,5 +1,4 @@
 use crate::test_server::TestServer;
-use playwright_rs::protocol::Playwright;
 
 #[tokio::test]
 async fn check_unchecked_checkbox() {
@@ -183,74 +182,6 @@ async fn hover() {
         server.shutdown();
     })
     .await;
-}
-
-// Cross-browser tests
-
-#[tokio::test]
-#[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn check_firefox() {
-    crate::common::init_tracing();
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/checkbox.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let checkbox = page.locator("#checkbox");
-    checkbox
-        .check(None)
-        .await
-        .expect("Failed to check checkbox");
-
-    let is_checked = checkbox.is_checked().await.expect("Failed to check state");
-    assert!(is_checked);
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
-}
-
-#[tokio::test]
-#[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn hover_webkit() {
-    crate::common::init_tracing();
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/hover.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    let button = page.locator("#hover-button");
-    button.hover(None).await.expect("Failed to hover");
-
-    // Verify hover worked (tooltip should be visible)
-    let tooltip = page.locator("#tooltip");
-    let is_visible = tooltip
-        .is_visible()
-        .await
-        .expect("Failed to check visibility");
-    assert!(is_visible);
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
 }
 
 #[tokio::test]
@@ -440,86 +371,4 @@ async fn set_checked_with_options() {
         server.shutdown();
     })
     .await;
-}
-
-// Cross-browser tests
-
-#[tokio::test]
-#[ignore = "launches Firefox; runs in CI's --run-ignored lane"]
-async fn set_checked_firefox() {
-    crate::common::init_tracing();
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .firefox()
-        .launch()
-        .await
-        .expect("Failed to launch Firefox");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/checkbox.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    // Test set_checked on Firefox
-    let checkbox = page.locator("#checkbox");
-
-    checkbox
-        .set_checked(true, None)
-        .await
-        .expect("Failed to set checked");
-    let is_checked = checkbox.is_checked().await.expect("Failed to check state");
-    assert!(is_checked, "Checkbox should be checked in Firefox");
-
-    checkbox
-        .set_checked(false, None)
-        .await
-        .expect("Failed to set unchecked");
-    let is_checked = checkbox.is_checked().await.expect("Failed to check state");
-    assert!(!is_checked, "Checkbox should be unchecked in Firefox");
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
-}
-
-#[tokio::test]
-#[ignore = "launches WebKit; runs in CI's --run-ignored lane"]
-async fn set_checked_webkit() {
-    crate::common::init_tracing();
-    let server = TestServer::start().await;
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-    let browser = playwright
-        .webkit()
-        .launch()
-        .await
-        .expect("Failed to launch WebKit");
-    let page = browser.new_page().await.expect("Failed to create page");
-
-    page.goto(&format!("{}/checkbox.html", server.url()), None)
-        .await
-        .expect("Failed to navigate");
-
-    // Test set_checked on WebKit
-    let checkbox = page.locator("#checkbox");
-
-    checkbox
-        .set_checked(true, None)
-        .await
-        .expect("Failed to set checked");
-    let is_checked = checkbox.is_checked().await.expect("Failed to check state");
-    assert!(is_checked, "Checkbox should be checked in WebKit");
-
-    checkbox
-        .set_checked(false, None)
-        .await
-        .expect("Failed to set unchecked");
-    let is_checked = checkbox.is_checked().await.expect("Failed to check state");
-    assert!(!is_checked, "Checkbox should be unchecked in WebKit");
-
-    browser.close().await.expect("Failed to close browser");
-    server.shutdown();
 }

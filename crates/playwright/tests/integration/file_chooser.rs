@@ -1,4 +1,3 @@
-use playwright_rs::protocol::Playwright;
 use std::fs;
 use std::io::Write;
 
@@ -246,82 +245,4 @@ async fn expect_file_chooser_set_files() {
             .expect("DOM #file-info did not update with uploaded filename");
     })
     .await;
-}
-
-// ============================================================================
-// Test 7: Cross-browser smoke test (Firefox + WebKit)
-// ============================================================================
-
-#[tokio::test]
-#[ignore = "launches Firefox and WebKit; runs in CI's --run-ignored lane"]
-async fn filechooser_cross_browser_smoke() {
-    crate::common::init_tracing();
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
-
-    // Test Firefox
-    {
-        let browser = playwright
-            .firefox()
-            .launch()
-            .await
-            .expect("Failed to launch Firefox");
-        let page = browser.new_page().await.expect("Failed to create page");
-        page.set_content(single_chooser_html(), None)
-            .await
-            .expect("Failed to set content");
-
-        let waiter = page
-            .expect_file_chooser(Some(5000.0))
-            .await
-            .expect("Failed to create waiter");
-
-        page.locator("#single-file")
-            .click(None)
-            .await
-            .expect("Failed to click");
-
-        let chooser = waiter
-            .wait()
-            .await
-            .expect("Firefox: expect_file_chooser timed out");
-        assert!(
-            !chooser.is_multiple(),
-            "Firefox: expected is_multiple=false"
-        );
-
-        browser.close().await.expect("Failed to close Firefox");
-    }
-
-    // Test WebKit
-    {
-        let browser = playwright
-            .webkit()
-            .launch()
-            .await
-            .expect("Failed to launch WebKit");
-        let page = browser.new_page().await.expect("Failed to create page");
-        page.set_content(single_chooser_html(), None)
-            .await
-            .expect("Failed to set content");
-
-        let waiter = page
-            .expect_file_chooser(Some(5000.0))
-            .await
-            .expect("Failed to create waiter");
-
-        page.locator("#single-file")
-            .click(None)
-            .await
-            .expect("Failed to click");
-
-        let chooser = waiter
-            .wait()
-            .await
-            .expect("WebKit: expect_file_chooser timed out");
-        assert!(!chooser.is_multiple(), "WebKit: expected is_multiple=false");
-
-        browser.close().await.expect("Failed to close WebKit");
-    }
 }
