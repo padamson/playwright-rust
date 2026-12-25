@@ -55,6 +55,8 @@ cd "$REPO_ROOT"
 # target/ with no payoff, but cargo-mutants rebuilds once per mutant and
 # gains from it; the diff job's `setup` sets the same.
 export CARGO_INCREMENTAL=1
+# Nobody debugs a mutant, and debug info is much of each build copy's size.
+export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
 # -----------------------------------------------------------------------
 
 # Pull `--working` out of the args wherever it sits; everything else is

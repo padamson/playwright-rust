@@ -6,6 +6,10 @@
 # and with --fail-fast below it stops at the first test that kills a mutant.
 test_tool = "nextest"
 
+# The trees outside the workspace keep their own `target/`, 24 GB together,
+# which every build copy would otherwise carry.
+gitignore = true
+
 # Only the files with unit-test coverage. Most of this crate is RPC
 # delegation that only a live browser exercises; a directory glob would
 # turn every such method into a MISSED that nothing but the integration
