@@ -183,49 +183,6 @@ impl BrowserType {
     /// See: <https://playwright.dev/docs/api/class-browsertype#browser-type-launch>
     #[tracing::instrument(level = "info", skip_all, fields(name = %self.name()))]
     pub async fn launch_with_options(&self, options: LaunchOptions) -> Result<Browser> {
-        // Add Windows CI-specific browser args to prevent hanging
-        let options = {
-            #[cfg(windows)]
-            {
-                let mut options = options;
-                // Check if we're in a CI environment (GitHub Actions, Jenkins, etc.)
-                let is_ci = std::env::var("CI").is_ok() || std::env::var("GITHUB_ACTIONS").is_ok();
-
-                if is_ci {
-                    tracing::debug!(
-                        "[playwright-rust] Detected Windows CI environment, adding stability flags"
-                    );
-
-                    // Get existing args or create empty vec
-                    let mut args = options.args.unwrap_or_default();
-
-                    // Add Windows CI stability flags if not already present
-                    let ci_flags = vec![
-                        "--no-sandbox",            // Disable sandboxing (often problematic in CI)
-                        "--disable-dev-shm-usage", // Overcome limited /dev/shm resources
-                        "--disable-gpu",           // Disable GPU hardware acceleration
-                        "--disable-web-security",  // Avoid CORS issues in CI
-                        "--disable-features=IsolateOrigins,site-per-process", // Reduce process overhead
-                    ];
-
-                    for flag in ci_flags {
-                        if !args.iter().any(|a| a == flag) {
-                            args.push(flag.to_string());
-                        }
-                    }
-
-                    // Update options with enhanced args
-                    options.args = Some(args);
-                }
-                options
-            }
-
-            #[cfg(not(windows))]
-            {
-                options
-            }
-        };
-
         // Normalize options for protocol transmission
         let params = options.normalize();
 
@@ -303,39 +260,6 @@ impl BrowserType {
         user_data_dir: impl Into<String>,
         mut options: BrowserContextOptions,
     ) -> Result<BrowserContext> {
-        // Add Windows CI-specific browser args to prevent hanging
-        #[cfg(windows)]
-        {
-            let is_ci = std::env::var("CI").is_ok() || std::env::var("GITHUB_ACTIONS").is_ok();
-
-            if is_ci {
-                tracing::debug!(
-                    "[playwright-rust] Detected Windows CI environment, adding stability flags"
-                );
-
-                // Get existing args or create empty vec
-                let mut args = options.args.unwrap_or_default();
-
-                // Add Windows CI stability flags if not already present
-                let ci_flags = vec![
-                    "--no-sandbox",            // Disable sandboxing (often problematic in CI)
-                    "--disable-dev-shm-usage", // Overcome limited /dev/shm resources
-                    "--disable-gpu",           // Disable GPU hardware acceleration
-                    "--disable-web-security",  // Avoid CORS issues in CI
-                    "--disable-features=IsolateOrigins,site-per-process", // Reduce process overhead
-                ];
-
-                for flag in ci_flags {
-                    if !args.iter().any(|a| a == flag) {
-                        args.push(flag.to_string());
-                    }
-                }
-
-                // Update options with enhanced args
-                options.args = Some(args);
-            }
-        }
-
         // `recordHar` is not a driver parameter. As in the other language
         // bindings, the HAR starts once the context exists and is written
         // when it closes.
@@ -735,5 +659,75 @@ mod connect_over_cdp_params_tests {
         };
         let v = serde_json::to_value(&params).unwrap();
         assert!(v.get("artifactsDir").is_none());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::server::connection::Connection;
+    use crate::server::connection::tests::{CapturingSender, IdleReceiver, create, message};
+    use serde_json::json;
+    use std::time::Duration;
+
+    /// The method and the browser args that `launch` puts on the wire.
+    async fn sent_by<T>(launch: impl AsyncFnOnce(BrowserType) -> Result<T>) -> (Value, Value) {
+        let (wire_tx, mut wire_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (_server_tx, message_rx) = tokio::sync::mpsc::channel(1);
+        let connection = Arc::new(Connection::new(
+            CapturingSender(wire_tx),
+            IdleReceiver,
+            message_rx,
+        ));
+        let created = create(
+            "",
+            "BrowserType",
+            "chromium",
+            json!({ "name": "chromium", "executablePath": "/chromium" }),
+        );
+        connection.dispatch(message(created)).await.unwrap();
+        let chromium: BrowserType = connection.get_typed("chromium").await.unwrap();
+
+        let request = tokio::select! {
+            request = wire_rx.recv() => request.expect("the wire is open"),
+            outcome = launch(chromium) => panic!("the launch ended early: {:?}", outcome.err()),
+            () = tokio::time::sleep(Duration::from_secs(5)) => panic!("no launch was sent"),
+        };
+        (request["method"].clone(), request["params"]["args"].clone())
+    }
+
+    // Each of these guards against args the caller did not ask for, which the
+    // crate used to add on Windows when `CI` was set. Only the Windows CI job
+    // would catch that form of it again.
+
+    #[tokio::test]
+    async fn launch_sends_only_the_callers_args() {
+        let without = sent_by(async |chromium| chromium.launch().await).await;
+        let options = LaunchOptions::default().args(vec!["--mute-audio".into()]);
+        let with = sent_by(async |chromium| chromium.launch_with_options(options).await).await;
+
+        assert_eq!(without, (json!("launch"), Value::Null));
+        assert_eq!(with, (json!("launch"), json!(["--mute-audio"])));
+    }
+
+    #[tokio::test]
+    async fn launch_persistent_context_sends_only_the_callers_args() {
+        let without =
+            sent_by(async |chromium| chromium.launch_persistent_context("/data").await).await;
+        let options = BrowserContextOptions::builder()
+            .args(vec!["--mute-audio".into()])
+            .build();
+        let with = sent_by(async |chromium| {
+            chromium
+                .launch_persistent_context_with_options("/data", options)
+                .await
+        })
+        .await;
+
+        assert_eq!(without, (json!("launchPersistentContext"), Value::Null));
+        assert_eq!(
+            with,
+            (json!("launchPersistentContext"), json!(["--mute-audio"]))
+        );
     }
 }

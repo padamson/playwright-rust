@@ -877,7 +877,7 @@ impl ConnectionLike for Connection {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::time::Duration;
 
@@ -903,7 +903,7 @@ mod tests {
         assert!(response.error_details.is_some());
     }
 
-    struct CapturingSender(tokio::sync::mpsc::UnboundedSender<Value>);
+    pub(crate) struct CapturingSender(pub(crate) tokio::sync::mpsc::UnboundedSender<Value>);
 
     impl TransportSender for CapturingSender {
         fn send(
@@ -915,7 +915,7 @@ mod tests {
         }
     }
 
-    struct IdleReceiver;
+    pub(crate) struct IdleReceiver;
 
     impl TransportReceiver for IdleReceiver {
         fn run(
@@ -1013,7 +1013,7 @@ mod tests {
         assert!(cause.contains("closed"), "{cause}");
     }
 
-    fn create(parent: &str, type_name: &str, guid: &str, initializer: Value) -> Value {
+    pub(crate) fn create(parent: &str, type_name: &str, guid: &str, initializer: Value) -> Value {
         serde_json::json!({
             "guid": parent,
             "method": "__create__",
@@ -1025,7 +1025,7 @@ mod tests {
         serde_json::json!({ "guid": guid, "method": "__dispose__", "params": {} })
     }
 
-    fn message(value: Value) -> Message {
+    pub(crate) fn message(value: Value) -> Message {
         serde_json::from_value(value).expect("a protocol message")
     }
 

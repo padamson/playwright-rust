@@ -152,9 +152,7 @@ CI launches on Linux and shares on macOS and Windows. To reproduce a CI
 failure, run the failing test the way that job did. If it fails in only one
 mode, that narrows the cause: a test that fails only when shared may depend on
 the state of the whole browser, or may have found a bug in the crate's remote
-connection. On Windows CI the browsers also differ: the crate adds flags such
-as `--disable-gpu` and `--disable-web-security` to a browser it launches
-there, and the shared one runs without them.
+connection.
 
 If the shared server exits during a run, every later `with_page` test fails.
 The command then says so at the end, and the server's stderr is in
