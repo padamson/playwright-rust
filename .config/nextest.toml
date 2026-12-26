@@ -17,7 +17,8 @@ leak-timeout = "1s"
 # not a flake to paper over.
 
 [profile.ci]
-# One retry, so a single environmental hiccup does not fail a whole run.
+# One retry, so a single environmental hiccup does not fail a whole run
+# (except a crash of the browser that `cargo xtask test-shared` shares).
 # The cost is that a flaky test then exits 0 and the job goes green, so
 # `scripts/report-flaky-tests.sh` reads the run's log and puts the names
 # in the job summary. Record each one in the flaky-test tracking issue

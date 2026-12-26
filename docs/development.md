@@ -129,6 +129,37 @@ If you run tests from an IDE-hosted shell on macOS that exports
 (`unset NODE_USE_SYSTEM_CA`). Node's system CA lookup hangs in a headless
 subprocess and causes driver `shutdown()` calls to time out after 5 s.
 
+### One browser for many tests
+
+An integration test gets its page from one of two fixtures in
+[`tests/integration/common.rs`](../crates/playwright/tests/integration/common.rs):
+
+- `with_page` (or `with_page_with`, which takes context options) opens a page
+  in a fresh context. Under `cargo nextest run` it launches a Chromium for the
+  test. Under `cargo xtask test-shared` it connects to one Chromium that all
+  of these tests share.
+- `with_launched_page` always launches, and also passes the `Playwright` and
+  `Browser` objects. Use it for a test that a shared browser cannot serve;
+  [ADR 0009](adr/0009-shared-browser-server-for-tests.md) lists the reasons.
+
+`cargo xtask test-shared` passes its arguments to `cargo nextest run`:
+
+```bash
+cargo xtask test-shared -p playwright-rs -E 'test(locator)'
+```
+
+CI launches on Linux and shares on macOS and Windows. To reproduce a CI
+failure, run the failing test the way that job did. If it fails in only one
+mode, that narrows the cause: a test that fails only when shared may depend on
+the state of the whole browser, or may have found a bug in the crate's remote
+connection. On Windows CI the browsers also differ: the crate adds flags such
+as `--disable-gpu` and `--disable-web-security` to a browser it launches
+there, and the shared one runs without them.
+
+If the shared server exits during a run, every later `with_page` test fails.
+The command then says so at the end, and the server's stderr is in
+`target/test-shared/server.log` (CI prints that file when the job fails).
+
 ## Mutation testing
 
 `scripts/mutants.sh` runs `cargo mutants --in-diff` over the lines a commit

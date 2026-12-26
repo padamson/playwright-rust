@@ -246,14 +246,18 @@ Just-in-time philosophy — write the right thing in the right file:
   `common::with_page(async |page| ...)`, or `common::with_page_with(options,
   ...)` for context options; both close it however the test ends. Take
   `common::with_launched_page` only when the test needs the `Playwright` or
-  `Browser` object, or for another reason ADR 0009 lists. To wait for an
+  `Browser` object, or for another reason ADR 0009 lists. `with_page` launches
+  a browser under `cargo nextest run` and connects to a shared one under
+  `cargo xtask test-shared`, so a test has to pass both ways. To wait for an
   event/state change, use `common::poll_until(timeout, cond)` — never a
   fixed `tokio::time::sleep` before an assertion (flakes on loaded CI)
 - **Doctests** — see the **doctest-conventions** skill
 - **CI** runs Linux, macOS, Windows with Chromium + Firefox + WebKit.
   Firefox/WebKit and stress tests are `#[ignore = "..."]` with the lane
   named in the reason; CI runs them in the same nextest run as the rest,
-  with `--run-ignored all`
+  with `--run-ignored all`. Linux runs `cargo nextest run`; macOS and Windows
+  run `cargo xtask test-shared`, so reproduce a failure there with that
+  ([docs/development.md](docs/development.md#one-browser-for-many-tests))
 - **No coverage job**, on purpose. Mutation testing (below) subsumes line
   coverage for tested code; a lint on never-executed lines is not wanted
 - **IDE-hosted agent shells (`NODE_USE_SYSTEM_CA`).** Antigravity's tool
@@ -271,6 +275,7 @@ Just-in-time philosophy — write the right thing in the right file:
 cargo nextest run                           # all tests
 cargo nextest run -p playwright-rs --lib    # unit tests only (~2s, no browsers)
 cargo nextest run -p playwright-rs -E 'test(locator)'
+cargo xtask test-shared -p playwright-rs    # page-only tests share one Chromium
 
 # Doctests (nextest does not run these; no_run = compile-only by design)
 cargo test --doc --workspace                # pre-commit and CI run exactly this
