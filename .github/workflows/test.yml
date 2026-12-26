@@ -92,6 +92,89 @@ jobs:
     - name: Check compilation on MSRV
       run: cargo check --workspace
 
+  linux-checks:
+    name: Linux-only checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Checks that launch no browser and give the same answer on every OS, in
+    # a job of their own so the Linux test job does not wait for them. The
+    # `main` ruleset has to require this job, or a Dependabot bump that fails
+    # here still merges.
+    env:
+      PLAYWRIGHT_SKIP_DRIVER_DOWNLOAD: "1"
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
+    # The checkout keeps no token for the build scripts or the sibling-reqs
+    # action to find.
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        persist-credentials: false
+
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      with:
+        toolchain: stable
+        components: rustfmt, clippy
+
+    - name: Cache Cargo
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+    - name: Check AWS-LC backend without ring
+      run: |
+        cargo check -p playwright-rs --no-default-features --features aws-lc,native-tls,macros,cli
+        if cargo tree -p playwright-rs --no-default-features --features aws-lc,native-tls,macros,cli --prefix none | grep -q '^ring v'; then
+          echo 'ring unexpectedly present in the AWS-LC-only dependency graph' >&2
+          exit 1
+        fi
+
+    - name: Check the examples on default features
+      run: cargo check --package playwright-rs --examples
+
+    # fuzz and site-e2e sit outside the workspace, so `--all` and
+    # `--workspace` never reach them, and both depend on playwright-rs by
+    # path: a change here can break them while the weekly fuzz run and
+    # pages.yml, which a push triggers only on the site's paths, stay quiet.
+    # Clippy compiles them on stable; actually running the fuzzer still
+    # needs nightly and stays weekly. The site itself has no such
+    # dependency, so pages.yml covers it.
+    - name: Format and lint the crates that depend on this one by path
+      run: |
+        cargo fmt --manifest-path crates/playwright/fuzz/Cargo.toml -- --check
+        cargo clippy --manifest-path crates/playwright/fuzz/Cargo.toml --all-targets -- -D warnings
+        cargo fmt --manifest-path crates/site-e2e/Cargo.toml -- --check
+        cargo clippy --manifest-path crates/site-e2e/Cargo.toml --all-targets -- -D warnings
+
+    # A stale sibling requirement is wrong from the commit that leaves it.
+    # Same script as the hook, from rust-ci-workflows.
+    - name: Check each crate requires its siblings at their current versions
+      uses: padamson/rust-ci-workflows/actions/sibling-reqs@89ca2bda276c0afac57ae84c5354eb3e981c95e8 # v0.5.0
+
+    - name: Generate documentation
+      env:
+        RUSTDOCFLAGS: "-D rustdoc::broken-intra-doc-links"
+      run: cargo doc --no-deps --workspace
+
+    # Mirrors the pre-commit hook of the same name. Hooks are installed per
+    # clone by hand here, so without this a hookless clone could land a
+    # reporter that names no test and CI would stay green about it — which
+    # is the exact failure the reporter exists to prevent.
+    - name: Verify the flaky-test reporter parses nextest output
+      shell: bash
+      run: scripts/test-report-flaky-tests.sh
+
+    # Mirrors the pre-commit hook: the tag-time gate would skip an unlisted
+    # tree in silence, and the next release is a late place to find out.
+    - name: Verify every out-of-workspace tree is in the deny and Dependabot lists
+      shell: bash
+      run: scripts/check-excluded-trees.sh
+
+    - name: Verify agent-integration doc snippets
+      run: cargo xtask verify-agent-docs
+
+    - name: Verify landing-page code snippets
+      run: cargo xtask verify-site-snippets
+
   test:
     name: Test on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -110,7 +193,7 @@ jobs:
         rust: [stable]
 
     # Nothing here talks to the remote, so the checkout keeps no token in
-    # `.git/config` for the build scripts or the sibling-reqs action to find.
+    # `.git/config` for the build scripts to find.
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       with:
@@ -169,17 +252,6 @@ jobs:
 
     - name: Run clippy
       run: cargo clippy --all-targets --all-features -- -D warnings
-
-    - name: Check AWS-LC backend without ring
-      if: runner.os == 'Linux'
-      env:
-        PLAYWRIGHT_SKIP_DRIVER_DOWNLOAD: "1"
-      run: |
-        cargo check -p playwright-rs --no-default-features --features aws-lc,native-tls,macros,cli
-        if cargo tree -p playwright-rs --no-default-features --features aws-lc,native-tls,macros,cli --prefix none | grep -q '^ring v'; then
-          echo 'ring unexpectedly present in the AWS-LC-only dependency graph' >&2
-          exit 1
-        fi
 
     # Ahead of the first apt consumer, not just the browser install: the
     # runner's boot-time package timers contend with both.
@@ -248,69 +320,10 @@ jobs:
     - name: Compile doc-tests (no_run; browser doctests are compile-only)
       run: cargo test --doc --workspace --all-features
 
-    # This, `cargo doc`, and the two snippet checks below run on Linux only:
-    # they compile examples, docs, and markdown code against an API that is
-    # the same on every OS, and clippy above type-checks the examples on
-    # each one.
-    - name: Check the examples on default features
-      if: runner.os == 'Linux'
-      run: cargo check --package playwright-rs --examples
-
-    # fuzz and site-e2e sit outside the workspace, so `--all` and
-    # `--workspace` never reach them, and both depend on playwright-rs by
-    # path: a change here can break them while the weekly fuzz run and
-    # pages.yml, which a push triggers only on the site's paths, stay quiet.
-    # Clippy compiles them on stable; actually running the fuzzer still
-    # needs nightly and stays weekly. The site itself has no such
-    # dependency, so pages.yml covers it.
-    - name: Format and lint the crates that depend on this one by path
-      if: runner.os == 'Linux'
-      run: |
-        cargo fmt --manifest-path crates/playwright/fuzz/Cargo.toml -- --check
-        cargo clippy --manifest-path crates/playwright/fuzz/Cargo.toml --all-targets -- -D warnings
-        cargo fmt --manifest-path crates/site-e2e/Cargo.toml -- --check
-        cargo clippy --manifest-path crates/site-e2e/Cargo.toml --all-targets -- -D warnings
-
-    # A stale sibling requirement is wrong from the commit that leaves it.
-    # Same script as the hook, from rust-ci-workflows.
-    - name: Check each crate requires its siblings at their current versions
-      if: runner.os == 'Linux'
-      uses: padamson/rust-ci-workflows/actions/sibling-reqs@89ca2bda276c0afac57ae84c5354eb3e981c95e8 # v0.5.0
-
-    - name: Generate documentation
-      if: runner.os == 'Linux'
-      env:
-        RUSTDOCFLAGS: "-D rustdoc::broken-intra-doc-links"
-      run: cargo doc --no-deps --workspace
-
-    # Mirrors the pre-commit hook of the same name. Hooks are installed per
-    # clone by hand here, so without this a hookless clone could land a
-    # reporter that names no test and CI would stay green about it — which
-    # is the exact failure the reporter exists to prevent.
-    - name: Verify the flaky-test reporter parses nextest output
-      if: runner.os == 'Linux'
-      shell: bash
-      run: scripts/test-report-flaky-tests.sh
-
-    # Mirrors the pre-commit hook: the tag-time gate would skip an unlisted
-    # tree in silence, and the next release is a late place to find out.
-    - name: Verify every out-of-workspace tree is in the deny and Dependabot lists
-      if: runner.os == 'Linux'
-      shell: bash
-      run: scripts/check-excluded-trees.sh
-
-    - name: Verify agent-integration doc snippets
-      if: runner.os == 'Linux'
-      run: cargo xtask verify-agent-docs
-
-    - name: Verify landing-page code snippets
-      if: runner.os == 'Linux'
-      run: cargo xtask verify-site-snippets
-
-    # The xtask checks from here on read the checkout and take about a
-    # second each, so they stay on every OS. The spec check digests it byte
-    # for byte, which is what notices a Windows checkout rewriting line
-    # endings in protocol-spec/.
+    # These xtask checks read the checkout and take about a second each, so
+    # they run on every OS. The spec check digests it byte for byte, which is
+    # what notices a Windows checkout rewriting line endings in
+    # protocol-spec/.
     - name: Verify bundled driver version references
       run: cargo xtask verify-driver-version
 
