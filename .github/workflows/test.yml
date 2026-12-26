@@ -222,12 +222,14 @@ jobs:
     # invisible in a green job otherwise. `set -o pipefail` is what keeps a
     # real failure failing: without it the pipe returns tee's status and a
     # failing suite reports success.
+    # macOS and Windows, the slower runners, share one Chromium among the
+    # page-only tests; Linux launches a browser for each test, as users do.
     - name: Run tests
       timeout-minutes: 40
       shell: bash
       run: |
         set -o pipefail
-        cargo nextest run --workspace --all-features --profile ci --run-ignored all -E 'not test(/^cli_bin::/)' 2>&1 | tee nextest-main.log
+        cargo ${{ runner.os == 'Linux' && 'nextest run' || 'xtask test-shared' }} --workspace --all-features --profile ci --run-ignored all -E 'not test(/^cli_bin::/)' 2>&1 | tee nextest-main.log
 
     # Runs even when a test failed, so a red job still names whatever else
     # was flaky, and is skipped when the job died before any test ran.
@@ -237,6 +239,11 @@ jobs:
       env:
         FLAKY_REPORT_LABEL: ${{ matrix.os }}
       run: scripts/report-flaky-tests.sh nextest-main.log
+
+    - name: Show the shared browser server's stderr
+      if: failure() && hashFiles('target/test-shared/server.log') != ''
+      shell: bash
+      run: cat target/test-shared/server.log
 
     - name: Compile doc-tests (no_run; browser doctests are compile-only)
       run: cargo test --doc --workspace --all-features
