@@ -25,7 +25,7 @@ jobs:
   # outside the workspace keep their own lockfiles, so deny checks each one
   # too; scripts/deny-lockfiles.sh and release.yml carry the same list.
   supply-chain:
-    uses: padamson/rust-ci-workflows/.github/workflows/supply-chain.yml@24a2aca927ababce852738a1264d41c685d1e876 # v0.3.0
+    uses: padamson/rust-ci-workflows/.github/workflows/supply-chain.yml@89ca2bda276c0afac57ae84c5354eb3e981c95e8 # v0.5.0
     with:
       deny-manifests: |
         crates/site
@@ -35,7 +35,7 @@ jobs:
   # The early signal for release.yml's semver gate; not a required check.
   # rustdoc never runs the driver, so build.rs skips its download.
   semver-preview:
-    uses: padamson/rust-ci-workflows/.github/workflows/semver-preview.yml@24a2aca927ababce852738a1264d41c685d1e876 # v0.3.0
+    uses: padamson/rust-ci-workflows/.github/workflows/semver-preview.yml@89ca2bda276c0afac57ae84c5354eb3e981c95e8 # v0.5.0
     with:
       setup: echo "PLAYWRIGHT_SKIP_DRIVER_DOWNLOAD=1" >> "$GITHUB_ENV"
 
@@ -43,7 +43,7 @@ jobs:
   # does not run scripts/mutants.sh, so its CARGO_INCREMENTAL=1 goes in
   # `setup`.
   mutation:
-    uses: padamson/rust-ci-workflows/.github/workflows/mutation.yml@24a2aca927ababce852738a1264d41c685d1e876 # v0.3.0
+    uses: padamson/rust-ci-workflows/.github/workflows/mutation.yml@89ca2bda276c0afac57ae84c5354eb3e981c95e8 # v0.5.0
     with:
       shards: 4
       setup: echo "CARGO_INCREMENTAL=1" >> "$GITHUB_ENV"
@@ -178,7 +178,7 @@ jobs:
         shared-key: cli-install
 
     - name: Install cargo-nextest
-      uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+      uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
       with:
         tool: cargo-nextest
         fallback: none
