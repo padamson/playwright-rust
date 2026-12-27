@@ -769,20 +769,7 @@ impl Browser {
     /// See: <https://playwright.dev/docs/api/class-browser#browser-close>
     #[tracing::instrument(level = "info", skip_all, fields(name = %self.name))]
     pub async fn close_with_options(&self, options: BrowserCloseOptions) -> Result<()> {
-        let result = self.channel().send_no_result("close", &options).await;
-
-        // Add delay on Windows CI to ensure browser process fully terminates
-        // This prevents subsequent browser launches from hanging
-        #[cfg(windows)]
-        {
-            let is_ci = std::env::var("CI").is_ok() || std::env::var("GITHUB_ACTIONS").is_ok();
-            if is_ci {
-                tracing::debug!("[playwright-rust] Adding Windows CI browser cleanup delay");
-                tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-            }
-        }
-
-        result
+        self.channel().send_no_result("close", &options).await
     }
 }
 
@@ -925,5 +912,61 @@ mod close_options_tests {
         let sent = serde_json::to_value(BrowserCloseOptions::default().reason("done")).unwrap();
         assert_eq!(sent, json!({"reason": "done"}));
         assert!(keys(&sent).is_subset(&command_parameters(BROWSER, "close")));
+    }
+}
+
+#[cfg(test)]
+mod close_tests {
+    use super::*;
+    use crate::server::connection::Connection;
+    use crate::server::connection::tests::{CapturingSender, IdleReceiver, create, message};
+    use serde_json::json;
+    use std::time::Duration;
+
+    // Guards against a wait after the reply, which the crate used to add on
+    // Windows when `CI` was set. The driver replies once a browser it launched
+    // has exited, so there is nothing left to wait for. Only the Windows CI
+    // job would catch that form of it again.
+    #[tokio::test]
+    async fn close_returns_as_soon_as_the_driver_replies() {
+        let (wire_tx, mut wire_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (_server_tx, message_rx) = tokio::sync::mpsc::channel(1);
+        let connection = Arc::new(Connection::new(
+            CapturingSender(wire_tx),
+            IdleReceiver,
+            message_rx,
+        ));
+        for created in [
+            create(
+                "",
+                "BrowserType",
+                "chromium",
+                json!({ "name": "chromium", "executablePath": "/chromium" }),
+            ),
+            create(
+                "chromium",
+                "Browser",
+                "browser",
+                json!({ "name": "chromium", "version": "1.0" }),
+            ),
+        ] {
+            connection.dispatch(message(created)).await.unwrap();
+        }
+        let browser: Browser = connection.get_typed("browser").await.unwrap();
+
+        let closing = crate::task::spawn(async move { browser.close().await });
+        let request = tokio::time::timeout(Duration::from_secs(5), wire_rx.recv())
+            .await
+            .expect("close is sent")
+            .expect("the wire is open");
+        assert_eq!(request["method"], "close");
+        let reply = json!({ "id": request["id"], "result": {} });
+        connection.dispatch(message(reply)).await.unwrap();
+
+        tokio::time::timeout(Duration::from_millis(400), closing)
+            .await
+            .expect("close waits for nothing after the reply")
+            .expect("close does not panic")
+            .expect("close succeeds");
     }
 }

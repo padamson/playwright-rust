@@ -114,7 +114,6 @@ function Set-CIEnvironment {
     Write-Host "  GITHUB_ACTIONS = $env:GITHUB_ACTIONS" -ForegroundColor Green
     Write-Host "  RUST_LOG = $env:RUST_LOG" -ForegroundColor Green
     Write-Host "`nCI environment configured! This enables:" -ForegroundColor Cyan
-    Write-Host "  - Browser cleanup delay (500ms)" -ForegroundColor Gray
     Write-Host "  - Debug logging" -ForegroundColor Gray
 }
 
@@ -130,7 +129,7 @@ Choose diagnostic action:
 3. Test browser cleanup (run tests and check for leaks)
 4. Full diagnostic (all of the above)
 5. Monitor processes (continuous)
-6. Set CI environment variables (enable the browser cleanup delay)
+6. Set CI environment variables (enable debug logging)
 7. Show CI environment status
 
 Enter choice (1-7)
