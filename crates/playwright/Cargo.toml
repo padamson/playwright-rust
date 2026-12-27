@@ -72,7 +72,7 @@ ureq = { version = "3.3.0", optional = true, default-features = false, features 
     "rustls-webpki-roots",
 ] }
 rustls = { version = "0.23", optional = true, default-features = false }
-zip = { version = "9", optional = true, default-features = false, features = ["deflate"] }
+zip = { version = "9", optional = true, default-features = false, features = ["deflate-flate2"] }
 # .tar.gz handling for the assembled driver (npm playwright-core tarball +
 # the Node dist archive on non-Windows) — see ADR 0006.
 flate2 = { version = "1", optional = true }
@@ -127,8 +127,10 @@ ureq = { version = "3.3.0", default-features = false, features = [
 rustls = { version = "0.23", default-features = false }
 # deflate only: the Windows Node dist archive is standard-deflate, so we
 # skip zip's default codec set (aes-crypto/bzip2/zstd/lzma/...) — smaller
-# tree and no pull on the encryption stack. Mirrors playwright-rs-trace.
-zip = { version = "9", default-features = false, features = ["deflate"] }
+# tree and no pull on the encryption stack. `deflate-flate2` names no
+# backend: `flate2` below supplies its default, where `deflate` would add
+# zlib-rs and zopfli to every consumer's build.
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 # .tar.gz for the npm playwright-core tarball + the non-Windows Node dist
 # archive (the driver is assembled from those two artifacts — ADR 0006).
 flate2 = "1"
