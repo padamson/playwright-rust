@@ -31,10 +31,9 @@ cargo vet && scripts/deny-lockfiles.sh
 prek run cargo-lockpatrol --all-files   # advisories, every lockfile, --locked all
 ```
 
-Run `prek` on a line of its own. In a Claude Code session it runs outside
-the sandbox only as a command's first token; anywhere else it is sandboxed
-and fails cloning or building the hook. A stale excluded lockfile fails it
-as broken (exit 2), since the hook passes `--locked all`;
+The two `nextest` lines launch browsers, which the Claude Code sandbox
+blocks, so run those from a plain terminal. A stale excluded lockfile fails
+the `prek` line as broken (exit 2), since the hook passes `--locked all`;
 `scripts/check-external-lockfiles.sh` names the tree and the refresh
 command.
 

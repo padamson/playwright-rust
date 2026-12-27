@@ -109,8 +109,8 @@ with `build.rs`, so run it after the edit and fix what it names. As of
 - `crates/playwright-rs-trace/src/lib.rs` and `tests/parse_fixture.rs`,
   which name the driver that recorded the fixture. Do not just edit the
   string: re-record with `cargo run --package xtask --
-  regenerate-trace-fixture` (it drives Chromium, so `cargo run` as the first
-  token, outside the sandbox) and check the header's `version` and
+  regenerate-trace-fixture` from a plain terminal (it drives Chromium,
+  which the Claude Code sandbox blocks) and check the header's `version` and
   `playwrightVersion`. If the trace format moved, keep the old recording as
   `basic-v<N>.trace.zip` and teach the parser the new one, as 1.64 did.
 - `crates/playwright/tests/fixtures/conformance/playwright-python.json`,
@@ -118,7 +118,7 @@ with `build.rs`, so run it after the edit and fix what it names. As of
   integration test, stamped with the driver it was captured against. The
   test fails until it is re-recorded with `cargo run -p xtask --
   capture-conformance`, which drives Chromium and fetches playwright-python
-  through `uv`, so it runs outside the sandbox. When PyPI has no
+  through `uv`, so it needs a plain terminal too. When PyPI has no
   playwright-python at the new version yet, `--python` takes another
   release of the same minor; the server refuses a client of another minor
   ("Playwright version mismatch"), so a minor bump waits for python's.
@@ -136,11 +136,12 @@ CHANGELOGs, plans and the site's feature cards.
 - `cargo xtask verify-driver-version`, `sync-protocol-spec --check`,
   `verify-protocol-methods`, `verify-changelog-links`
 - `scripts/check-driver-digests.sh`, which compares the new pins with what
-  npm and nodejs.org publish (it needs both hosts, so outside the sandbox
-  or with them allowed)
+  npm and nodejs.org publish (in a Claude Code session, allow
+  `registry.npmjs.org` and `nodejs.org` for the command)
 - The default lane and doctests locally; the Firefox, WebKit and stress
   lanes (`--run-ignored ignored-only`) locally on a minor bump, since a
-  browser build changed
+  browser build changed. Every lane that launches a browser needs a plain
+  terminal
 - fmt and clippy for `crates/site` and `crates/site-e2e` by manifest path,
   because the badge lives there and workspace runs miss them
 - `asbuilt check`

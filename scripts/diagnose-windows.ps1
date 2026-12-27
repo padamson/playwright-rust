@@ -140,7 +140,7 @@ switch ($choice) {
         Show-BrowserProcesses
     }
     "2" {
-        Kill-BrowserProcesses
+        Stop-BrowserProcesses
     }
     "3" {
         Write-Host "`n=== Testing Browser Cleanup ===" -ForegroundColor Green
@@ -151,7 +151,7 @@ switch ($choice) {
     "4" {
         Write-Host "`n=== Full Diagnostic ===" -ForegroundColor Green
         Show-BrowserProcesses
-        Kill-BrowserProcesses
+        Stop-BrowserProcesses
         Start-Sleep -Seconds 2
         Show-BrowserProcesses
         Test-BrowserLaunch "chromium"
