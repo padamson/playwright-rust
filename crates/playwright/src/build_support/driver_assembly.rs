@@ -24,6 +24,9 @@ fn tls_crypto_provider() -> rustls::crypto::CryptoProvider {
     rustls::crypto::aws_lc_rs::default_provider()
 }
 
+// rustls deprecates it for having no post-quantum key exchange. It stays the
+// default because aws-lc has a heavier native build.
+#[allow(deprecated)]
 #[cfg(all(not(feature = "aws-lc"), feature = "ring"))]
 fn tls_crypto_provider() -> rustls::crypto::CryptoProvider {
     rustls::crypto::ring::default_provider()

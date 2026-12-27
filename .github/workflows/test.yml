@@ -128,8 +128,10 @@ jobs:
           exit 1
         fi
 
-    - name: Check the examples on default features
-      run: cargo check --package playwright-rs --examples
+    # The test job lints with --all-features, which compiles out the code
+    # that only a default build uses.
+    - name: Lint the default features
+      run: cargo clippy --package playwright-rs --all-targets -- -D warnings
 
     # fuzz and site-e2e sit outside the workspace, so `--all` and
     # `--workspace` never reach them, and both depend on playwright-rs by
