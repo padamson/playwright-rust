@@ -296,12 +296,10 @@ prek run --all-files
 
 The machine's managed settings turn the sandbox on for every repo, and they
 alone say which commands run outside it: `git fetch`, `git push`, and the
-`gh` commands that read, among a few others. They override
-`excludedCommands` in `.claude/settings.json`, so adding a command there
-does nothing on such a machine. Keep that file to the sandbox block.
-Personal permission allowlists go in the untracked
-`.claude/settings.local.json`. A session here never writes into a sibling
-checkout.
+`gh` commands that read, among a few others. A repo's own `excludedCommands`
+are ignored, so this one tracks no `.claude/settings.json`. Personal
+permission allowlists go in the untracked `.claude/settings.local.json`. A
+session here never writes into a sibling checkout.
 
 Chromium does not start in the sandbox: it registers a Mach port that the
 sandbox refuses (`bootstrap_check_in ... Permission denied (1100)`).
