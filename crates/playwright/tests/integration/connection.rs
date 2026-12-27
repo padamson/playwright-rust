@@ -665,7 +665,7 @@ const {{ chromium }} = require({});
 /// 2. Launches a local Playwright instance
 /// 3. Connects to the browser server via WebSocket
 /// 4. Performs browser operations on the remote browser
-/// 5. Verifies everything works end-to-end
+/// 5. Closes it, and connects to the same server again
 #[tokio::test]
 async fn connect_to_real_server() {
     crate::common::init_tracing();
@@ -728,10 +728,23 @@ async fn connect_to_real_server() {
 
     tracing::info!("✓ Remote connection test passed!");
 
-    // Cleanup
-    page.close().await.ok();
-    context.close().await.ok();
-    browser.close().await.ok();
+    browser.close().await.expect("close the remote browser");
+    assert!(!browser.is_connected());
+    assert!(context.is_closed());
+    assert!(page.is_closed());
+    let after_close = page.title().await;
+    assert!(
+        matches!(after_close, Err(playwright_rs::Error::TargetClosed { .. })),
+        "{after_close:?}"
+    );
+
+    // The browser itself outlives the client that closed it.
+    let browser = playwright
+        .chromium()
+        .connect(&ws_endpoint, None)
+        .await
+        .expect("connect to the same browser again");
+    browser.close().await.expect("close it again");
     playwright.shutdown().await.ok();
 
     // Kill the server process (closing stdin triggers shutdown)

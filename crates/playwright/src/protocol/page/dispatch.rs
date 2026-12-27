@@ -207,6 +207,10 @@ impl ChannelOwner for Page {
     }
 
     fn dispose(&self, reason: crate::server::channel_owner::DisposeReason) {
+        // The driver sends `close` first, unless the connection ended.
+        if !self.is_closed() {
+            self.on_event("close", Value::Null);
+        }
         self.base.dispose(reason)
     }
 

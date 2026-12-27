@@ -115,6 +115,15 @@ impl TransportSender for WebSocketTransportSender {
                 })
         })
     }
+
+    fn close(&mut self) -> Pin<Box<dyn Future<Output = Result<()>> + Send + '_>> {
+        Box::pin(async move {
+            self.sender
+                .send(WsMessage::Close(None))
+                .await
+                .map_err(|e| Error::TransportError(format!("Failed to close WebSocket: {}", e)))
+        })
+    }
 }
 
 impl TransportReceiver for WebSocketTransportReceiver {

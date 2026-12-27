@@ -120,6 +120,11 @@ pub trait Transport: Send {
 pub trait TransportSender: Send + Unpin {
     fn send(&mut self, message: JsonValue)
     -> Pin<Box<dyn Future<Output = Result<()>> + Send + '_>>;
+
+    /// Tells the other end that nothing more is coming.
+    fn close(&mut self) -> Pin<Box<dyn Future<Output = Result<()>> + Send + '_>> {
+        Box::pin(async { Ok(()) })
+    }
 }
 
 /// Trait for the receiving half of a transport

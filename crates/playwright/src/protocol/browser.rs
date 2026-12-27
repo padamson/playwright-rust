@@ -7,7 +7,7 @@ use crate::protocol::har_options::HarStart;
 use crate::protocol::{BrowserContext, BrowserType, Page};
 use crate::server::channel::Channel;
 use crate::server::channel_owner::{ChannelOwner, ChannelOwnerImpl, ParentOrConnection};
-use crate::server::connection::ConnectionExt;
+use crate::server::connection::{Connection, ConnectionExt};
 use serde::Deserialize;
 use serde_json::Value;
 use std::any::Any;
@@ -15,8 +15,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 /// Type alias for the future returned by a disconnected handler.
 type DisconnectedHandlerFuture = Pin<Box<dyn Future<Output = Result<()>> + Send>>;
@@ -206,6 +206,8 @@ pub struct Browser {
     disconnected_handlers: Arc<Mutex<Vec<DisconnectedHandler>>>,
     /// Registered handlers for the "context" event (new context created).
     context_handlers: Arc<Mutex<Vec<ContextHandler>>>,
+    /// The connection to close with the browser, when it serves nothing else.
+    own_connection: Arc<OnceLock<Arc<Connection>>>,
 }
 
 impl Browser {
@@ -264,7 +266,15 @@ impl Browser {
             is_connected: Arc::new(AtomicBool::new(true)),
             disconnected_handlers: Arc::new(Mutex::new(Vec::new())),
             context_handlers: Arc::new(Mutex::new(Vec::new())),
+            own_connection: Arc::default(),
         })
+    }
+
+    /// Makes [`close`](Self::close) close `connection`, for a browser reached
+    /// through `connect`: its server ignores a request to close the browser,
+    /// which other clients may be using.
+    pub(crate) fn close_with_connection(&self, connection: Arc<Connection>) {
+        _ = self.own_connection.set(connection);
     }
 
     /// Returns the browser version string.
@@ -741,10 +751,15 @@ impl Browser {
     /// This is a graceful operation that sends a close command to the browser
     /// and waits for it to shut down properly.
     ///
+    /// A browser reached through [`BrowserType::connect`] is disconnected
+    /// from instead: the contexts opened over the connection are closed, and
+    /// the browser keeps running for the server's other clients. Closing it
+    /// again does nothing.
+    ///
     /// # Errors
     ///
     /// Returns error if:
-    /// - Browser has already been closed
+    /// - Browser has already been closed, unless it was reached through `connect`
     /// - Communication with browser process fails
     ///
     /// See: <https://playwright.dev/docs/api/class-browser#browser-close>
@@ -763,12 +778,19 @@ impl Browser {
     /// # Errors
     ///
     /// Returns error if:
-    /// - Browser has already been closed
+    /// - Browser has already been closed, unless it was reached through `connect`
     /// - Communication with browser process fails
     ///
     /// See: <https://playwright.dev/docs/api/class-browser#browser-close>
     #[tracing::instrument(level = "info", skip_all, fields(name = %self.name))]
     pub async fn close_with_options(&self, options: BrowserCloseOptions) -> Result<()> {
+        if let Some(connection) = self.own_connection.get() {
+            let reason = options.reason.as_deref();
+            connection
+                .close(reason.unwrap_or("The browser was closed"))
+                .await;
+            return Ok(());
+        }
         self.channel().send_no_result("close", &options).await
     }
 }

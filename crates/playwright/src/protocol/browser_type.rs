@@ -400,6 +400,7 @@ impl BrowserType {
         crate::task::spawn_detached(async move {
             conn_for_loop.run().await;
         });
+        let unfinished = CloseUnfinished(Some(Arc::clone(&connection)));
 
         // 4. Initialize Playwright
         // This exchanges the "initialize" message and returns the root Playwright object
@@ -420,6 +421,8 @@ impl BrowserType {
         // 6. Get the existing Browser object and downcast
         let browser: Browser = connection.get_typed::<Browser>(browser_guid).await?;
 
+        unfinished.finish();
+        browser.close_with_connection(connection);
         Ok(browser)
     }
 
@@ -492,6 +495,24 @@ impl BrowserType {
             .await?;
 
         Ok(browser)
+    }
+}
+
+/// Closes a connection whose handshake fails or is abandoned, which nothing
+/// else can reach.
+struct CloseUnfinished(Option<Arc<crate::server::connection::Connection>>);
+
+impl CloseUnfinished {
+    fn finish(mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for CloseUnfinished {
+    fn drop(&mut self) {
+        if let Some(connection) = &self.0 {
+            connection.start_close("connecting did not finish");
+        }
     }
 }
 
@@ -665,6 +686,7 @@ mod connect_over_cdp_params_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::protocol::{BrowserContext, Page};
     use crate::server::connection::Connection;
     use crate::server::connection::tests::{CapturingSender, IdleReceiver, create, message};
     use serde_json::json;
@@ -729,5 +751,259 @@ mod tests {
             with,
             (json!("launchPersistentContext"), json!(["--mute-audio"]))
         );
+    }
+
+    /// How a client's WebSocket ended, as the server saw it.
+    #[derive(Debug, PartialEq)]
+    enum Left {
+        WithCloseFrame,
+        Abruptly,
+    }
+
+    /// What [`serve`] does with the client's `initialize`.
+    enum Handshake {
+        ServesABrowser,
+        ServesNoBrowser,
+        NeverAnswers(tokio::sync::oneshot::Sender<()>),
+    }
+
+    /// A browser server for one client, and how that client left. Like
+    /// Playwright's, it answers `close` on the browser and does nothing else
+    /// about it. It leaves every other call unanswered.
+    async fn serve(mut handshake: Handshake) -> (String, tokio::task::JoinHandle<Left>) {
+        use futures_util::{SinkExt, StreamExt};
+        use tokio_tungstenite::tungstenite::Message as Frame;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("ws://{}", listener.local_addr().unwrap());
+        let serving = crate::task::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut client = tokio_tungstenite::accept_async(stream).await.unwrap();
+            while let Some(frame) = client.next().await {
+                let request: Value = match frame {
+                    Ok(Frame::Text(text)) => serde_json::from_str(&text).unwrap(),
+                    Ok(Frame::Close(_)) => return Left::WithCloseFrame,
+                    Ok(_) => continue,
+                    Err(_) => return Left::Abruptly,
+                };
+                let mut replies = vec![];
+                let mut result = json!({});
+                match request["method"].as_str().unwrap() {
+                    "initialize" => {
+                        if let Handshake::NeverAnswers(asked) = handshake {
+                            asked.send(()).unwrap();
+                            handshake = Handshake::ServesNoBrowser;
+                            continue;
+                        }
+                        let kinds = ["chromium", "firefox", "webkit"];
+                        let mut playwright = json!({});
+                        for kind in kinds {
+                            replies.push(create(
+                                "",
+                                "BrowserType",
+                                kind,
+                                json!({ "name": kind, "executablePath": "/browser" }),
+                            ));
+                            playwright[kind] = json!({ "guid": kind });
+                        }
+                        if matches!(handshake, Handshake::ServesABrowser) {
+                            replies.push(create(
+                                "chromium",
+                                "Browser",
+                                "browser",
+                                json!({ "name": "chromium", "version": "1.0" }),
+                            ));
+                            let frame = json!({ "url": "about:blank", "loadStates": [] });
+                            let page = json!({ "mainFrame": { "guid": "frame" } });
+                            replies.push(create("browser", "BrowserContext", "context", json!({})));
+                            replies.push(create("context", "Frame", "frame", frame));
+                            replies.push(create("context", "Page", "page", page));
+                            playwright["preLaunchedBrowser"] = json!({ "guid": "browser" });
+                        }
+                        replies.push(create("", "Playwright", "playwright", playwright));
+                        result = json!({ "playwright": { "guid": "playwright" } });
+                    }
+                    "close" if request["guid"] == "browser" => {}
+                    _ => continue,
+                }
+                replies.push(json!({ "id": request["id"], "result": result }));
+                for reply in replies {
+                    client.send(Frame::text(reply.to_string())).await.unwrap();
+                }
+            }
+            Left::Abruptly
+        });
+        (endpoint, serving)
+    }
+
+    /// A `BrowserType` to call `connect` on, whose own connection is idle.
+    async fn chromium() -> BrowserType {
+        let (wire_tx, _) = tokio::sync::mpsc::unbounded_channel();
+        let (_, message_rx) = tokio::sync::mpsc::channel(1);
+        let connection = Arc::new(Connection::new(
+            CapturingSender(wire_tx),
+            IdleReceiver,
+            message_rx,
+        ));
+        let created = create(
+            "",
+            "BrowserType",
+            "chromium",
+            json!({ "name": "chromium", "executablePath": "/chromium" }),
+        );
+        connection.dispatch(message(created)).await.unwrap();
+        connection.get_typed("chromium").await.unwrap()
+    }
+
+    async fn soon<T>(what: &str, future: impl Future<Output = T>) -> T {
+        tokio::time::timeout(Duration::from_secs(5), future)
+            .await
+            .unwrap_or_else(|_| panic!("{what} within 5 s"))
+    }
+
+    #[tokio::test]
+    async fn closing_a_connected_browser_disconnects_from_its_server() {
+        let (endpoint, serving) = serve(Handshake::ServesABrowser).await;
+        let browser = chromium().await.connect(&endpoint, None).await.unwrap();
+        let (fired, mut disconnected) = tokio::sync::mpsc::unbounded_channel();
+        browser
+            .on_disconnected(move || {
+                fired.send(()).unwrap();
+                async { Ok(()) }
+            })
+            .await
+            .unwrap();
+
+        soon("close returns", browser.close()).await.unwrap();
+
+        assert!(!browser.is_connected());
+        let left = soon("the server sees the client leave", serving).await;
+        assert_eq!(left.unwrap(), Left::WithCloseFrame);
+        soon("on_disconnected fires", disconnected.recv()).await;
+    }
+
+    #[tokio::test]
+    async fn closing_a_connected_browser_closes_its_contexts_and_pages() {
+        let (endpoint, _serving) = serve(Handshake::ServesABrowser).await;
+        let browser = chromium().await.connect(&endpoint, None).await.unwrap();
+        let connection = browser.connection();
+        let context: BrowserContext = connection.get_typed("context").await.unwrap();
+        let page: Page = connection.get_typed("page").await.unwrap();
+        let (fired, mut order) = tokio::sync::mpsc::unbounded_channel();
+        let report = |what: &'static str| {
+            let fired = fired.clone();
+            move || {
+                fired.send(what).unwrap();
+                async { Ok(()) }
+            }
+        };
+        browser.on_disconnected(report("browser")).await.unwrap();
+        context.on_close(report("context")).await.unwrap();
+        page.on_close(report("page")).await.unwrap();
+
+        soon("close returns", browser.close()).await.unwrap();
+
+        assert!(page.is_closed());
+        assert!(context.is_closed());
+        for expected in ["page", "context", "browser"] {
+            let fired = soon("every handler fires", order.recv()).await;
+            assert_eq!(fired, Some(expected));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_page_being_closed_still_reports_it_when_its_browser_closes() {
+        let (endpoint, _serving) = serve(Handshake::ServesABrowser).await;
+        let browser = chromium().await.connect(&endpoint, None).await.unwrap();
+        let page: Page = browser.connection().get_typed("page").await.unwrap();
+        let (fired, mut closed) = tokio::sync::mpsc::unbounded_channel();
+        page.on_close(move || {
+            fired.send(()).unwrap();
+            async { Ok(()) }
+        })
+        .await
+        .unwrap();
+        let closing = crate::task::spawn(async move { page.close().await });
+        tokio::task::yield_now().await;
+
+        soon("close returns", browser.close()).await.unwrap();
+
+        soon("page.close ends", closing).await.unwrap().unwrap_err();
+        soon("on_close fires", closed.recv()).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn closing_a_connected_browser_twice_succeeds() {
+        let (endpoint, _serving) = serve(Handshake::ServesABrowser).await;
+        let browser = chromium().await.connect(&endpoint, None).await.unwrap();
+
+        soon("the first close returns", browser.close())
+            .await
+            .unwrap();
+        soon("the second close returns", browser.close())
+            .await
+            .unwrap();
+
+        assert!(!browser.is_connected());
+    }
+
+    #[tokio::test]
+    async fn a_call_that_closing_a_connected_browser_interrupts_reports_the_reason() {
+        let (endpoint, _serving) = serve(Handshake::ServesABrowser).await;
+        let browser = chromium().await.connect(&endpoint, None).await.unwrap();
+        let calling = crate::task::spawn({
+            let browser = browser.clone();
+            async move { browser.new_context().await.map(|_| ()) }
+        });
+        tokio::task::yield_now().await;
+        let options = crate::protocol::BrowserCloseOptions::default().reason("suite is over");
+
+        soon("close returns", browser.close_with_options(options))
+            .await
+            .unwrap();
+
+        let interrupted = soon("the call ends", calling).await.unwrap();
+        let later = soon("a later call ends", browser.new_context())
+            .await
+            .map(|_| ());
+        for outcome in [interrupted, later] {
+            assert!(
+                matches!(&outcome, Err(crate::error::Error::TargetClosed { context, .. })
+                    if context == "suite is over"),
+                "{outcome:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_connect_disconnects_from_the_server() {
+        let (endpoint, serving) = serve(Handshake::ServesNoBrowser).await;
+
+        let outcome = chromium().await.connect(&endpoint, None).await;
+
+        assert!(
+            matches!(&outcome, Err(crate::error::Error::ProtocolError(m)) if m.contains("pre-launched browser")),
+            "{:?}",
+            outcome.err()
+        );
+        soon("the server sees the client leave", serving)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_abandoned_connect_disconnects_from_the_server() {
+        let (asked, was_asked) = tokio::sync::oneshot::channel();
+        let (endpoint, serving) = serve(Handshake::NeverAnswers(asked)).await;
+        let chromium = chromium().await;
+
+        tokio::select! {
+            outcome = chromium.connect(&endpoint, None) => panic!("{:?}", outcome.err()),
+            asked = soon("the server is asked", was_asked) => asked.unwrap(),
+        }
+
+        soon("the server sees the client leave", serving)
+            .await
+            .unwrap();
     }
 }

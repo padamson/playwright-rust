@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use tokio::sync::Mutex as TokioMutex;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::protocol::selectors::Selectors;
 use crate::server::channel_owner::ChannelOwner;
@@ -355,8 +355,32 @@ type ObjectRegistry = HashMap<Arc<str>, Arc<dyn ChannelOwner>>;
 #[derive(Default)]
 struct PendingCalls {
     waiting: HashMap<String, oneshot::Sender<Result<Value>>>,
-    stopped: Option<String>,
+    stopped: Option<Stopped>,
 }
+
+/// Why a connection stopped reading replies.
+#[derive(Clone)]
+enum Stopped {
+    /// The transport ended or failed, with the cause.
+    ByTransport(String),
+    /// The client closed the connection, with the reason it gave.
+    ByClient(String),
+}
+
+impl Stopped {
+    fn error(&self) -> Error {
+        match self {
+            Self::ByTransport(cause) => Error::TransportError(cause.clone()),
+            Self::ByClient(reason) => Error::TargetClosed {
+                target_type: "Browser".to_string(),
+                context: reason.clone(),
+            },
+        }
+    }
+}
+
+/// How long closing a connection waits for the transport to take its goodbye.
+const CLOSE_GRACE: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// JSON-RPC connection to Playwright server
 pub struct Connection {
@@ -374,6 +398,10 @@ pub struct Connection {
     /// Signalled whenever an object is registered; lets `wait_for_object`
     /// block on creation instead of polling.
     object_created: tokio::sync::Notify,
+    /// The reason given to [`Connection::start_close`], once it is called.
+    close_requested: watch::Sender<Option<String>>,
+    /// Set once [`Connection::run`] has ended and every object is disposed.
+    ended: watch::Sender<bool>,
     /// Shared Selectors coordinator for this connection.
     ///
     /// Selectors is a client-side object; it is created once per Connection and
@@ -407,6 +435,8 @@ impl Connection {
             transport_receiver: Arc::new(TokioMutex::new(Some(Box::new(receiver)))),
             objects: Arc::new(ParkingLotMutex::new(HashMap::new())),
             object_created: tokio::sync::Notify::new(),
+            close_requested: watch::Sender::new(None),
+            ended: watch::Sender::new(false),
             selectors: Arc::new(Selectors::new()),
             #[cfg(debug_assertions)]
             creator_runtime: tokio::runtime::Handle::try_current().ok().map(|h| h.id()),
@@ -458,8 +488,8 @@ impl Connection {
         let (tx, rx) = oneshot::channel();
         {
             let mut calls = self.calls.lock();
-            if let Some(cause) = &calls.stopped {
-                return Err(Error::TransportError(cause.clone()));
+            if let Some(stopped) = &calls.stopped {
+                return Err(stopped.error());
             }
             calls.waiting.insert(id.clone(), tx);
         }
@@ -480,8 +510,18 @@ impl Connection {
 
         {
             let mut guard = self.sender.lock().await;
-            let writer = guard.as_mut().ok_or(Error::ChannelClosed)?;
-            match writer.send(request_value).await {
+            let writer = guard.as_mut().ok_or_else(|| {
+                let calls = self.calls.lock();
+                calls
+                    .stopped
+                    .as_ref()
+                    .map_or(Error::ChannelClosed, Stopped::error)
+            })?;
+            let sent = tokio::select! {
+                sent = writer.send(request_value) => sent,
+                reason = self.close_reason() => Err(Stopped::ByClient(reason).error()),
+            };
+            match sent {
                 Ok(()) => tracing::trace!("Message sent successfully, awaiting response"),
                 Err(e) => {
                     tracing::error!("Failed to send message: {:?}", e);
@@ -536,6 +576,15 @@ impl Connection {
     }
 
     pub async fn run(self: &Arc<Self>) {
+        // However this ends, a `close` waiting for it returns.
+        struct Ended<'a>(&'a watch::Sender<bool>);
+        impl Drop for Ended<'_> {
+            fn drop(&mut self) {
+                self.0.send_replace(true);
+            }
+        }
+        let _ended = Ended(&self.ended);
+
         let mut transport_receiver = self
             .transport_receiver
             .lock()
@@ -553,17 +602,41 @@ impl Connection {
             .take()
             .expect("run() can only be called once - message receiver already taken");
 
-        while let Some(message_value) = message_rx.recv().await {
-            match serde_json::from_value::<Message>(message_value) {
-                Ok(message) => {
-                    if let Err(e) = self.dispatch_internal(message).await {
-                        tracing::error!("Error dispatching message: {}", e);
+        let read = async {
+            while let Some(message_value) = message_rx.recv().await {
+                match serde_json::from_value::<Message>(message_value) {
+                    Ok(message) => {
+                        if let Err(e) = self.dispatch_internal(message).await {
+                            tracing::error!("Error dispatching message: {}", e);
+                        }
+                    }
+                    Err(e) => {
+                        tracing::error!("Failed to parse message: {}", e);
                     }
                 }
-                Err(e) => {
-                    tracing::error!("Failed to parse message: {}", e);
-                }
             }
+        };
+        let close_reason = tokio::select! {
+            reason = self.close_reason() => Some(reason),
+            () = read => None,
+        };
+
+        if let Some(reason) = close_reason {
+            self.stop(Stopped::ByClient(reason));
+            let goodbye = async {
+                if let Some(mut writer) = self.sender.lock().await.take()
+                    && let Err(e) = writer.close().await
+                {
+                    tracing::debug!("The transport refused the goodbye: {e}");
+                }
+            };
+            if tokio::time::timeout(CLOSE_GRACE, goodbye).await.is_err() {
+                tracing::debug!("The transport did not take the goodbye in {CLOSE_GRACE:?}");
+            }
+            // The reader holds the other half of the transport.
+            transport_handle.abort();
+            _ = transport_handle.await;
+            return;
         }
 
         tracing::debug!("Message loop ended (transport closed)");
@@ -575,20 +648,54 @@ impl Connection {
             }
             Err(e) => format!("the transport task ended: {e}"),
         };
-        self.fail_calls(cause);
+        self.stop(Stopped::ByTransport(cause));
+    }
+
+    /// Disposes every object and fails every call. In that order: a page
+    /// whose `close` call fails counts itself closed, and would then skip its
+    /// `close` event.
+    fn stop(&self, stopped: Stopped) {
         self.dispose_all_objects();
+        self.fail_calls(stopped);
+    }
+
+    /// Resolves to the reason once [`start_close`](Self::start_close) is called.
+    async fn close_reason(&self) -> String {
+        let mut requested = self.close_requested.subscribe();
+        let reason = requested.wait_for(Option::is_some).await;
+        reason.ok().and_then(|r| r.clone()).unwrap_or_default()
+    }
+
+    /// Asks [`run`](Self::run) to close the transport and end. Every call it
+    /// interrupts fails with `reason`. Only the first reason counts.
+    pub(crate) fn start_close(&self, reason: &str) {
+        self.close_requested.send_if_modified(|requested| {
+            let first = requested.is_none();
+            if first {
+                *requested = Some(reason.to_string());
+            }
+            first
+        });
+    }
+
+    /// Closes the connection from this end and returns once it is closed,
+    /// with every object disposed. [`run`](Self::run) must have been called.
+    pub(crate) async fn close(&self, reason: &str) {
+        self.assert_same_runtime();
+        self.start_close(reason);
+        _ = self.ended.subscribe().wait_for(|ended| *ended).await;
     }
 
     /// Fails every call awaiting a reply, and every later call, once nothing
     /// is left to read the replies.
-    fn fail_calls(&self, cause: String) {
+    fn fail_calls(&self, stopped: Stopped) {
         let waiting = {
             let mut calls = self.calls.lock();
-            calls.stopped = Some(cause.clone());
+            calls.stopped = Some(stopped.clone());
             std::mem::take(&mut calls.waiting)
         };
         for reply in waiting.into_values() {
-            let _ = reply.send(Err(Error::TransportError(cause.clone())));
+            let _ = reply.send(Err(stopped.error()));
         }
     }
 
@@ -597,8 +704,16 @@ impl Connection {
     /// that nothing else breaks once the driver is gone: without this the
     /// objects of every driver a process starts stay for the life of the
     /// process.
+    ///
+    /// Pages go first, then contexts, so a browser's `on_disconnected`
+    /// handler finds them closed.
     fn dispose_all_objects(&self) {
-        let objects: Vec<_> = self.objects.lock().drain().map(|(_, o)| o).collect();
+        let mut objects: Vec<_> = self.objects.lock().drain().map(|(_, o)| o).collect();
+        objects.sort_by_key(|object| match object.type_name() {
+            "Page" => 0,
+            "BrowserContext" => 1,
+            _ => 2,
+        });
         for object in objects {
             object.dispose(crate::server::channel_owner::DisposeReason::Closed);
         }
@@ -1011,6 +1126,72 @@ pub(crate) mod tests {
         let cause = shared_cause(calls_across_a_transport_stop(Ok(())).await);
 
         assert!(cause.contains("closed"), "{cause}");
+    }
+
+    /// Never finishes a write, as a socket does once its peer stops reading.
+    struct StalledSender(#[allow(dead_code)] Arc<()>);
+
+    impl TransportSender for StalledSender {
+        fn send(
+            &mut self,
+            _: Value,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + '_>> {
+            Box::pin(std::future::pending())
+        }
+    }
+
+    #[tokio::test]
+    async fn closing_ends_a_call_its_peer_does_not_read() {
+        let writer = Arc::new(());
+        let (_server_tx, message_rx) = mpsc::channel(1);
+        let connection = Arc::new(Connection::new(
+            StalledSender(Arc::clone(&writer)),
+            IdleReceiver,
+            message_rx,
+        ));
+        let running = Arc::clone(&connection);
+        crate::task::spawn(async move { running.run().await });
+        let caller = Arc::clone(&connection);
+        let calling = crate::task::spawn(async move {
+            caller
+                .send_message("page".into(), "title".into(), Value::Null)
+                .await
+        });
+        tokio::task::yield_now().await;
+
+        tokio::time::timeout(Duration::from_secs(5), connection.close("over"))
+            .await
+            .expect("close returns");
+        let outcome = tokio::time::timeout(Duration::from_secs(5), calling)
+            .await
+            .expect("the call ends")
+            .expect("the call does not panic");
+
+        assert!(
+            matches!(&outcome, Err(Error::TargetClosed { context, .. }) if context == "over"),
+            "{outcome:?}"
+        );
+        assert_eq!(Arc::strong_count(&writer), 1, "the writer is dropped");
+    }
+
+    #[tokio::test]
+    async fn closing_returns_when_the_message_loop_is_gone() {
+        let (wire_tx, _wire_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (_server_tx, message_rx) = mpsc::channel(1);
+        let connection = Arc::new(Connection::new(
+            CapturingSender(wire_tx),
+            IdleReceiver,
+            message_rx,
+        ));
+        let looping = Arc::clone(&connection);
+        let running = crate::task::spawn(async move { looping.run().await });
+        tokio::task::yield_now().await;
+        running.abort();
+        running.await.expect_err("the loop was stopped midway");
+
+        tokio::time::timeout(Duration::from_secs(5), connection.close("over"))
+            .await
+            .expect("close returns");
     }
 
     pub(crate) fn create(parent: &str, type_name: &str, guid: &str, initializer: Value) -> Value {
