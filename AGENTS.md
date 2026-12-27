@@ -285,7 +285,8 @@ cargo run --package playwright-rs --example basic
 
 # Quality
 cargo fmt -- --check
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings       # default features
+cargo clippy --all-targets --all-features -- -D warnings    # what the hook runs
 
 # Local CI rehearsal
 prek run --all-files
@@ -293,19 +294,36 @@ prek run --all-files
 
 ## Claude Code sandbox
 
-The sandbox is on (user settings) and `.claude/settings.json` (tracked)
-carries this repo's additions: `git`, `gh`, `cargo nextest run`,
-`cargo run`, `scripts/mutants.sh`, and `prek` run outside it because they
-need credentials or the browser's Mach ports the sandbox hides; loopback
-is allowed for the test servers; the `configd` Mach lookup lets
-`cargo vet`/`deny` run sandboxed; and the `trustd.agent` lookup stays for
-tools that verify TLS through the macOS platform verifier, which otherwise
-fail with `OSStatus -26276` (`cargo audit` did; whether `cargo deny`'s
-advisory fetch needs it is untested). Keep that file to
-the sandbox block. Personal permission allowlists go in the untracked
+The machine's managed settings turn the sandbox on for every repo, and they
+alone say which commands run outside it: `git fetch`, `git push`, and the
+`gh` commands that read, among a few others. They override
+`excludedCommands` in `.claude/settings.json`, so adding a command there
+does nothing on such a machine. Keep that file to the sandbox block.
+Personal permission allowlists go in the untracked
 `.claude/settings.local.json`. A session here never writes into a sibling
-checkout. Hooks are installed once per clone by hand, since `.git/hooks`
-is outside the sandbox's write set:
+checkout.
+
+Chromium does not start in the sandbox: it registers a Mach port that the
+sandbox refuses (`bootstrap_check_in ... Permission denied (1100)`).
+`--single-process` avoids the port, but then Chromium dies at the first page
+in a second context. So in a session:
+
+- **These work:** `cargo nextest run -p playwright-rs --lib`, doctests,
+  clippy, `scripts/mutants.sh`, `cargo vet`, and
+  `scripts/deny-lockfiles.sh`.
+- **These do not:** most integration tests, `cargo xtask test-shared`, and
+  the examples.
+- **`git commit` fails when Rust files are staged**, because the nextest
+  hook then runs the integration tests. The session drafts the message, and
+  the person commits from a plain terminal.
+- **The other hooks run** with
+  `SKIP=cargo-nextest,end-of-file-fixer prek run --all-files`. The
+  end-of-file fixer opens every file for writing, and the sandbox refuses
+  that under `.claude/skills/`. `cargo vet` may refresh
+  `supply-chain/imports.lock`, which prek reports as a failure.
+
+Hooks are installed once per clone by hand, since `.git/hooks` is outside
+the sandbox's write set:
 
 ```bash
 cargo install prek
@@ -320,6 +338,9 @@ what a pass looks like; CI is the backstop, not the plan.
 
 **From a plain terminal** (the sandbox blocks these):
 
+- Any change to Rust code: `cargo nextest run`, or the integration tests it
+  touches with `-E 'test(name)'`. A pass is every test green. The commit
+  itself is made here too, since its hook runs them.
 - Any change under `crates/site/` or `crates/site-e2e/`:
   `crates/site/preview.sh`. It renders the architecture tree, builds the
   site, runs the `site-e2e` tests (which launch Chromium, and Chromium dies
