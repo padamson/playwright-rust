@@ -445,38 +445,35 @@ async fn browser_new_browser_cdp_session() {
 
 #[tokio::test]
 async fn browser_on_context() {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use playwright_rs::server::channel_owner::ChannelOwner;
+    use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
-    let pw = Playwright::launch().await.expect("launch playwright");
-    let browser = pw.chromium().launch().await.expect("launch chromium");
+    crate::common::with_launched_page(async |_, browser, _| {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let sink = seen.clone();
+        browser
+            .on_context(move |ctx| {
+                let sink = sink.clone();
+                async move {
+                    sink.lock().unwrap().push(ctx.guid().to_string());
+                    Ok(())
+                }
+            })
+            .await
+            .expect("register on_context");
 
-    let count = Arc::new(AtomicUsize::new(0));
-    let c = count.clone();
-    browser
-        .on_context(move |_ctx| {
-            let c = c.clone();
-            async move {
-                c.fetch_add(1, Ordering::SeqCst);
-                Ok(())
-            }
-        })
-        .await
-        .expect("register on_context");
+        let ctx = browser.new_context().await.expect("new context");
 
-    let ctx = browser.new_context().await.expect("new context");
+        crate::common::poll_until(Duration::from_secs(3), || !seen.lock().unwrap().is_empty())
+            .await;
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [ctx.guid().to_string()],
+            "on_context fires for the context created after it was registered"
+        );
 
-    let mut waited = Duration::ZERO;
-    while count.load(Ordering::SeqCst) == 0 && waited < Duration::from_secs(3) {
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        waited += Duration::from_millis(50);
-    }
-    assert!(
-        count.load(Ordering::SeqCst) >= 1,
-        "Browser on_context should fire when a new context is created"
-    );
-
-    ctx.close().await.ok();
-    browser.close().await.expect("close browser");
+        ctx.close().await.expect("close context");
+    })
+    .await;
 }

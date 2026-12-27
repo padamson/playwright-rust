@@ -834,57 +834,57 @@ async fn page_opener() -> Result<(), Box<dyn std::error::Error>> {
 /// that save_as() copies the recording to a custom path after the page closes.
 #[tokio::test]
 async fn page_video_save_as() -> Result<(), Box<dyn std::error::Error>> {
-    crate::common::init_tracing();
-    use playwright_rs::protocol::{BrowserContextOptions, Playwright, RecordVideo, Video};
+    use playwright_rs::protocol::{BrowserContextOptions, RecordVideo, Video};
     use std::path::PathBuf;
 
-    let playwright = Playwright::launch().await?;
-    let browser = playwright.chromium().launch().await?;
+    crate::common::with_launched_page(
+        async |_, browser, _| -> Result<(), Box<dyn std::error::Error>> {
+            let temp = tempfile::tempdir()?;
+            let video_dir = temp.path().join("videos");
+            std::fs::create_dir_all(&video_dir)?;
 
-    let temp = tempfile::tempdir()?;
-    let video_dir = temp.path().join("videos");
-    std::fs::create_dir_all(&video_dir)?;
+            let options = BrowserContextOptions::builder()
+                .record_video(RecordVideo::new(video_dir.to_str().unwrap()))
+                .build();
 
-    let options = BrowserContextOptions::builder()
-        .record_video(RecordVideo::new(video_dir.to_str().unwrap()))
-        .build();
+            let context = browser.new_context_with_options(options).await?;
+            let page = context.new_page().await?;
 
-    let context = browser.new_context_with_options(options).await?;
-    let page = context.new_page().await?;
+            let _ = page
+                .goto(
+                    "data:text/html,<html><body><h1>Video Test</h1></body></html>",
+                    None,
+                )
+                .await;
 
-    let _ = page
-        .goto(
-            "data:text/html,<html><body><h1>Video Test</h1></body></html>",
-            None,
-        )
-        .await;
+            // page.video() must return Some when record_video is set
+            let video: Video = page
+                .video()
+                .expect("page.video() should return Some when record_video is enabled");
 
-    // page.video() must return Some when record_video is set
-    let video: Video = page
-        .video()
-        .expect("page.video() should return Some when record_video is enabled");
+            // Close the page so the recording is finalised
+            page.close().await?;
 
-    // Close the page so the recording is finalised
-    page.close().await?;
+            // Save video to a custom path
+            // (save_as() waits internally for the artifact to arrive)
+            let save_path: PathBuf = temp.path().join("saved.webm");
 
-    // Save video to a custom path
-    // (save_as() waits internally for the artifact to arrive)
-    let save_path: PathBuf = temp.path().join("saved.webm");
+            video.save_as(&save_path).await?;
 
-    video.save_as(&save_path).await?;
+            assert!(
+                save_path.exists(),
+                "save_as() should create the video file at the given path"
+            );
+            assert!(
+                save_path.metadata()?.len() > 0,
+                "saved video file should be non-empty"
+            );
 
-    assert!(
-        save_path.exists(),
-        "save_as() should create the video file at the given path"
-    );
-    assert!(
-        save_path.metadata()?.len() > 0,
-        "saved video file should be non-empty"
-    );
-
-    context.close().await?;
-    browser.close().await?;
-    Ok(())
+            context.close().await?;
+            Ok(())
+        },
+    )
+    .await
 }
 
 #[tokio::test]

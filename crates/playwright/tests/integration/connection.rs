@@ -80,60 +80,53 @@ async fn connection_detects_server_crash_on_send() {
 /// (Browser, Context, Page) are properly correlated when responses arrive.
 #[tokio::test]
 async fn concurrent_requests_with_server() {
-    crate::common::init_tracing();
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
+    crate::common::with_launched_page(async |_, browser, _| {
+        // Create two contexts concurrently
+        let context1_fut = browser.new_context();
+        let context2_fut = browser.new_context();
+        let (context1, context2) = tokio::join!(context1_fut, context2_fut);
 
-    let chromium = playwright.chromium();
-    let browser = chromium.launch().await.expect("Failed to launch browser");
+        let context1 = context1.expect("Failed to create context 1");
+        let context2 = context2.expect("Failed to create context 2");
 
-    // Create two contexts concurrently
-    let context1_fut = browser.new_context();
-    let context2_fut = browser.new_context();
-    let (context1, context2) = tokio::join!(context1_fut, context2_fut);
+        // Create pages concurrently across different contexts
+        let page1_fut = context1.new_page();
+        let page2_fut = context1.new_page();
+        let page3_fut = context2.new_page();
+        let (page1, page2, page3) = tokio::join!(page1_fut, page2_fut, page3_fut);
 
-    let context1 = context1.expect("Failed to create context 1");
-    let context2 = context2.expect("Failed to create context 2");
+        let page1 = page1.expect("Failed to create page 1");
+        let page2 = page2.expect("Failed to create page 2");
+        let page3 = page3.expect("Failed to create page 3");
 
-    // Create pages concurrently across different contexts
-    let page1_fut = context1.new_page();
-    let page2_fut = context1.new_page();
-    let page3_fut = context2.new_page();
-    let (page1, page2, page3) = tokio::join!(page1_fut, page2_fut, page3_fut);
+        // Verify all pages are at about:blank
+        assert_eq!(page1.url(), "about:blank");
+        assert_eq!(page2.url(), "about:blank");
+        assert_eq!(page3.url(), "about:blank");
 
-    let page1 = page1.expect("Failed to create page 1");
-    let page2 = page2.expect("Failed to create page 2");
-    let page3 = page3.expect("Failed to create page 3");
+        // Close everything concurrently
+        let page1_close = page1.close();
+        let page2_close = page2.close();
+        let page3_close = page3.close();
+        let context1_close = context1.close();
+        let context2_close = context2.close();
 
-    // Verify all pages are at about:blank
-    assert_eq!(page1.url(), "about:blank");
-    assert_eq!(page2.url(), "about:blank");
-    assert_eq!(page3.url(), "about:blank");
+        let (r1, r2, r3, r4, r5) = tokio::join!(
+            page1_close,
+            page2_close,
+            page3_close,
+            context1_close,
+            context2_close
+        );
 
-    // Close everything concurrently
-    let page1_close = page1.close();
-    let page2_close = page2.close();
-    let page3_close = page3.close();
-    let context1_close = context1.close();
-    let context2_close = context2.close();
-
-    let (r1, r2, r3, r4, r5) = tokio::join!(
-        page1_close,
-        page2_close,
-        page3_close,
-        context1_close,
-        context2_close
-    );
-
-    // Verify all closes succeeded
-    r1.expect("Failed to close page 1");
-    r2.expect("Failed to close page 2");
-    r3.expect("Failed to close page 3");
-    r4.expect("Failed to close context 1");
-    r5.expect("Failed to close context 2");
-
-    browser.close().await.expect("Failed to close browser");
+        // Verify all closes succeeded
+        r1.expect("Failed to close page 1");
+        r2.expect("Failed to close page 2");
+        r3.expect("Failed to close page 3");
+        r4.expect("Failed to close context 1");
+        r5.expect("Failed to close context 2");
+    })
+    .await;
 }
 
 /// Test error handling with invalid requests
@@ -142,33 +135,20 @@ async fn concurrent_requests_with_server() {
 /// converted to Rust errors and propagated correctly.
 #[tokio::test]
 async fn error_response_from_server() {
-    crate::common::init_tracing();
-    let playwright = Playwright::launch()
-        .await
-        .expect("Failed to launch Playwright");
+    crate::common::with_launched_page(async |_, browser, _| {
+        // Close the browser
+        browser.close().await.expect("Failed to close browser");
 
-    let chromium = playwright.chromium();
-    let browser = chromium.launch().await.expect("Failed to launch browser");
+        // Try to close again - should result in an error from the server
+        let result = browser.close().await;
 
-    // Close the browser
-    browser.close().await.expect("Failed to close browser");
-
-    // Try to close again - should result in an error from the server
-    let result = browser.close().await;
-
-    // The server should return an error for trying to close an already-closed browser
-    assert!(
-        result.is_err(),
-        "Expected error when closing already-closed browser"
-    );
-
-    // Verify the error message contains relevant information
-    // Test scenarios to implement:
-    // - Call browser.close() twice (should error on second call)
-    // - Invalid GUIDs
-    // - Invalid method parameters
-    //
-    // Note: This is deferred for time, not technical reasons
+        // The server should return an error for trying to close an already-closed browser
+        assert!(
+            result.is_err(),
+            "Expected error when closing already-closed browser"
+        );
+    })
+    .await;
 }
 
 /// Test that connect_over_cdp fails for Firefox (Chromium-only)
