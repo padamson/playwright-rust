@@ -245,6 +245,31 @@ async fn browser_bind_and_unbind() {
     .await;
 }
 
+#[tokio::test]
+async fn closing_a_page_of_its_own_closes_its_context() {
+    crate::common::with_launched_page(async |_, browser, _page| {
+        let before = browser.contexts().len();
+        let page = browser.new_page().await.expect("open a page");
+        assert_eq!(browser.contexts().len(), before + 1);
+
+        let context = page.context().expect("the page's context");
+
+        page.close().await.expect("close it");
+        context.close().await.expect("close its context again");
+
+        let closed = crate::common::poll_until(std::time::Duration::from_secs(5), || {
+            browser.contexts().len() == before
+        })
+        .await;
+        assert!(
+            closed,
+            "{} contexts, not {before}",
+            browser.contexts().len()
+        );
+    })
+    .await;
+}
+
 /// Test that browser.contexts() returns all open browser contexts.
 ///
 /// Verifies:

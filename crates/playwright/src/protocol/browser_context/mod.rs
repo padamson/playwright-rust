@@ -154,6 +154,9 @@ pub struct BrowserContext {
     /// An async lock, held across the export, so a concurrent `close()`
     /// waits for the file instead of closing the context under it.
     option_har: Arc<tokio::sync::Mutex<Option<crate::protocol::tracing::HarRecording>>>,
+    /// The guid of the page `Browser::new_page` made this context for. Not the
+    /// page itself, which would keep the two alive in a cycle.
+    owner_page: Arc<std::sync::OnceLock<String>>,
 }
 
 // Each concern is its own `impl BrowserContext` block in a child module.

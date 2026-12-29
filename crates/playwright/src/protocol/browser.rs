@@ -451,10 +451,11 @@ impl Browser {
     /// Creates a new page in a new browser context.
     ///
     /// This is a convenience method that creates a default context and then
-    /// creates a page in it. This is equivalent to calling `browser.new_context().await?.new_page().await?`.
+    /// creates a page in it.
     ///
-    /// The created context is not directly accessible, but will be cleaned up
-    /// when the page is closed.
+    /// The context belongs to the page: [`Page::close`] closes it, along with
+    /// any popup the page opened, and it refuses a second page. To open
+    /// several pages in one context, use [`new_context`](Self::new_context).
     ///
     /// # Errors
     ///
@@ -467,7 +468,18 @@ impl Browser {
     pub async fn new_page(&self) -> Result<Page> {
         // Create a default context and then create a page in it
         let context = self.new_context().await?;
-        context.new_page().await
+        let page = match context.new_page().await {
+            Ok(page) => page,
+            Err(error) => {
+                // The caller has no page to close the context with.
+                if let Err(e) = context.close().await {
+                    tracing::warn!("Failed to close the context of a page that did not open: {e}");
+                }
+                return Err(error);
+            }
+        };
+        context.set_owner_page(&page);
+        Ok(page)
     }
 
     /// Returns all open browser contexts.
@@ -990,5 +1002,209 @@ mod close_tests {
             .expect("close waits for nothing after the reply")
             .expect("close does not panic")
             .expect("close succeeds");
+    }
+
+    /// A browser on a connection whose driver creates the contexts and pages
+    /// asked for and answers anything else with nothing, and the calls that
+    /// `newContext`, `newPage`, `close` and `runBeforeUnload` made, as
+    /// `method guid`.
+    async fn driven_browser() -> (
+        Arc<Connection>,
+        Browser,
+        tokio::sync::mpsc::UnboundedReceiver<(String, Value)>,
+    ) {
+        browser_driven_by(true).await
+    }
+
+    /// [`driven_browser`], whose driver answers `newPage` with an error unless
+    /// it `opens_pages`.
+    async fn browser_driven_by(
+        opens_pages: bool,
+    ) -> (
+        Arc<Connection>,
+        Browser,
+        tokio::sync::mpsc::UnboundedReceiver<(String, Value)>,
+    ) {
+        let (wire_tx, mut wire_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (server_tx, message_rx) = tokio::sync::mpsc::channel(16);
+        let connection = Arc::new(Connection::new(
+            CapturingSender(wire_tx),
+            IdleReceiver,
+            message_rx,
+        ));
+        for created in [
+            create(
+                "",
+                "BrowserType",
+                "chromium",
+                json!({ "name": "chromium", "executablePath": "/chromium" }),
+            ),
+            create(
+                "chromium",
+                "Browser",
+                "browser",
+                json!({ "name": "chromium", "version": "1.0" }),
+            ),
+        ] {
+            connection.dispatch(message(created)).await.unwrap();
+        }
+        let browser: Browser = connection.get_typed("browser").await.unwrap();
+        let running = Arc::clone(&connection);
+        crate::task::spawn(async move { running.run().await });
+
+        let (calls_tx, calls) = tokio::sync::mpsc::unbounded_channel();
+        crate::task::spawn(async move {
+            while let Some(request) = wire_rx.recv().await {
+                let method = request["method"].as_str().unwrap();
+                let mut replies = vec![];
+                let mut result = json!({});
+                if method == "newPage" && !opens_pages {
+                    let error = json!({ "error": { "name": "Error", "message": "no page" } });
+                    let reply = json!({ "id": request["id"], "error": error });
+                    server_tx.send(reply).await.unwrap();
+                    continue;
+                }
+                match method {
+                    "newContext" => {
+                        replies.push(create("browser", "BrowserContext", "context", json!({})));
+                        result = json!({ "context": { "guid": "context" } });
+                    }
+                    "newPage" => {
+                        let frame = json!({ "url": "about:blank", "loadStates": [] });
+                        let page = json!({ "mainFrame": { "guid": "frame" } });
+                        replies.push(create("context", "Frame", "frame", frame));
+                        replies.push(create("context", "Page", "page", page));
+                        result = json!({ "page": { "guid": "page" } });
+                    }
+                    "close" | "runBeforeUnload" => {
+                        let call = format!("{method} {}", request["guid"].as_str().unwrap());
+                        calls_tx.send((call, request["params"].clone())).unwrap();
+                    }
+                    _ => {}
+                }
+                replies.push(json!({ "id": request["id"], "result": result }));
+                for reply in replies {
+                    server_tx.send(reply).await.unwrap();
+                }
+            }
+        });
+        (connection, browser, calls)
+    }
+
+    /// What closing `page` with `options` sends.
+    async fn sent_by_closing(
+        page: &Page,
+        options: crate::protocol::PageCloseOptions,
+        calls: &mut tokio::sync::mpsc::UnboundedReceiver<(String, Value)>,
+    ) -> (String, Value) {
+        tokio::time::timeout(Duration::from_secs(5), page.close_with_options(options))
+            .await
+            .expect("the page closes")
+            .unwrap();
+        calls.try_recv().expect("closing the page sends a call")
+    }
+
+    #[tokio::test]
+    async fn closing_a_page_of_its_own_closes_its_context() {
+        let (_, browser, mut calls) = driven_browser().await;
+        let page = browser.new_page().await.unwrap();
+        let options = crate::protocol::PageCloseOptions::default().reason("done");
+
+        let sent = sent_by_closing(&page, options, &mut calls).await;
+
+        assert_eq!(sent, ("close context".into(), json!({ "reason": "done" })));
+        assert!(page.is_closed());
+        assert!(calls.try_recv().is_err(), "closing the context is enough");
+    }
+
+    #[tokio::test]
+    async fn closing_a_context_its_page_already_closed_does_nothing() {
+        let (_, browser, mut calls) = driven_browser().await;
+        let page = browser.new_page().await.unwrap();
+        let context = page.context().unwrap();
+        sent_by_closing(&page, Default::default(), &mut calls).await;
+
+        context.close().await.unwrap();
+
+        let sent = calls.try_recv();
+        assert!(sent.is_err(), "{sent:?}");
+    }
+
+    #[tokio::test]
+    async fn closing_a_page_of_a_shared_context_closes_only_the_page() {
+        let (_, browser, mut calls) = driven_browser().await;
+        let context = browser.new_context().await.unwrap();
+        let page = context.new_page().await.unwrap();
+
+        let sent = sent_by_closing(&page, Default::default(), &mut calls).await;
+
+        assert_eq!(sent, ("close page".into(), json!({})));
+        assert!(!context.is_closed());
+    }
+
+    #[tokio::test]
+    async fn closing_a_popup_leaves_its_openers_context_open() {
+        let (connection, browser, mut calls) = driven_browser().await;
+        let opener = browser.new_page().await.unwrap();
+        let popup = json!({ "mainFrame": { "guid": "frame" } });
+        let created = create("context", "Page", "popup", popup);
+        connection.dispatch(message(created)).await.unwrap();
+        let popup: Page = connection.get_typed("popup").await.unwrap();
+
+        let sent = sent_by_closing(&popup, Default::default(), &mut calls).await;
+
+        assert_eq!(sent, ("close popup".into(), json!({})));
+        assert!(!opener.is_closed());
+    }
+
+    #[tokio::test]
+    async fn a_page_of_its_own_still_runs_its_beforeunload_handlers() {
+        let (_, browser, mut calls) = driven_browser().await;
+        let page = browser.new_page().await.unwrap();
+        let options = crate::protocol::PageCloseOptions::default().run_before_unload(true);
+
+        let sent = sent_by_closing(&page, options, &mut calls).await;
+
+        assert_eq!(sent, ("runBeforeUnload page".into(), json!({})));
+        assert!(!page.is_closed());
+    }
+
+    #[tokio::test]
+    async fn closing_a_page_that_already_closed_itself_closes_its_context() {
+        let (connection, browser, mut calls) = driven_browser().await;
+        let page = browser.new_page().await.unwrap();
+        for method in ["close", "__dispose__"] {
+            let event = json!({ "guid": "page", "method": method, "params": {} });
+            connection.dispatch(message(event)).await.unwrap();
+        }
+        assert!(page.is_closed());
+
+        let sent = sent_by_closing(&page, Default::default(), &mut calls).await;
+
+        assert_eq!(sent, ("close context".into(), json!({})));
+    }
+
+    #[tokio::test]
+    async fn a_page_that_fails_to_open_leaves_no_context_behind() {
+        let (_, browser, mut calls) = browser_driven_by(false).await;
+
+        let error = browser.new_page().await.unwrap_err();
+
+        assert!(error.to_string().contains("no page"), "{error:?}");
+        let sent = calls.try_recv().expect("the context is closed");
+        assert_eq!(sent, ("close context".into(), json!({})));
+    }
+
+    #[tokio::test]
+    async fn a_context_made_for_one_page_refuses_another() {
+        let (_, browser, _calls) = driven_browser().await;
+        let page = browser.new_page().await.unwrap();
+
+        let second = page.context().unwrap().new_page().await;
+
+        assert!(
+            matches!(&second, Err(crate::error::Error::InvalidArgument(m)) if m.contains("new_context")),
+            "{second:?}"
+        );
     }
 }

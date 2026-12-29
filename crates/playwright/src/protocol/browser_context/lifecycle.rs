@@ -105,6 +105,7 @@ impl BrowserContext {
             base_url,
             is_closed: Arc::new(AtomicBool::new(false)),
             option_har: Arc::new(tokio::sync::Mutex::new(None)),
+            owner_page: Arc::default(),
         };
 
         // Console events must be subscribed to receive them without a registered handler,
@@ -129,6 +130,18 @@ impl BrowserContext {
         self.base.channel()
     }
 
+    /// Marks this context as made for `page` alone.
+    pub(crate) fn set_owner_page(&self, page: &Page) {
+        _ = self.owner_page.set(page.guid().to_string());
+    }
+
+    /// Whether this context was made for `page` alone, so closes with it.
+    pub(crate) fn is_owned_by(&self, page: &Page) -> bool {
+        self.owner_page
+            .get()
+            .is_some_and(|owner| owner == page.guid())
+    }
+
     /// Creates a new page in this browser context.
     ///
     /// Pages are isolated tabs/windows within a context. Each page starts
@@ -138,11 +151,21 @@ impl BrowserContext {
     ///
     /// Returns error if:
     /// - Context has been closed
+    /// - Context was made by [`Browser::new_page`], which gives a page a
+    ///   context of its own
     /// - Communication with browser process fails
     ///
     /// See: <https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page>
     #[tracing::instrument(level = "info", skip_all, fields(guid = %self.guid()))]
     pub async fn new_page(&self) -> Result<Page> {
+        if self.owner_page.get().is_some() {
+            return Err(crate::error::Error::InvalidArgument(
+                "this context belongs to the page Browser::new_page made it for; \
+                 to open several pages in one context, use Browser::new_context"
+                    .to_string(),
+            ));
+        }
+
         // Response contains the GUID of the created Page
         #[derive(Deserialize)]
         struct NewPageResponse {
@@ -359,12 +382,13 @@ impl BrowserContext {
     /// Closes the browser context and all its pages.
     ///
     /// This is a graceful operation that sends a close command to the context
-    /// and waits for it to shut down properly.
+    /// and waits for it to shut down properly. Closing a context that has
+    /// already closed does nothing.
     ///
     /// # Errors
     ///
     /// Returns error if:
-    /// - Context has already been closed
+    /// - A HAR recording from `record_har` cannot be written
     /// - Communication with browser process fails
     ///
     /// See: <https://playwright.dev/docs/api/class-browsercontext#browser-context-close>
@@ -383,7 +407,7 @@ impl BrowserContext {
     /// # Errors
     ///
     /// Returns error if:
-    /// - Context has already been closed
+    /// - A HAR recording from `record_har` cannot be written
     /// - Communication with browser process fails
     ///
     /// See: <https://playwright.dev/docs/api/class-browsercontext#browser-context-close>
@@ -410,6 +434,11 @@ impl BrowserContext {
             written?;
         }
         drop(option_har);
+
+        // After the HAR, so a recording lost with the context is still reported.
+        if self.is_closed() {
+            return Ok(());
+        }
 
         // Unregister from Selectors coordinator so closed channels are not sent future messages.
         let selectors = self.connection().selectors();

@@ -992,6 +992,31 @@ async fn record_har_that_cannot_be_written_fails_close_then_a_second_close_close
 }
 
 #[tokio::test]
+async fn record_har_lost_with_the_browser_fails_close() -> Result<(), Box<dyn std::error::Error>> {
+    use playwright_rs::protocol::RecordHar;
+
+    crate::common::with_launched_page(
+        async |_, browser, _| -> Result<(), Box<dyn std::error::Error>> {
+            let dir = tempfile::TempDir::new()?;
+            let har = dir.path().join("lost.har");
+            let options = BrowserContextOptions::builder()
+                .record_har(RecordHar::new(har.to_str().expect("a UTF-8 temp path")))
+                .build();
+            let context = browser.new_context_with_options(options).await?;
+            browser.close().await?;
+            assert!(context.is_closed());
+
+            let closed = context.close().await;
+
+            assert!(closed.is_err(), "the HAR was never written");
+            assert!(!har.exists());
+            Ok(())
+        },
+    )
+    .await
+}
+
+#[tokio::test]
 async fn record_har_is_written_when_close_is_called_twice_at_once()
 -> Result<(), Box<dyn std::error::Error>> {
     use playwright_rs::protocol::RecordHar;

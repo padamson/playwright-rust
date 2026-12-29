@@ -226,6 +226,10 @@ impl Page {
     /// and the [`reason`](super::PageCloseOptions::reason) is reported by any
     /// operation the close interrupts.
     ///
+    /// A page made by [`Browser::new_page`](crate::protocol::Browser::new_page)
+    /// takes its context with it, except with `run_before_unload` set. Once
+    /// such a page has closed, call [`close`](Self::close) to close its context.
+    ///
     /// # Errors
     ///
     /// Returns error if:
@@ -236,7 +240,16 @@ impl Page {
     #[tracing::instrument(level = "info", skip_all, fields(guid = %self.guid()))]
     pub async fn close_with_options(&self, options: super::PageCloseOptions) -> Result<()> {
         let (method, params) = super::close_command(&options);
-        let result = self.channel().send_no_result(method, params).await;
+        let own_context = self.context().ok().filter(|c| c.is_owned_by(self));
+        let result = match own_context {
+            Some(context) if method == "close" => {
+                let closing = crate::protocol::BrowserContextCloseOptions {
+                    reason: options.reason,
+                };
+                context.close_with_options(closing).await
+            }
+            _ => self.channel().send_no_result(method, params).await,
+        };
         // Mark as closed regardless of error (best-effort). A page asked only
         // to run its beforeunload handlers is marked by its `close` event.
         if method == "close" {
