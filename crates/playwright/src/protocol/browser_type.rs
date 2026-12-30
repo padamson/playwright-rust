@@ -355,7 +355,8 @@ impl BrowserType {
     /// * `options` - Connection options.
     ///
     /// # Errors
-    /// Returns error if connection fails or handshake fails.
+    /// Returns error if the connection or its handshake fails, or if the two
+    /// together outlast the `timeout` option.
     ///
     /// See: <https://playwright.dev/docs/api/class-browsertype#browser-type-connect>
     #[tracing::instrument(level = "info", skip_all, fields(name = %self.name(), url = %ws_endpoint))]
@@ -364,32 +365,40 @@ impl BrowserType {
         ws_endpoint: &str,
         options: impl Into<Option<ConnectOptions>>,
     ) -> Result<Browser> {
-        use crate::server::connection::Connection;
-        use crate::server::transport::WebSocketTransport;
-
-        let options = options.into();
-        let options = options.unwrap_or_default();
+        let options = options.into().unwrap_or_default();
 
         // Get timeout (default 30 seconds, 0 = no timeout)
         let timeout_ms = options.timeout.unwrap_or(30000.0);
 
-        // 1. Connect to WebSocket
-        tracing::debug!("Connecting to remote browser at {}", ws_endpoint);
-
-        let connect_future = WebSocketTransport::connect(ws_endpoint, options.headers);
-        let (transport, message_rx) = if timeout_ms > 0.0 {
+        let connecting = Self::connect_to_server(ws_endpoint, options.headers);
+        if timeout_ms > 0.0 {
             let timeout = std::time::Duration::from_millis(timeout_ms as u64);
-            tokio::time::timeout(timeout, connect_future)
+            tokio::time::timeout(timeout, connecting)
                 .await
                 .map_err(|_| {
                     crate::error::Error::Timeout(format!(
                         "Connection to {} timed out after {} ms",
                         ws_endpoint, timeout_ms
                     ))
-                })??
+                })?
         } else {
-            connect_future.await?
-        };
+            connecting.await
+        }
+    }
+
+    /// [`connect`](Self::connect) with no time limit. Dropping it closes the
+    /// connection.
+    async fn connect_to_server(
+        ws_endpoint: &str,
+        headers: Option<std::collections::HashMap<String, String>>,
+    ) -> Result<Browser> {
+        use crate::server::connection::Connection;
+        use crate::server::transport::WebSocketTransport;
+
+        // 1. Connect to WebSocket
+        tracing::debug!("Connecting to remote browser at {}", ws_endpoint);
+
+        let (transport, message_rx) = WebSocketTransport::connect(ws_endpoint, headers).await?;
         let (sender, receiver) = transport.into_parts();
 
         // 2. Create Connection
@@ -404,7 +413,7 @@ impl BrowserType {
 
         // 4. Initialize Playwright
         // This exchanges the "initialize" message and returns the root Playwright object
-        let playwright_obj = connection.initialize_playwright().await?;
+        let playwright_obj = connection.initialize().await?;
 
         // 5. Get pre-launched browser from initializer
         // The server sends a "preLaunchedBrowser" field in the Playwright object's initializer
@@ -859,6 +868,46 @@ mod tests {
         tokio::time::timeout(Duration::from_secs(5), future)
             .await
             .unwrap_or_else(|_| panic!("{what} within 5 s"))
+    }
+
+    #[tokio::test]
+    async fn a_handshake_that_outlasts_the_connect_timeout_fails_and_disconnects() {
+        let (asked, _asked) = tokio::sync::oneshot::channel();
+        let (endpoint, serving) = serve(Handshake::NeverAnswers(asked)).await;
+        let options = ConnectOptions::new().timeout(200.0);
+
+        let connecting = chromium().await;
+        let connected = soon("connect ends", connecting.connect(&endpoint, options)).await;
+
+        let error = connected.map(|_| ()).unwrap_err();
+        assert!(
+            matches!(&error, crate::error::Error::Timeout(m) if m.contains("200 ms")),
+            "{error:?}"
+        );
+        let left = soon("the server sees the client leave", serving).await;
+        assert_eq!(left.unwrap(), Left::WithCloseFrame);
+    }
+
+    #[tokio::test]
+    async fn a_handshake_may_take_as_long_as_the_connect_timeout_allows() {
+        for timeout in [0.0, 60_000.0] {
+            let (asked, was_asked) = tokio::sync::oneshot::channel();
+            let (endpoint, _serving) = serve(Handshake::NeverAnswers(asked)).await;
+            let options = ConnectOptions::new().timeout(timeout);
+            let chromium = chromium().await;
+            let connecting =
+                crate::task::spawn(async move { chromium.connect(&endpoint, options).await });
+            soon("the handshake starts", was_asked).await.unwrap();
+
+            tokio::time::pause();
+            tokio::time::advance(Duration::from_secs(59)).await;
+            for _ in 0..10 {
+                tokio::task::yield_now().await;
+            }
+
+            assert!(!connecting.is_finished(), "timeout {timeout} ended early");
+            tokio::time::resume();
+        }
     }
 
     #[tokio::test]

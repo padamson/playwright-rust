@@ -536,9 +536,21 @@ impl Connection {
             .and_then(|result| result)
     }
 
+    /// Exchanges `initialize` and returns the root Playwright object, within 30
+    /// seconds.
     pub async fn initialize_playwright(self: &Arc<Self>) -> Result<Arc<dyn ChannelOwner>> {
+        let limit = std::time::Duration::from_secs(30);
+        tokio::time::timeout(limit, self.initialize())
+            .await
+            .map_err(|_| {
+                Error::Timeout("Playwright initialization timeout after 30 seconds".to_string())
+            })?
+    }
+
+    /// [`initialize_playwright`](Self::initialize_playwright) with no limit on
+    /// how long the peer takes to answer.
+    pub(crate) async fn initialize(self: &Arc<Self>) -> Result<Arc<dyn ChannelOwner>> {
         use crate::protocol::Root;
-        use std::time::Duration;
 
         let root = Arc::new(Root::new(Arc::clone(self) as Arc<dyn ConnectionLike>))
             as Arc<dyn ChannelOwner>;
@@ -549,11 +561,7 @@ impl Connection {
 
         let root_typed: Root = self.get_typed::<Root>("").await?;
 
-        let response = tokio::time::timeout(Duration::from_secs(30), root_typed.initialize())
-            .await
-            .map_err(|_| {
-                Error::Timeout("Playwright initialization timeout after 30 seconds".to_string())
-            })??;
+        let response = root_typed.initialize().await?;
 
         let playwright_guid = response["playwright"]["guid"].as_str().ok_or_else(|| {
             Error::ProtocolError("Initialize response missing 'playwright.guid' field".to_string())
