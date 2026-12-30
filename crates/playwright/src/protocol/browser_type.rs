@@ -359,7 +359,7 @@ impl BrowserType {
     /// together outlast the `timeout` option.
     ///
     /// See: <https://playwright.dev/docs/api/class-browsertype#browser-type-connect>
-    #[tracing::instrument(level = "info", skip_all, fields(name = %self.name(), url = %ws_endpoint))]
+    #[tracing::instrument(level = "info", skip_all, fields(name = %self.name(), url = %crate::loggable::endpoint(ws_endpoint)))]
     pub async fn connect(
         &self,
         ws_endpoint: &str,
@@ -378,7 +378,8 @@ impl BrowserType {
                 .map_err(|_| {
                     crate::error::Error::Timeout(format!(
                         "Connection to {} timed out after {} ms",
-                        ws_endpoint, timeout_ms
+                        crate::loggable::endpoint(ws_endpoint),
+                        timeout_ms
                     ))
                 })?
         } else {
@@ -396,7 +397,10 @@ impl BrowserType {
         use crate::server::transport::WebSocketTransport;
 
         // 1. Connect to WebSocket
-        tracing::debug!("Connecting to remote browser at {}", ws_endpoint);
+        tracing::debug!(
+            "Connecting to remote browser at {}",
+            crate::loggable::endpoint(ws_endpoint)
+        );
 
         let (transport, message_rx) = WebSocketTransport::connect(ws_endpoint, headers).await?;
         let (sender, receiver) = transport.into_parts();
@@ -461,7 +465,7 @@ impl BrowserType {
     /// - Connection timeout
     ///
     /// See: <https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp>
-    #[tracing::instrument(level = "info", skip_all, fields(name = %self.name(), url = %endpoint_url))]
+    #[tracing::instrument(level = "info", skip_all, fields(name = %self.name(), url = %crate::loggable::endpoint(endpoint_url)))]
     pub async fn connect_over_cdp(
         &self,
         endpoint_url: &str,
@@ -494,8 +498,12 @@ impl BrowserType {
         };
 
         // Send connectOverCDP RPC to the local Playwright server
-        let response: ConnectOverCdpResponse =
-            self.base.channel().send("connectOverCDP", params).await?;
+        let response: ConnectOverCdpResponse = self
+            .base
+            .channel()
+            .send("connectOverCDP", params)
+            .await
+            .map_err(|e| crate::loggable::connect_error(e, endpoint_url))?;
 
         // Get browser object from registry and downcast
         let browser: Browser = self
@@ -886,6 +894,40 @@ mod tests {
         );
         let left = soon("the server sees the client leave", serving).await;
         assert_eq!(left.unwrap(), Left::WithCloseFrame);
+    }
+
+    #[tokio::test]
+    async fn connecting_logs_and_reports_no_secret_from_the_endpoint() {
+        let (asked, _asked) = tokio::sync::oneshot::channel();
+        let (server, _serving) = serve(Handshake::NeverAnswers(asked)).await;
+        let host = server.strip_prefix("ws://").unwrap();
+        let endpoint =
+            format!("ws://user-secret:pass-secret@{host}/path-secret?token=query-secret");
+        let options = ConnectOptions::new().timeout(200.0);
+
+        let log = crate::loggable::tests::logged(async {
+            let connected = chromium().await.connect(&endpoint, options).await;
+            let error = connected.map(|_| ()).unwrap_err().to_string();
+            assert!(error.contains(host), "{error}");
+            assert!(!error.contains("secret"), "{error}");
+        })
+        .await;
+
+        assert!(log.contains(host), "{log}");
+        assert!(!log.contains("secret"), "{log}");
+    }
+
+    #[tokio::test]
+    async fn connecting_over_cdp_logs_no_secret_from_the_endpoint() {
+        let endpoint = "wss://user-secret:pass-secret@host.test/path-secret?token=query-secret";
+
+        let log = crate::loggable::tests::logged(async {
+            sent_by(async |chromium| chromium.connect_over_cdp(endpoint, None).await).await;
+        })
+        .await;
+
+        assert!(log.contains("wss://host.test"), "{log}");
+        assert!(!log.contains("secret"), "{log}");
     }
 
     #[tokio::test]

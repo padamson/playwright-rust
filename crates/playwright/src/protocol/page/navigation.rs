@@ -40,7 +40,7 @@ impl Page {
     /// - Network error
     ///
     /// See: <https://playwright.dev/docs/api/class-page#page-goto>
-    #[tracing::instrument(level = "info", skip_all, fields(guid = %self.guid(), url = %url, status = tracing::field::Empty))]
+    #[tracing::instrument(level = "info", skip_all, fields(guid = %self.guid(), url = %crate::loggable::page_url(url), status = tracing::field::Empty))]
     pub async fn goto(
         &self,
         url: &str,

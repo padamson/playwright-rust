@@ -15,6 +15,7 @@ gitignore = true
 # turn every such method into a MISSED that nothing but the integration
 # suite could kill, and that suite is far too slow to run per mutant.
 examine_globs = [
+    "crates/playwright/src/loggable.rs",
     "crates/playwright/src/protocol/event_registry.rs",
     "crates/playwright/src/protocol/locator.rs",
     "crates/playwright/src/protocol/evaluate_conversion.rs",

@@ -641,7 +641,7 @@ impl Frame {
     /// * `options` - Optional navigation options (timeout, wait_until)
     ///
     /// See: <https://playwright.dev/docs/api/class-frame#frame-goto>
-    #[tracing::instrument(level = "info", skip_all, fields(guid = %self.guid(), url = %url, status = tracing::field::Empty))]
+    #[tracing::instrument(level = "info", skip_all, fields(guid = %self.guid(), url = %crate::loggable::page_url(url), status = tracing::field::Empty))]
     pub async fn goto(
         &self,
         url: &str,

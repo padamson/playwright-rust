@@ -262,6 +262,7 @@ pub mod server;
 pub mod api;
 mod assertions;
 mod error;
+mod loggable;
 pub mod protocol;
 mod task;
 pub mod testing;

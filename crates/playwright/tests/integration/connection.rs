@@ -187,6 +187,40 @@ async fn connect_over_cdp_chromium_only() {
     playwright.shutdown().await.ok();
 }
 
+#[tokio::test]
+async fn a_failed_connect_over_cdp_reports_no_secret_from_the_endpoint() {
+    crate::common::init_tracing();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let host = listener.local_addr().unwrap().to_string();
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let _ = stream.read(&mut [0; 4096]).await;
+            let refusal =
+                b"HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\nconnection: close\r\n\r\n";
+            let _ = stream.write_all(refusal).await;
+        }
+    });
+    let playwright = Playwright::launch().await.expect("launch Playwright");
+
+    let mut errors = Vec::new();
+    for scheme in ["ws", "http"] {
+        let endpoint =
+            format!("{scheme}://user-secret:pass-secret@{host}/path-secret?token=query-secret");
+        let connected = playwright
+            .chromium()
+            .connect_over_cdp(&endpoint, None)
+            .await;
+        errors.push((scheme, connected.map(|_| ()).unwrap_err().to_string()));
+    }
+    playwright.shutdown().await.ok();
+
+    for (scheme, error) in errors {
+        assert!(error.contains(&format!("{scheme}://{host}")), "{error}");
+        assert!(error.contains("403"), "{error}");
+        assert!(!error.contains("secret"), "{error}");
+    }
+}
+
 /// What a driver script left on stderr when it did not print its endpoint,
 /// so a failure names the cause rather than "no endpoint".
 async fn script_failure(

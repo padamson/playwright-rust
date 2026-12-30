@@ -124,6 +124,13 @@ model {
       }
       link ../../crates/playwright/examples
     }
+    loggable = component 'loggable' {
+      description 'URLs and errors as they may be logged, without what grants access.'
+      metadata {
+        path 'crates/playwright/src/loggable.rs'
+      }
+      link ../../crates/playwright/src/loggable.rs
+    }
     playwright_rs = bin 'playwright-rs' {
       #bin
       description 'playwright-rs CLI — bootstrap the Playwright driver into a stable
@@ -1115,6 +1122,7 @@ contents lazily.'
   playwright_rs.examples -[constructs]-> playwright_rs.protocol.tracing 'TracingStartOptions, TracingStopOptions'
   playwright_rs.examples -[constructs]-> playwright_rs.protocol.wait_for 'WaitForOptions, WaitForState'
   playwright_rs.examples -[calls]-> playwright_rs.server.driver 'install_browsers, install_browsers_with_deps'
+  playwright_rs.loggable -[calls]-> playwright_rs.error 'Error'
   playwright_rs.playwright_rs -[calls]-> playwright_rs.server.driver 'install_browsers, install_browsers_with_deps'
   playwright_rs.protocol.accessibility -[names]-> playwright_rs.error 'Result'
   playwright_rs.protocol.accessibility -[names]-> playwright_rs.protocol.element_handle 'ElementHandle'
@@ -1245,6 +1253,7 @@ contents lazily.'
   playwright_rs.protocol.browser_type -[names]-> playwright_rs.api.connect_options 'ConnectOptions, ConnectOverCdpOptions'
   playwright_rs.protocol.browser_type -[constructs]-> playwright_rs.api.launch_options 'LaunchOptions'
   playwright_rs.protocol.browser_type -[calls]-> playwright_rs.error 'Error, Result'
+  playwright_rs.protocol.browser_type -[calls]-> playwright_rs.loggable 'connect_error, endpoint'
   playwright_rs.protocol.browser_type -[names]-> playwright_rs.protocol.browser 'Browser'
   playwright_rs.protocol.browser_type -[names]-> playwright_rs.protocol.browser_context 'BrowserContext'
   playwright_rs.protocol.browser_type -[constructs]-> playwright_rs.protocol.browser_context.options 'BrowserContextOptions'

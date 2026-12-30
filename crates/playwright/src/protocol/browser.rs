@@ -950,7 +950,7 @@ mod close_options_tests {
 }
 
 #[cfg(test)]
-mod close_tests {
+pub(crate) mod close_tests {
     use super::*;
     use crate::server::connection::Connection;
     use crate::server::connection::tests::{CapturingSender, IdleReceiver, create, message};
@@ -1008,7 +1008,7 @@ mod close_tests {
     /// asked for and answers anything else with nothing, and the calls that
     /// `close`, `runBeforeUnload` and `setTestIdAttributeName` made, as
     /// `method guid`.
-    async fn driven_browser() -> (
+    pub(crate) async fn driven_browser() -> (
         Arc<Connection>,
         Browser,
         tokio::sync::mpsc::UnboundedReceiver<(String, Value)>,
