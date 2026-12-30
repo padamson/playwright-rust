@@ -180,6 +180,7 @@ impl ChannelOwner for BrowserContext {
             "close" => {
                 // BrowserContext close event — mark as closed and fire registered close handlers
                 self.is_closed.store(true, Ordering::Relaxed);
+                self.connection().selectors().remove_context(self.channel());
                 let close_events = self.close_events.clone();
                 crate::task::spawn(async move {
                     close_events.dispatch_all(()).await;

@@ -1006,7 +1006,7 @@ mod close_tests {
 
     /// A browser on a connection whose driver creates the contexts and pages
     /// asked for and answers anything else with nothing, and the calls that
-    /// `newContext`, `newPage`, `close` and `runBeforeUnload` made, as
+    /// `close`, `runBeforeUnload` and `setTestIdAttributeName` made, as
     /// `method guid`.
     async fn driven_browser() -> (
         Arc<Connection>,
@@ -1076,7 +1076,7 @@ mod close_tests {
                         replies.push(create("context", "Page", "page", page));
                         result = json!({ "page": { "guid": "page" } });
                     }
-                    "close" | "runBeforeUnload" => {
+                    "close" | "runBeforeUnload" | "setTestIdAttributeName" => {
                         let call = format!("{method} {}", request["guid"].as_str().unwrap());
                         calls_tx.send((call, request["params"].clone())).unwrap();
                     }
@@ -1125,6 +1125,26 @@ mod close_tests {
         sent_by_closing(&page, Default::default(), &mut calls).await;
 
         context.close().await.unwrap();
+
+        let sent = calls.try_recv();
+        assert!(sent.is_err(), "{sent:?}");
+    }
+
+    #[tokio::test]
+    async fn a_context_that_closed_itself_gets_no_selector_updates() {
+        let (connection, browser, mut calls) = driven_browser().await;
+        let context = browser.new_context().await.unwrap();
+        let selectors = context.connection().selectors();
+        selectors.set_test_id_attribute("data-open").await.unwrap();
+        let (sent, _) = calls.try_recv().expect("an open context is updated");
+        assert_eq!(sent, "setTestIdAttributeName context");
+
+        let closed = json!({ "guid": "context", "method": "close", "params": {} });
+        connection.dispatch(message(closed)).await.unwrap();
+        selectors
+            .set_test_id_attribute("data-closed")
+            .await
+            .unwrap();
 
         let sent = calls.try_recv();
         assert!(sent.is_err(), "{sent:?}");
