@@ -68,6 +68,7 @@ pub mod local_utils;
 pub mod locator;
 pub(crate) mod mime;
 pub mod mouse;
+pub(crate) mod open_hars;
 pub mod page;
 pub mod playwright;
 pub mod proxy;

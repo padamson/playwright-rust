@@ -511,6 +511,7 @@ impl ChannelOwner for Page {
             "close" => {
                 // Server-initiated close (e.g. context was closed)
                 self.is_closed.store(true, Ordering::Relaxed);
+                self.route_handlers.owner_closed();
                 // Dispatch close handlers
                 let self_clone = self.clone();
                 crate::task::spawn(async move {

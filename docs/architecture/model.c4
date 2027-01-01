@@ -455,6 +455,13 @@ them to keep quiet about errors.'
         }
         link ../../crates/playwright/src/protocol/mouse.rs
       }
+      open_hars = component 'open_hars' {
+        description 'The HAR files a page or context replays, so they can be closed with it.'
+        metadata {
+          path 'crates/playwright/src/protocol/open_hars.rs'
+        }
+        link ../../crates/playwright/src/protocol/open_hars.rs
+      }
       page = component 'page' {
         metadata {
           path 'crates/playwright/src/protocol/page/mod.rs'
@@ -1234,6 +1241,7 @@ contents lazily.'
   playwright_rs.protocol.browser_context.lifecycle -[calls]-> playwright_rs.task 'spawn'
   playwright_rs.protocol.browser_context.network -[calls]-> playwright_rs.error 'Error, Result'
   playwright_rs.protocol.browser_context.network -[names]-> playwright_rs.protocol.local_utils 'LocalUtils'
+  playwright_rs.protocol.browser_context.network -[constructs]-> playwright_rs.protocol.open_hars 'OpenHar'
   playwright_rs.protocol.browser_context.network -[names]-> playwright_rs.protocol.page.network 'RouteFromHarOptions'
   playwright_rs.protocol.browser_context.network -[constructs]-> playwright_rs.protocol.route 'ContinueOptions, Route, UnrouteBehavior'
   playwright_rs.protocol.browser_context.network -[names]-> playwright_rs.protocol.route_handlers 'WebSocketRouteHandlers'
@@ -1398,6 +1406,8 @@ contents lazily.'
   playwright_rs.protocol.mouse -[names]-> playwright_rs.error 'Result'
   playwright_rs.protocol.mouse -[names]-> playwright_rs.protocol.action_options 'MouseOptions'
   playwright_rs.protocol.mouse -[names]-> playwright_rs.protocol.page 'Page'
+  playwright_rs.protocol.open_hars -[names]-> playwright_rs.protocol.local_utils 'LocalUtils'
+  playwright_rs.protocol.open_hars -[calls]-> playwright_rs.task 'spawn'
   playwright_rs.protocol.page -[names]-> playwright_rs.error 'Result'
   playwright_rs.protocol.page -[names]-> playwright_rs.protocol.browser_context.options 'Viewport'
   playwright_rs.protocol.page -[names]-> playwright_rs.protocol.console_message 'ConsoleMessage'
@@ -1506,6 +1516,7 @@ contents lazily.'
   playwright_rs.protocol.page.navigation -[uses]-> playwright_rs.server.channel_owner 'ChannelOwner'
   playwright_rs.protocol.page.network -[calls]-> playwright_rs.error 'Error, Result'
   playwright_rs.protocol.page.network -[names]-> playwright_rs.protocol.local_utils 'LocalUtils'
+  playwright_rs.protocol.page.network -[constructs]-> playwright_rs.protocol.open_hars 'OpenHar'
   playwright_rs.protocol.page.network -[constructs]-> playwright_rs.protocol.route 'ContinueOptions, Route, UnrouteBehavior'
   playwright_rs.protocol.page.network -[calls]-> playwright_rs.protocol.route_params 'har_fulfill_options, header_array'
   playwright_rs.protocol.page.network -[calls]-> playwright_rs.protocol.route_service 'RouteService, fulfill_from_service'
@@ -1559,7 +1570,8 @@ contents lazily.'
   playwright_rs.protocol.route_handlers -[names]-> playwright_rs.error 'Result'
   playwright_rs.protocol.route_handlers -[names]-> playwright_rs.protocol.event_registry 'Handler'
   playwright_rs.protocol.route_handlers -[calls]-> playwright_rs.protocol.glob 'GlobMatcher, to_web_socket_base_url'
-  playwright_rs.protocol.route_handlers -[calls]-> playwright_rs.protocol.in_flight 'InFlight, settle_removed'
+  playwright_rs.protocol.route_handlers -[calls]-> playwright_rs.protocol.in_flight 'Active, InFlight, settle_removed'
+  playwright_rs.protocol.route_handlers -[constructs]-> playwright_rs.protocol.open_hars 'OpenHar, OpenHars'
   playwright_rs.protocol.route_handlers -[names]-> playwright_rs.protocol.route 'Route, UnrouteBehavior'
   playwright_rs.protocol.route_handlers -[names]-> playwright_rs.protocol.web_socket_route 'WebSocketRoute'
   playwright_rs.protocol.route_handlers -[names]-> playwright_rs.server.channel 'Channel'

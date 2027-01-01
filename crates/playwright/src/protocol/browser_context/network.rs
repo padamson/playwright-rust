@@ -165,7 +165,11 @@ impl BrowserContext {
         let local_utils_clone = local_utils.clone();
         let not_found_clone = not_found.clone();
 
-        self.route(&pattern, move |route| {
+        let har = crate::protocol::open_hars::OpenHar {
+            local_utils,
+            id: har_id,
+        };
+        self.route_handlers.add_har(har, &pattern, move |route| {
             let har_id = har_id_clone.clone();
             let local_utils = local_utils_clone.clone();
             let not_found = not_found_clone.clone();
@@ -219,8 +223,8 @@ impl BrowserContext {
                     },
                 }
             }
-        })
-        .await
+        });
+        self.route_handlers.sync(self.channel()).await
     }
 
     /// Intercepts WebSocket connections matching the given URL pattern for all pages in this context.

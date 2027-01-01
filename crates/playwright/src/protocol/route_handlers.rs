@@ -4,7 +4,8 @@
 
 use super::event_registry::Handler;
 use super::glob::{GlobMatcher, to_web_socket_base_url};
-use super::in_flight::{InFlight, settle_removed};
+use super::in_flight::{Active, InFlight, settle_removed};
+use super::open_hars::{OpenHar, OpenHars};
 use super::route::{Route, UnrouteBehavior};
 use super::web_socket_route::WebSocketRoute;
 use crate::error::Result;
@@ -33,6 +34,8 @@ pub(crate) struct RouteHandlers {
     /// The context's `base_url`, which every pattern resolves against.
     base_url: Option<String>,
     entries: Mutex<Vec<RouteHandlerEntry>>,
+    /// The HARs `route_from_har` handlers answer from.
+    hars: OpenHars,
 }
 
 impl RouteHandlers {
@@ -40,6 +43,7 @@ impl RouteHandlers {
         Self {
             base_url: base_url.map(str::to_string),
             entries: Mutex::default(),
+            hars: OpenHars::default(),
         }
     }
 
@@ -58,6 +62,24 @@ impl RouteHandlers {
         });
     }
 
+    /// [`add`](Self::add)s a handler that answers from `har`, which stays open
+    /// until [`remove_all`](Self::remove_all) or until the owner closes.
+    pub(crate) fn add_har<F, Fut>(&self, har: OpenHar, pattern: &str, handler: F)
+    where
+        F: Fn(Route) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<()>> + Send + 'static,
+    {
+        // The handler first, so a `remove_all` that takes the HAR has the
+        // handler to remove too.
+        self.add(pattern, handler);
+        self.hars.add(har);
+    }
+
+    /// Closes the HARs of a page or context that has closed.
+    pub(crate) fn owner_closed(&self) {
+        self.hars.owner_closed();
+    }
+
     /// Removes every handler registered with exactly `pattern`.
     pub(crate) fn remove(&self, pattern: &str) {
         self.entries
@@ -69,6 +91,9 @@ impl RouteHandlers {
     /// Removes every handler, then applies `behavior` to the invocations of
     /// them still running.
     pub(crate) async fn remove_all(&self, behavior: Option<UnrouteBehavior>) {
+        // Taken before the wait, so a HAR opened during it stays open, and
+        // closed after it, once no handler needs them.
+        let _hars = self.hars.take();
         let removed = std::mem::take(&mut *self.entries.lock().unwrap());
         settle_removed(removed.iter().map(|entry| &entry.in_flight), behavior).await;
     }
@@ -96,6 +121,17 @@ impl RouteHandlers {
             .await
     }
 
+    /// Marks `entry` as running, or gives `None` if it has been removed. Both
+    /// under one lock, so `remove_all` either finds it running or stops it
+    /// from starting.
+    fn start(&self, entry: &RouteHandlerEntry) -> Option<Active> {
+        let entries = self.entries.lock().unwrap();
+        entries
+            .iter()
+            .any(|registered| Arc::ptr_eq(&registered.in_flight, &entry.in_flight))
+            .then(|| entry.in_flight.enter())
+    }
+
     /// Runs the handlers whose pattern matches the request, last registered
     /// first, until one keeps the route: answers it, or fetches without
     /// falling back. A handler that returns an error has the request aborted
@@ -105,7 +141,8 @@ impl RouteHandlers {
     /// the log.
     ///
     /// The list is copied first, so a handler may route or unroute without
-    /// deadlocking, and one added meanwhile waits for the next request.
+    /// deadlocking. One added meanwhile waits for the next request, and one
+    /// removed before its turn is skipped.
     #[must_use]
     pub(crate) async fn run(&self, route: &Route, scope: &str) -> bool {
         let handlers = self.entries.lock().unwrap().clone();
@@ -116,7 +153,9 @@ impl RouteHandlers {
             if !matches(&entry.matcher, &request.url()) {
                 continue;
             }
-            let running = entry.in_flight.enter();
+            let Some(running) = self.start(entry) else {
+                continue;
+            };
             let outcome = (entry.handler)(route.clone()).await;
             drop(running);
             if let Err(e) = outcome {
@@ -285,6 +324,8 @@ fn matches(matcher: &Option<GlobMatcher>, url: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::protocol::browser::close_tests::driven_browser;
+    use crate::server::connection::tests::{create, message};
 
     fn with_patterns(patterns: &[&str]) -> RouteHandlers {
         let handlers = RouteHandlers::default();
@@ -344,6 +385,34 @@ mod tests {
         handlers.remove_all(None).await;
         assert_eq!(handlers.interception_patterns(), json!({ "patterns": [] }));
         assert!(!removed[0].ignores_errors());
+    }
+
+    #[tokio::test]
+    async fn a_handler_removed_while_another_runs_is_not_called() {
+        let (connection, browser, _calls) = driven_browser().await;
+        let _context = browser.new_context().await.unwrap();
+        let request = json!({ "url": "https://host.test/", "method": "GET", "headers": [] });
+        for created in [
+            create("context", "Request", "request", request),
+            create("request", "Route", "route", json!({})),
+        ] {
+            connection.dispatch(message(created)).await.unwrap();
+        }
+        let route: Route = connection.get_typed("route").await.unwrap();
+        let handlers = Arc::new(RouteHandlers::default());
+        handlers.add("**/*", |route| async move { route.abort(None).await });
+        let unrouted = Arc::clone(&handlers);
+        handlers.add("**/*", move |route| {
+            let unrouted = Arc::clone(&unrouted);
+            async move {
+                unrouted.remove("**/*");
+                route.fallback(None).await
+            }
+        });
+
+        let kept = handlers.run(&route, "Page").await;
+
+        assert!(!kept, "the removed handler aborted the request");
     }
 
     fn with_ws_patterns(patterns: &[&str]) -> WebSocketRouteHandlers {

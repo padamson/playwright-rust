@@ -1004,10 +1004,13 @@ pub(crate) mod close_tests {
             .expect("close succeeds");
     }
 
+    /// A route pattern the scripted driver answers with an error.
+    pub(crate) const REFUSED_PATTERN: &str = "**/refused";
+
     /// A browser on a connection whose driver creates the contexts and pages
     /// asked for and answers anything else with nothing, and the calls that
-    /// `close`, `runBeforeUnload` and `setTestIdAttributeName` made, as
-    /// `method guid`.
+    /// `close`, `runBeforeUnload`, `setTestIdAttributeName` and `harClose`
+    /// made, as `method guid`. A HAR's id is the path it was opened from.
     pub(crate) async fn driven_browser() -> (
         Arc<Connection>,
         Browser,
@@ -1045,6 +1048,7 @@ pub(crate) mod close_tests {
                 "browser",
                 json!({ "name": "chromium", "version": "1.0" }),
             ),
+            create("", "LocalUtils", "localUtils", json!({})),
         ] {
             connection.dispatch(message(created)).await.unwrap();
         }
@@ -1058,8 +1062,17 @@ pub(crate) mod close_tests {
                 let method = request["method"].as_str().unwrap();
                 let mut replies = vec![];
                 let mut result = json!({});
-                if method == "newPage" && !opens_pages {
-                    let error = json!({ "error": { "name": "Error", "message": "no page" } });
+                let refused = match method {
+                    "newPage" if !opens_pages => Some("no page"),
+                    "setNetworkInterceptionPatterns"
+                        if request["params"].to_string().contains(REFUSED_PATTERN) =>
+                    {
+                        Some("no route")
+                    }
+                    _ => None,
+                };
+                if let Some(message) = refused {
+                    let error = json!({ "error": { "name": "Error", "message": message } });
                     let reply = json!({ "id": request["id"], "error": error });
                     server_tx.send(reply).await.unwrap();
                     continue;
@@ -1076,7 +1089,8 @@ pub(crate) mod close_tests {
                         replies.push(create("context", "Page", "page", page));
                         result = json!({ "page": { "guid": "page" } });
                     }
-                    "close" | "runBeforeUnload" | "setTestIdAttributeName" => {
+                    "harOpen" => result = json!({ "harId": request["params"]["file"] }),
+                    "close" | "runBeforeUnload" | "setTestIdAttributeName" | "harClose" => {
                         let call = format!("{method} {}", request["guid"].as_str().unwrap());
                         calls_tx.send((call, request["params"].clone())).unwrap();
                     }

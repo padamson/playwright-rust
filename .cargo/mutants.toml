@@ -42,6 +42,7 @@ examine_globs = [
     "crates/playwright/src/protocol/browser_context/events.rs",
     "crates/playwright/src/protocol/in_flight.rs",
     "crates/playwright/src/protocol/route_handlers.rs",
+    "crates/playwright/src/protocol/open_hars.rs",
     "crates/playwright/src/build_support/driver_urls.rs",
 ]
 
