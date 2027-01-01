@@ -17,6 +17,7 @@ feature-depth = 1
 [advisories]
 # Transitive crates too; cargo-deny 0.22 defaults to workspace members only.
 unmaintained = "all"
+unsound = "all"
 unused-ignored-advisory = "deny"
 ignore = [
     { id = "RUSTSEC-2025-0141", reason = "bincode, unmaintained: crates/site build-dependency of syntect, never in the bundle; no fix" },

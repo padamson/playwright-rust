@@ -57,6 +57,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A failed call's error message includes the driver's call log.** `Error::Timeout` and `Error::ProtocolError` dropped it, so `page.goto("not-a-valid-url")` failed with "Cannot navigate to invalid URL" and never named the URL. The log now follows the message under `Call log:`, as in Playwright's other clients. The log quotes text passed to calls such as `fill`, so a failed fill of a password field puts the password in the error; redact it before logging. The crate logs the error an event or route handler returns as a warning, call log included, so handle such an error inside the handler. Code that compares a whole message should look for the part it needs instead.
 - **`Locator::count` no longer leaves a handle behind for each match.** It asked the driver for every matching element and counted them, so each call left one element handle per match alive in the driver until the page closed. It now asks for the count alone, as Playwright's other clients do.
 
+### Security
+
+- **`rustix` 1.1.6 in the lockfile** (was 1.1.4), for [RUSTSEC-2026-0486](https://rustsec.org/advisories/RUSTSEC-2026-0486): reading extended file attributes could treat memory that was never written as initialized, which is undefined behavior. playwright-rs does not read extended attributes; `rustix` comes in through `tar` and `tempfile`, neither of which calls the affected functions here. A downstream project takes the fix with `cargo update -p rustix`.
+
 ## [0.22.0] - 2026-12-09
 
 ### Added
