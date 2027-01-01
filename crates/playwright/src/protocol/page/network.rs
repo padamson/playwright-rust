@@ -219,7 +219,8 @@ impl Page {
 
                 match lookup {
                     Err(e) => {
-                        tracing::warn!("har_lookup error for {}: {}", req_url, e);
+                        let url = crate::loggable::page_url(&req_url);
+                        tracing::warn!("har_lookup error for {url}: {e}");
                         route.continue_(None).await
                     }
                     Ok(result) => match result.action.as_str() {

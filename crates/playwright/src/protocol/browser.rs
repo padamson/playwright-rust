@@ -1009,8 +1009,8 @@ pub(crate) mod close_tests {
 
     /// A browser on a connection whose driver creates the contexts and pages
     /// asked for and answers anything else with nothing, and the calls that
-    /// `close`, `runBeforeUnload`, `setTestIdAttributeName` and `harClose`
-    /// made, as `method guid`. A HAR's id is the path it was opened from.
+    /// `close`, `runBeforeUnload`, `setTestIdAttributeName`, `harClose`
+    /// and `continue` made, as `method guid`. A HAR's id is the path it was opened from.
     pub(crate) async fn driven_browser() -> (
         Arc<Connection>,
         Browser,
@@ -1090,7 +1090,11 @@ pub(crate) mod close_tests {
                         result = json!({ "page": { "guid": "page" } });
                     }
                     "harOpen" => result = json!({ "harId": request["params"]["file"] }),
-                    "close" | "runBeforeUnload" | "setTestIdAttributeName" | "harClose" => {
+                    "close"
+                    | "runBeforeUnload"
+                    | "setTestIdAttributeName"
+                    | "harClose"
+                    | "continue" => {
                         let call = format!("{method} {}", request["guid"].as_str().unwrap());
                         calls_tx.send((call, request["params"].clone())).unwrap();
                     }

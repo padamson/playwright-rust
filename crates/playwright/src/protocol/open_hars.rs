@@ -62,6 +62,7 @@ impl Drop for OpenHar {
 
 #[cfg(test)]
 mod tests {
+    use crate::loggable::tests::logged;
     use crate::protocol::browser::close_tests::{REFUSED_PATTERN, driven_browser};
     use crate::protocol::{Browser, BrowserContext, Page, RouteFromHarOptions, UnrouteBehavior};
     use crate::server::connection::Connection;
@@ -90,9 +91,9 @@ mod tests {
         connection.dispatch(message(event)).await.unwrap();
     }
 
-    /// Reports a request to the route handlers of `guid`.
-    async fn emit_route(connection: &Arc<Connection>, guid: &str) {
-        let request = json!({ "url": "https://host.test/", "method": "GET", "headers": [] });
+    /// Reports a request for `url` to the route handlers of `guid`.
+    async fn emit_route(connection: &Arc<Connection>, guid: &str, url: &str) {
+        let request = json!({ "url": url, "method": "GET", "headers": [] });
         for sent in [
             create("context", "Request", "request", request),
             create("request", "Route", "route", json!({})),
@@ -155,7 +156,7 @@ mod tests {
                         })
                         .await
                         .unwrap();
-                    emit_route(connection, GUID).await;
+                    emit_route(connection, GUID, "https://host.test/").await;
                     tokio::time::timeout(Duration::from_secs(5), running.notified())
                         .await
                         .expect("the handler runs");
@@ -222,6 +223,27 @@ mod tests {
 
                     assert_eq!(next_closed(&mut calls).await, before);
                     assert_none_closed(&mut calls).await;
+                }
+
+                #[tokio::test]
+                async fn a_failed_har_lookup_logs_its_url_without_login_or_query() {
+                    let (connection, browser, mut calls) = driven_browser().await;
+                    let owner = $open(&browser).await;
+                    let (_file, path) = har();
+                    owner.route_from_har(&path, None).await.unwrap();
+
+                    // The driver answers the lookup with nothing, which fails it.
+                    let log = logged(async {
+                        let url = "https://user-secret:pass-secret@host.test/data?sig=query-secret";
+                        emit_route(&connection, GUID, url).await;
+                        let sent = tokio::time::timeout(Duration::from_secs(5), calls.recv()).await;
+                        let (call, _) = sent.expect("the request goes on").unwrap();
+                        assert_eq!(call, "continue route");
+                    })
+                    .await;
+
+                    assert!(log.contains("https://host.test/data"), "{log}");
+                    assert!(!log.contains("secret"), "{log}");
                 }
 
                 #[tokio::test]
