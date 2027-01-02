@@ -38,10 +38,16 @@
 <script type="module">
 import init, * as bindings from '/dev/playwright-rs-site-b07683bebd23bb26.js';
 
-const wasm = await init({ module_or_path: '/dev/playwright-rs-site-cc018b6f8eaaef48_bg.wasm' });
-
-
 window.wasmBindings = bindings;
+
+let wasm;
+try {
+
+    wasm = await init({ module_or_path: '/dev/playwright-rs-site-cc018b6f8eaaef48_bg.wasm' });
+} catch (error) {
+    dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));
+    throw error;
+}
 
 
 dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
