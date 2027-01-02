@@ -100,7 +100,7 @@ jobs:
             crates/site-e2e
 
       - name: Install Trunk
-        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: trunk
           fallback: none
@@ -149,7 +149,7 @@ jobs:
       # model fails with its diff; `docs` prints none.
       - name: Install asbuilt and check the architecture model
         id: asbuilt
-        uses: padamson/asbuilt@490c44ca7324493182f6c907a09315ca768ce416 # v0.4.0
+        uses: padamson/asbuilt@7eca0a21711777dd7d6c852fa59ce88e8ad14c4b # v0.5.0
 
       - name: Cache the pinned LikeC4 package
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -161,7 +161,7 @@ jobs:
       # Bounded: a contended apt blocks rather than failing (see quiesce-apt.sh).
       - name: Write the architecture section
         timeout-minutes: 15
-        uses: padamson/asbuilt@490c44ca7324493182f6c907a09315ca768ce416 # v0.4.0
+        uses: padamson/asbuilt@7eca0a21711777dd7d6c852fa59ce88e8ad14c4b # v0.5.0
         with:
           command: docs -o crates/site/public/architecture
 
