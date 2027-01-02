@@ -251,7 +251,7 @@ repos:
 
   # `rev` picks the hook definition; the binary is the release asbuilt.toml pins.
   - repo: https://github.com/padamson/asbuilt
-    rev: 490c44ca7324493182f6c907a09315ca768ce416  # frozen: v0.4.0
+    rev: 7eca0a21711777dd7d6c852fa59ce88e8ad14c4b  # frozen: v0.5.0
     hooks:
       - id: asbuilt-check
 
